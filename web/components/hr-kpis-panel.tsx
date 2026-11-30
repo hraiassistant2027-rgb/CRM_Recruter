@@ -1,0 +1,200 @@
+'use client';
+import Link from 'next/link';
+import { useState, useTransition, type ReactNode } from 'react';
+import { loadHrKpis } from '@/app/(app)/dashboard-actions';
+import type { HrKpis } from '@/components/hr-kpis-types';
+
+const FIELD =
+  'rounded-xl border border-field-line bg-field px-3 py-1.5 text-sm focus:border-accent-strong focus:bg-white focus:outline-none focus:ring-4 focus:ring-accent/15';
+const pct = (a: number, b: number) => (b > 0 ? `${Math.round((a / b) * 100)}%` : '—');
+const days = (n: number | null) => (n == null ? '—' : `${n.toString().replace('.', ',')} дн.`);
+
+function Tile({ label, value, note, tone = 'plain', hint }: { label: string; value: ReactNode; note?: ReactNode; tone?: 'plain' | 'soft' | 'warn'; hint: string }) {
+  return (
+    <div
+      className={`flex min-h-[7.5rem] flex-col rounded-2xl p-4 ${tone === 'soft' ? 'bg-soft' : tone === 'warn' ? 'bg-warn-soft' : 'bg-white'}`}
+      title={hint}
+    >
+      <p className="text-xs font-semibold text-ink-soft">{label}</p>
+      <p className="mt-1.5 text-3xl font-bold leading-none tracking-tight tabular-nums">{value}</p>
+      {note && <p className="mt-auto pt-2 text-[11px] leading-snug text-ink-soft">{note}</p>}
+    </div>
+  );
+}
+
+type Preset = 'month' | 'prev' | 'quarter' | 'custom';
+function presetRange(p: Exclude<Preset, 'custom'>, today: string): [string, string] {
+  const [y, m] = today.split('-').map(Number);
+  const iso = (yy: number, mm: number, dd: number) => new Date(Date.UTC(yy, mm - 1, dd)).toISOString().slice(0, 10);
+  if (p === 'month') return [iso(y, m, 1), today];
+  if (p === 'prev') return [iso(y, m - 1, 1), iso(y, m, 0)];
+  return [iso(y, m - 2, 1), today];
+}
+
+// Ключові показники для HRD: результат, швидкість, якість процесу, ризики і рекрутери — за обраний період
+export function HrKpisPanel({ ws, initial, today, compact }: { ws: string; initial: HrKpis; today: string; compact: boolean }) {
+  const [preset, setPreset] = useState<Preset>('month');
+  const [[from, to], setRange] = useState(presetRange('month', today));
+  const [d, setData] = useState(initial);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+
+  const reload = (f: string, t: string) =>
+    start(async () => {
+      const r = await loadHrKpis(ws, f, t);
+      if (r.data) {
+        setData(r.data);
+        setError(null);
+      } else setError(r.error ?? 'Не вдалося оновити');
+    });
+
+  const closedOffers = d.offers.accepted + d.offers.declined;
+  const risks = d.overdue.length + d.no_candidates.length + d.stuck_total;
+
+  return (
+    <section className="rounded-[28px] bg-panel p-4 shadow-card">
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <h2 className="mr-auto text-lg font-bold tracking-tight">Ключові показники HR</h2>
+        <select
+          value={preset}
+          disabled={pending}
+          aria-label="Період показників"
+          onChange={(e) => {
+            const p = e.target.value as Preset;
+            setPreset(p);
+            if (p !== 'custom') {
+              const r = presetRange(p, today);
+              setRange(r);
+              reload(r[0], r[1]);
+            }
+          }}
+          className={FIELD}
+        >
+          <option value="month">цей місяць</option>
+          <option value="prev">минулий місяць</option>
+          <option value="quarter">останні 3 місяці</option>
+          <option value="custom">свій період…</option>
+        </select>
+        {preset === 'custom' && (
+          <>
+            <input type="date" value={from} max={to} aria-label="З" className={FIELD} onChange={(e) => { setRange([e.target.value, to]); if (e.target.value) reload(e.target.value, to); }} />
+            <input type="date" value={to} min={from} aria-label="По" className={FIELD} onChange={(e) => { setRange([from, e.target.value]); if (e.target.value) reload(from, e.target.value); }} />
+          </>
+        )}
+        {pending && <span className="text-xs text-ink-soft">оновлюємо…</span>}
+        {error && <span className="text-xs text-danger">{error}</span>}
+      </div>
+
+      <div className={`space-y-3 transition-opacity ${pending ? 'opacity-50' : ''}`}>
+        {/* Результат і швидкість */}
+        <div className={`grid gap-2 ${compact ? 'grid-cols-2 xl:grid-cols-3' : 'grid-cols-2 md:grid-cols-3 xl:grid-cols-6'}`}>
+          <Tile
+            tone="soft"
+            label="Найнято"
+            value={d.hires}
+            note={`Закрито вакансій: ${d.closed_vacancies}`}
+            hint="Кандидати, переведені на етап «Працевлаштований» за період"
+          />
+          <Tile
+            label="Покриття потреби"
+            value={pct(d.headcount.hired, d.headcount.needed)}
+            note={`${d.headcount.hired} з ${d.headcount.needed} місць у відкритих вакансіях`}
+            hint="Скільки людей уже найнято у відкриті зараз вакансії від загальної кількості потрібних місць"
+          />
+          <Tile label="Time to hire" value={days(d.time_to_hire)} note="від відгуку до найму, в середньому" hint="Середня кількість днів від додавання кандидата у вакансію до найму (найми за період)" />
+          <Tile label="Time to fill" value={days(d.time_to_fill)} note="від відкриття до закриття вакансії" hint="Середня тривалість закритих за період вакансій" />
+          <Tile
+            label="Прийняття оферу"
+            value={pct(d.offers.accepted, closedOffers)}
+            note={`Оферів: ${d.offers.made} · прийняли ${d.offers.accepted} · відмовились ${d.offers.declined} · вирішують ${d.offers.pending}`}
+            tone={closedOffers > 0 && d.offers.accepted / closedOffers < 0.7 ? 'warn' : 'plain'}
+            hint="Частка прийнятих оферів серед тих, по яких уже є рішення. Нижче 70% — сигнал переглянути умови"
+          />
+          <Tile
+            label="Неявки на співбесіди"
+            value={pct(d.interviews.no_show, d.interviews.total)}
+            note={`Співбесід: ${d.interviews.total} · проведено ${d.interviews.done} · не прийшли ${d.interviews.no_show}`}
+            tone={d.interviews.total > 0 && d.interviews.no_show / d.interviews.total > 0.2 ? 'warn' : 'plain'}
+            hint="Частка співбесід за період, на які кандидат не прийшов. Більше 20% — варто нагадувати кандидатам"
+          />
+        </div>
+        <p className="px-1 text-[11px] text-ink-soft">
+          Потік за період: нових кандидатів у базі — <b className="text-ink">{d.new_candidates}</b>, додано у вакансії — <b className="text-ink">{d.new_applications}</b>.
+        </p>
+
+        {/* Ризики */}
+        <div className={`grid gap-2 ${compact ? '' : 'lg:grid-cols-3'}`}>
+          <RiskList title="Прострочені вакансії" empty="Усі вакансії в межах плану." count={d.overdue.length} hint="Відкриті довше, ніж запланований термін закриття (поле «План закриття, днів» у вакансії)">
+            {d.overdue.slice(0, 6).map((v) => (
+              <li key={v.id} className="flex justify-between gap-2">
+                <Link href={`/vacancies/${v.id}`} className="truncate hover:underline">{v.title}</Link>
+                <span className="shrink-0 tabular-nums text-danger">+{v.days - v.plan} дн.</span>
+              </li>
+            ))}
+          </RiskList>
+          <RiskList title="Вакансії без кандидатів" empty="У кожній відкритій вакансії є кандидати." count={d.no_candidates.length} hint="Відкриті вакансії, де зараз немає жодного кандидата в роботі">
+            {d.no_candidates.slice(0, 6).map((v) => (
+              <li key={v.id} className="flex justify-between gap-2">
+                <Link href={`/vacancies/${v.id}`} className="truncate hover:underline">{v.title}</Link>
+                <span className="shrink-0 tabular-nums text-ink-soft">{v.days} дн.</span>
+              </li>
+            ))}
+          </RiskList>
+          <RiskList title="Кандидати «зависли» на етапі" empty="Ніхто не перевищує норму днів на етапі." count={d.stuck_total} hint="Кандидати, які на поточному етапі довше за норму днів (Налаштування → Етапи воронки)">
+            {d.stuck.slice(0, 6).map((s) => (
+              <li key={`${s.candidate_id}-${s.vacancy_id}`} className="flex justify-between gap-2">
+                <Link href={`/candidates/${s.candidate_id}`} className="truncate hover:underline" title={`${s.vacancy} · ${s.stage}`}>
+                  {s.name} <span className="text-ink-soft">· {s.stage}</span>
+                </Link>
+                <span className="shrink-0 tabular-nums text-danger">+{s.over} дн.</span>
+              </li>
+            ))}
+          </RiskList>
+        </div>
+        {risks === 0 && <p className="px-1 text-[11px] text-ok">Ризиків не виявлено.</p>}
+
+        {/* Рекрутери */}
+        {d.recruiters.length > 0 && (
+          <div className="overflow-x-auto rounded-2xl bg-white">
+            <table className="w-full min-w-[34rem] text-sm">
+              <thead className="text-left text-[11px] uppercase tracking-wide text-ink-soft">
+                <tr className="border-b border-line">
+                  <th className="px-3 py-2 font-medium">Рекрутер</th>
+                  <th className="px-3 py-2 text-center font-medium">Вакансій</th>
+                  <th className="px-3 py-2 text-center font-medium">Кандидатів у роботі</th>
+                  <th className="px-3 py-2 text-center font-medium">Найнято</th>
+                  <th className="px-3 py-2 text-center font-medium">Time to hire</th>
+                  <th className="px-3 py-2 text-center font-medium">Зависли</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {d.recruiters.map((r) => (
+                  <tr key={r.name}>
+                    <td className="px-3 py-2 font-medium">{r.name}</td>
+                    <td className="px-3 py-2 text-center tabular-nums">{r.vacancies}</td>
+                    <td className="px-3 py-2 text-center tabular-nums">{r.active}</td>
+                    <td className="px-3 py-2 text-center font-semibold tabular-nums">{r.hires}</td>
+                    <td className="px-3 py-2 text-center tabular-nums">{days(r.time_to_hire)}</td>
+                    <td className={`px-3 py-2 text-center tabular-nums ${r.stuck ? 'font-semibold text-danger' : ''}`}>{r.stuck}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function RiskList({ title, count, empty, hint, children }: { title: string; count: number; empty: string; hint: string; children: ReactNode }) {
+  return (
+    <div className="flex min-h-[9.5rem] flex-col rounded-2xl bg-white p-4" title={hint}>
+      <p className="mb-2 flex items-center gap-2 text-sm font-semibold">
+        {title}
+        <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${count ? 'bg-danger-soft text-danger' : 'bg-ok-soft text-ok'}`}>{count}</span>
+      </p>
+      {count === 0 ? <p className="text-xs text-ink-soft">{empty}</p> : <ul className="space-y-1 text-xs">{children}</ul>}
+    </div>
+  );
+}

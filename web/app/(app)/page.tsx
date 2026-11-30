@@ -13,6 +13,7 @@ import type { HandoffRow } from '@/components/hr-handoff';
 import { formatDate } from '@/lib/candidates';
 import { WorkspaceStats } from '@/components/workspace-stats';
 import { DashboardOverview } from '@/components/dashboard-overview';
+import { HrKpisSection } from '@/components/hr-kpis';
 import type { ItRow } from '@/components/it-prep';
 import { OnboardingPanels } from '@/components/onboarding-panels';
 import { SplitView } from '@/components/split-view';
@@ -185,6 +186,7 @@ export default async function DashboardPage() {
           <>
             {homehub && <WorkspaceHeading name={current?.name ?? 'KAN Talent'} icon={current?.icon ?? '/logo-icon.png'} note="Ваш поточний простір" />}
             <WorkspaceStats ws={curCode} current={curCode} permissions={p} compact={Boolean(homehub)} />
+            {canCharts && <HrKpisSection ws={curCode} compact={Boolean(homehub)} />}
             {canCharts && <DashboardOverview ws={curCode} current={curCode} compact={Boolean(homehub)} />}
           </>
         }
@@ -193,6 +195,7 @@ export default async function DashboardPage() {
             <div data-theme="homehub" className="space-y-5" aria-label="Дашборд HomeHub">
               <WorkspaceHeading name="HomeHub" icon={homehub.icon} note="Клік на картку відкриє розділ у просторі HomeHub" />
               <WorkspaceStats ws="homehub" current={curCode} permissions={p} compact />
+              {canCharts && <HrKpisSection ws="homehub" compact />}
               {canCharts && <DashboardOverview ws="homehub" current={curCode} compact />}
             </div>
           ) : null

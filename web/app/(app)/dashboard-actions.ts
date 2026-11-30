@@ -1,4 +1,5 @@
 'use server';
+import type { HrKpis } from '@/components/hr-kpis-types';
 import { requireSession } from '@/lib/auth';
 import { can } from '@/lib/permissions';
 import { createClient } from '@/lib/supabase/server';
@@ -37,4 +38,17 @@ export async function autoSyncJobBoards(): Promise<{ imported: number }> {
     console.error('auto sync job boards', e);
     return { imported: 0 };
   }
+}
+
+// Ключові показники HR за період (лише цей блок дашборда)
+export async function loadHrKpis(ws: string, from: string, to: string): Promise<{ data?: HrKpis; error?: string }> {
+  const session = await requireSession();
+  if (!(can(session.permissions, 'analytics.read') || can(session.permissions, 'applications.read'))) return { error: 'Немає доступу' };
+  if (!isWorkspaceCode(ws)) return { error: 'Невідомий простір' };
+  if (!from || !to || !isDate(from) || !isDate(to)) return { error: 'Вкажіть період' };
+  if (from > to) return { error: 'Дата «з» пізніше за дату «по»' };
+  const sb = await createClient({ workspace: ws });
+  const { data, error } = await sb.rpc('hr_kpis', { p_from: from, p_to: to });
+  if (error || !data) return { error: 'Не вдалося оновити показники' };
+  return { data: data as HrKpis };
 }
