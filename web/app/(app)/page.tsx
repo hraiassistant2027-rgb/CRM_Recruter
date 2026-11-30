@@ -182,24 +182,33 @@ export default async function DashboardPage() {
         </div>
       )}
       <SplitView
-        left={
-          <>
-            {homehub && <WorkspaceHeading name={current?.name ?? 'KAN Talent'} icon={current?.icon ?? '/logo-icon.png'} note="Ваш поточний простір" />}
-            <WorkspaceStats ws={curCode} current={curCode} permissions={p} compact={Boolean(homehub)} />
-            {canCharts && <HrKpisSection ws={curCode} compact={Boolean(homehub)} />}
-            {canCharts && <DashboardOverview ws={curCode} current={curCode} compact={Boolean(homehub)} />}
-          </>
-        }
-        right={
-          homehub ? (
-            <div data-theme="homehub" className="space-y-5" aria-label="Дашборд HomeHub">
-              <WorkspaceHeading name="HomeHub" icon={homehub.icon} note="Клік на картку відкриє розділ у просторі HomeHub" />
-              <WorkspaceStats ws="homehub" current={curCode} permissions={p} compact />
-              {canCharts && <HrKpisSection ws="homehub" compact />}
-              {canCharts && <DashboardOverview ws="homehub" current={curCode} compact />}
-            </div>
-          ) : null
-        }
+        showRight={Boolean(homehub)}
+        rows={[
+          {
+            key: 'heading',
+            left: homehub ? <WorkspaceHeading name={current?.name ?? 'KAN Talent'} icon={current?.icon ?? '/logo-icon.png'} note="Ваш поточний простір" /> : null,
+            right: homehub ? <WorkspaceHeading name="HomeHub" icon={homehub.icon} note="Клік на картку відкриє розділ у просторі HomeHub" /> : null,
+          },
+          {
+            key: 'stats',
+            left: <WorkspaceStats ws={curCode} current={curCode} permissions={p} compact={Boolean(homehub)} />,
+            right: homehub ? <WorkspaceStats ws="homehub" current={curCode} permissions={p} compact /> : null,
+          },
+          ...(canCharts
+            ? [
+                {
+                  key: 'kpis',
+                  left: <HrKpisSection ws={curCode} compact={Boolean(homehub)} />,
+                  right: homehub ? <HrKpisSection ws="homehub" compact /> : null,
+                },
+                {
+                  key: 'overview',
+                  left: <DashboardOverview ws={curCode} current={curCode} compact={Boolean(homehub)} />,
+                  right: homehub ? <DashboardOverview ws="homehub" current={curCode} compact /> : null,
+                },
+              ]
+            : []),
+        ]}
       />
       {can(p, 'applications.read') && (
         <OnboardingPanels hrRows={handoffRows} itRows={itRows} contacts={hrContacts} itEmails={itEmails} canSend={can(p, 'email.send')} gmailReady={gmailReady} />

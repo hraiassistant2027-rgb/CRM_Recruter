@@ -1,10 +1,17 @@
 'use client';
 import { useState, type ReactNode } from 'react';
 
-// Дашборд KAN Talent і HomeHub поруч. Перемикач лише ховає/показує HomeHub — без переходу на іншу сторінку.
-export function SplitView({ left, right }: { left: ReactNode; right: ReactNode | null }) {
+export type SplitRow = { key: string; left: ReactNode; right: ReactNode };
+
+// Дашборд KAN Talent і HomeHub поруч. Модулі йдуть рядами: модуль KAN і відповідний модуль HomeHub
+// стоять в одному рядку і мають однакову висоту (менший розтягується під більший).
+// Перемикач лише ховає/показує HomeHub — без переходу на іншу сторінку.
+export function SplitView({ rows, showRight }: { rows: SplitRow[]; showRight: boolean }) {
   const [both, setBoth] = useState(true);
-  if (!right) return <>{left}</>;
+  const cell = 'flex min-w-0 flex-col [&>*]:flex-1';
+  if (!showRight) {
+    return <div className="space-y-5">{rows.map((r) => r.left && <div key={r.key}>{r.left}</div>)}</div>;
+  }
   const btn = (active: boolean) =>
     `rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${active ? 'bg-accent text-on-accent' : 'text-ink-soft hover:bg-panel'}`;
   return (
@@ -19,10 +26,20 @@ export function SplitView({ left, right }: { left: ReactNode; right: ReactNode |
           </button>
         </div>
       </div>
-      <div className={both ? 'grid items-start gap-5 lg:grid-cols-2 2xl:gap-6' : ''}>
-        <div className="min-w-0 space-y-5">{left}</div>
-        <div className={both ? 'min-w-0 space-y-5' : 'hidden'}>{right}</div>
-      </div>
+      {both ? (
+        <div className="grid gap-5 lg:grid-cols-2 2xl:gap-x-6">
+          {rows.map((r) => (
+            <div key={r.key} className="contents">
+              <div className={`${cell} max-lg:order-1`}>{r.left}</div>
+              <div data-theme="homehub" className={`${cell} max-lg:order-2`}>
+                {r.right}
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="space-y-5">{rows.map((r) => r.left && <div key={r.key}>{r.left}</div>)}</div>
+      )}
     </div>
   );
 }

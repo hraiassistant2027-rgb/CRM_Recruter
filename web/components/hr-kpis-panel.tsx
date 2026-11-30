@@ -12,12 +12,12 @@ const days = (n: number | null) => (n == null ? '—' : `${n.toString().replace(
 function Tile({ label, value, note, tone = 'plain', hint }: { label: string; value: ReactNode; note?: ReactNode; tone?: 'plain' | 'soft' | 'warn'; hint: string }) {
   return (
     <div
-      className={`flex min-h-[7.5rem] flex-col rounded-2xl p-4 ${tone === 'soft' ? 'bg-soft' : tone === 'warn' ? 'bg-warn-soft' : 'bg-white'}`}
+      className={`flex h-[8.75rem] flex-col overflow-hidden rounded-2xl p-4 ${tone === 'soft' ? 'bg-soft' : tone === 'warn' ? 'bg-warn-soft' : 'bg-white'}`}
       title={hint}
     >
       <p className="text-xs font-semibold text-ink-soft">{label}</p>
       <p className="mt-1.5 text-3xl font-bold leading-none tracking-tight tabular-nums">{value}</p>
-      {note && <p className="mt-auto pt-2 text-[11px] leading-snug text-ink-soft">{note}</p>}
+      {note && <p className="mt-auto line-clamp-3 pt-2 text-[11px] leading-snug text-ink-soft">{note}</p>}
     </div>
   );
 }
@@ -49,10 +49,9 @@ export function HrKpisPanel({ ws, initial, today, compact }: { ws: string; initi
     });
 
   const closedOffers = d.offers.accepted + d.offers.declined;
-  const risks = d.overdue.length + d.no_candidates.length + d.stuck_total;
 
   return (
-    <section className="rounded-[28px] bg-panel p-4 shadow-card">
+    <section className="flex flex-col rounded-[28px] bg-panel p-4 shadow-card">
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <h2 className="mr-auto text-lg font-bold tracking-tight">Ключові показники HR</h2>
         <select
@@ -118,14 +117,14 @@ export function HrKpisPanel({ ws, initial, today, compact }: { ws: string; initi
             hint="Частка співбесід за період, на які кандидат не прийшов. Більше 20% — варто нагадувати кандидатам"
           />
         </div>
-        <p className="px-1 text-[11px] text-ink-soft">
+        <p className="truncate px-1 text-[11px] text-ink-soft">
           Потік за період: нових кандидатів у базі — <b className="text-ink">{d.new_candidates}</b>, додано у вакансії — <b className="text-ink">{d.new_applications}</b>.
         </p>
 
         {/* Ризики */}
         <div className={`grid gap-2 ${compact ? '' : 'lg:grid-cols-3'}`}>
           <RiskList title="Прострочені вакансії" empty="Усі вакансії в межах плану." count={d.overdue.length} hint="Відкриті довше, ніж запланований термін закриття (поле «Планова тривалість закриття, днів» у вакансії)">
-            {d.overdue.slice(0, 6).map((v) => (
+            {d.overdue.slice(0, 20).map((v) => (
               <li key={v.id} className="flex justify-between gap-2">
                 <Link href={`/vacancies/${v.id}`} className="truncate hover:underline">{v.title}</Link>
                 <span className="shrink-0 tabular-nums text-danger">+{v.days - v.plan} дн.</span>
@@ -133,7 +132,7 @@ export function HrKpisPanel({ ws, initial, today, compact }: { ws: string; initi
             ))}
           </RiskList>
           <RiskList title="Вакансії без кандидатів" empty="У кожній відкритій вакансії є кандидати." count={d.no_candidates.length} hint="Відкриті вакансії, де зараз немає жодного кандидата в роботі">
-            {d.no_candidates.slice(0, 6).map((v) => (
+            {d.no_candidates.slice(0, 20).map((v) => (
               <li key={v.id} className="flex justify-between gap-2">
                 <Link href={`/vacancies/${v.id}`} className="truncate hover:underline">{v.title}</Link>
                 <span className="shrink-0 tabular-nums text-ink-soft">{v.days} дн.</span>
@@ -141,7 +140,7 @@ export function HrKpisPanel({ ws, initial, today, compact }: { ws: string; initi
             ))}
           </RiskList>
           <RiskList title="Кандидати «зависли» на етапі" empty="Ніхто не перевищує норму днів на етапі." count={d.stuck_total} hint="Кандидати, які на поточному етапі довше за норму днів (Налаштування → Етапи воронки)">
-            {d.stuck.slice(0, 6).map((s) => (
+            {d.stuck.map((s) => (
               <li key={`${s.candidate_id}-${s.vacancy_id}`} className="flex justify-between gap-2">
                 <Link href={`/candidates/${s.candidate_id}`} className="truncate hover:underline" title={`${s.vacancy} · ${s.stage}`}>
                   {s.name} <span className="text-ink-soft">· {s.stage}</span>
@@ -151,13 +150,12 @@ export function HrKpisPanel({ ws, initial, today, compact }: { ws: string; initi
             ))}
           </RiskList>
         </div>
-        {risks === 0 && <p className="px-1 text-[11px] text-ok">Ризиків не виявлено.</p>}
 
         {/* Рекрутери */}
-        {d.recruiters.length > 0 && (
-          <div className="overflow-x-auto rounded-2xl bg-white">
+        {(
+          <div className="h-[12.5rem] overflow-auto rounded-2xl bg-white">
             <table className="w-full min-w-[34rem] text-sm">
-              <thead className="text-left text-[11px] uppercase tracking-wide text-ink-soft">
+              <thead className="sticky top-0 bg-white text-left text-[11px] uppercase tracking-wide text-ink-soft">
                 <tr className="border-b border-line">
                   <th className="px-3 py-2 font-medium">Рекрутер</th>
                   <th className="px-3 py-2 text-center font-medium">Вакансій</th>
@@ -168,6 +166,11 @@ export function HrKpisPanel({ ws, initial, today, compact }: { ws: string; initi
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
+                {d.recruiters.length === 0 && (
+                  <tr>
+                    <td colSpan={6} className="px-3 py-4 text-center text-xs text-ink-soft">Немає вакансій з відповідальним рекрутером.</td>
+                  </tr>
+                )}
                 {d.recruiters.map((r) => (
                   <tr key={r.name}>
                     <td className="px-3 py-2 font-medium">{r.name}</td>
@@ -189,12 +192,12 @@ export function HrKpisPanel({ ws, initial, today, compact }: { ws: string; initi
 
 function RiskList({ title, count, empty, hint, children }: { title: string; count: number; empty: string; hint: string; children: ReactNode }) {
   return (
-    <div className="flex min-h-[9.5rem] flex-col rounded-2xl bg-white p-4" title={hint}>
+    <div className="flex h-[12rem] flex-col rounded-2xl bg-white p-4" title={hint}>
       <p className="mb-2 flex items-center gap-2 text-sm font-semibold">
         {title}
         <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${count ? 'bg-danger-soft text-danger' : 'bg-ok-soft text-ok'}`}>{count}</span>
       </p>
-      {count === 0 ? <p className="text-xs text-ink-soft">{empty}</p> : <ul className="space-y-1 text-xs">{children}</ul>}
+      {count === 0 ? <p className="text-xs text-ink-soft">{empty}</p> : <ul className="min-h-0 flex-1 space-y-1 overflow-y-auto text-xs">{children}</ul>}
     </div>
   );
 }
