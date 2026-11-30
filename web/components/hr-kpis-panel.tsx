@@ -124,7 +124,7 @@ export function HrKpisPanel({ ws, initial, today, compact }: { ws: string; initi
 
         {/* Ризики */}
         <div className={`grid gap-2 ${compact ? '' : 'lg:grid-cols-3'}`}>
-          <RiskList title="Прострочені вакансії" empty="Усі вакансії в межах плану." count={d.overdue.length} hint="Відкриті довше, ніж запланований термін закриття (поле «План закриття, днів» у вакансії)">
+          <RiskList title="Прострочені вакансії" empty="Усі вакансії в межах плану." count={d.overdue.length} hint="Відкриті довше, ніж запланований термін закриття (поле «Планова тривалість закриття, днів» у вакансії)">
             {d.overdue.slice(0, 6).map((v) => (
               <li key={v.id} className="flex justify-between gap-2">
                 <Link href={`/vacancies/${v.id}`} className="truncate hover:underline">{v.title}</Link>
