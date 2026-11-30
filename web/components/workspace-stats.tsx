@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase/server';
 import { can, type Permissions } from '@/lib/permissions';
 import { switchHref, type WorkspaceCode } from '@/lib/workspace';
 import { NavLink } from '@/components/nav-link';
+import { kyivToDate, todayKyiv } from '@/lib/time';
 
 type Supa = Awaited<ReturnType<typeof createClient>>;
 
@@ -29,10 +30,17 @@ export async function WorkspaceStats({
 }) {
   const sb = await createClient({ workspace: ws });
   const p = permissions;
-  const [candidates, openVacancies, activeApplications] = await Promise.all([
-    can(p, 'candidates.read') ? countOf(sb, 'candidates', (q) => q.is('deleted_at', null)) : Promise.resolve(null),
+  // Нові кандидати: з 1-го числа місяця і сьогодні (за київським часом)
+  const today = todayKyiv();
+  const dayStart = kyivToDate(today, '00:00')!.toISOString();
+  const monthStart = kyivToDate(`${today.slice(0, 8)}01`, '00:00')!.toISOString();
+  const readC = can(p, 'candidates.read');
+  const [candidates, openVacancies, activeApplications, newMonth, newToday] = await Promise.all([
+    readC ? countOf(sb, 'candidates', (q) => q.is('deleted_at', null)) : Promise.resolve(null),
     can(p, 'vacancies.read') ? countOf(sb, 'vacancies', (q) => q.eq('status', 'open')) : Promise.resolve(null),
     can(p, 'applications.read') ? countOf(sb, 'applications', (q) => q.is('closed_at', null)) : Promise.resolve(null),
+    readC ? countOf(sb, 'candidates', (q) => q.is('deleted_at', null).gte('created_at', monthStart)) : Promise.resolve(null),
+    readC ? countOf(sb, 'candidates', (q) => q.is('deleted_at', null).gte('created_at', dayStart)) : Promise.resolve(null),
   ]);
 
   // Кандидати за джерелами
@@ -95,10 +103,27 @@ export async function WorkspaceStats({
               {s.label}
               {i === 1 && <span className="rounded-md bg-ink px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white">в роботі</span>}
             </p>
-            <p className="mt-2 flex items-end gap-2">
-              <span className={`font-bold leading-none tracking-tight tabular-nums ${compact ? 'text-4xl' : 'text-5xl'}`}>{s.value}</span>
-              {!compact && <span className="pb-1 text-xs leading-tight text-ink-soft">{CAPTION[s.path]}</span>}
-            </p>
+            {s.path === '/candidates' && newMonth !== null ? (
+              <p className="mt-2 flex flex-wrap items-end gap-x-3 gap-y-1">
+                <span className="flex items-end gap-1.5" title="Нових кандидатів з 1-го числа місяця">
+                  <span className={`font-bold leading-none tracking-tight tabular-nums ${compact ? 'text-4xl' : 'text-5xl'}`}>{newMonth}</span>
+                  <span className="pb-1 text-xs leading-tight text-ink-soft">нових
+                    <br />
+                    за місяць</span>
+                </span>
+                <span className={`pb-0.5 font-light leading-none text-ink-soft ${compact ? 'text-3xl' : 'text-4xl'}`} aria-hidden>/</span>
+                <span className="flex items-end gap-1.5" title="Нових кандидатів сьогодні">
+                  <span className={`font-bold leading-none tracking-tight tabular-nums text-accent-strong ${compact ? 'text-3xl' : 'text-4xl'}`}>{newToday ?? 0}</span>
+                  <span className="pb-1 text-xs leading-tight text-ink-soft">сьогодні</span>
+                </span>
+                <span className="w-full text-xs text-ink-soft">усього в базі: <b className="text-ink tabular-nums">{s.value}</b></span>
+              </p>
+            ) : (
+              <p className="mt-2 flex items-end gap-2">
+                <span className={`font-bold leading-none tracking-tight tabular-nums ${compact ? 'text-4xl' : 'text-5xl'}`}>{s.value}</span>
+                {!compact && <span className="pb-1 text-xs leading-tight text-ink-soft">{CAPTION[s.path]}</span>}
+              </p>
+            )}
             {s.path === '/candidates' && sourceStats.length > 0 && (
               <ul className={`grid min-h-0 flex-1 auto-cols-[minmax(8.5rem,1fr)] grid-flow-col grid-rows-5 content-start gap-x-4 gap-y-1.5 overflow-x-auto ${compact ? 'mt-4 text-xs' : 'mt-5 text-sm'}`}>
                 {sourceStats.map((src) => (
