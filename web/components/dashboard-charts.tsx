@@ -33,7 +33,7 @@ export function ChartCard({ title, subtitle, children, className = '' }: { title
   return (
     <section className={`rounded-3xl bg-white p-6 shadow-card ${className}`}>
       <h3 className="text-lg font-bold tracking-tight text-ink">{title}</h3>
-      {subtitle && <p className="mt-0.5 text-xs text-ink-soft">{subtitle}</p>}
+      {subtitle && <p className="mt-0.5 truncate text-xs text-ink-soft" title={subtitle}>{subtitle}</p>}
       <div className="mt-4">{children}</div>
     </section>
   );
@@ -110,7 +110,7 @@ export function HBarChart({ items, unit = 'днів' }: { items: { id: string; l
 // ---------------------------------------------------------------------
 export function FunnelChart({ rows }: { rows: FunnelRow[] }) {
   const first = rows[0]?.reached ?? 0;
-  if (!first) return <div className="flex items-center justify-center text-sm text-ink-soft" style={{ height: `${Math.max(4, rows.length) * 2.5}rem` }}>Кандидатів у воронці ще немає.</div>;
+  if (!first) return <div className="flex items-center justify-center text-sm text-ink-soft" style={{ height: `${Math.max(4, rows.length) * 3.25 - 0.75}rem` }}>Кандидатів у воронці ще немає.</div>;
   const ticks = niceTicks(Math.max(...rows.map((r) => r.reached)), 4);
   const top = ticks[ticks.length - 1] || 1;
   return (
@@ -126,10 +126,10 @@ export function FunnelChart({ rows }: { rows: FunnelRow[] }) {
           const stay = Math.max(0, r.reached - out);
           const pct = Math.round((r.reached / first) * 100);
           return (
-            <li key={r.name} className="group grid grid-cols-[8.5rem_minmax(0,1fr)_4rem] items-center">
+            <li key={r.name} className="group grid h-10 grid-cols-[8.5rem_minmax(0,1fr)_4rem] items-center">
               <span className="min-w-0 pr-3 text-right">
                 <span className="block truncate text-xs font-semibold text-ink" title={r.name}>{r.name}</span>
-                {r.avg_hours != null && <span className="block text-[10px] text-ink-soft">{formatHours(r.avg_hours)}</span>}
+                <span className="block h-3.5 text-[10px] leading-[0.875rem] text-ink-soft">{r.avg_hours != null ? formatHours(r.avg_hours) : '\u00a0'}</span>
               </span>
               <span className="relative flex h-7 items-stretch">
                 {stay > 0 && (
@@ -272,7 +272,13 @@ export function SourcesChart({ items, empty }: { items: SourceBar[]; empty: stri
     all.length > 9
       ? [...all.slice(0, 8), all.slice(8).reduce((o, i) => ({ ...o, count: o.count + i.count, apply: o.apply + i.apply, search: o.search + i.search }), { name: 'Інші', count: 0, apply: 0, search: 0 })]
       : all;
-  if (!rows.length) return <div className="flex h-[22rem] w-full items-center justify-center text-sm text-ink-soft">{empty}</div>;
+  if (!rows.length)
+    return (
+      <>
+        <div className="mb-3 h-[38px]" aria-hidden />
+        <div className="flex h-[22rem] w-full items-center justify-center text-sm text-ink-soft">{empty}</div>
+      </>
+    );
   const ticks = niceTicks(Math.max(...rows.map((r) => r.count)), 4);
   const top = ticks[ticks.length - 1] || 1;
   const parts = (r: SourceBar) => [
@@ -282,7 +288,7 @@ export function SourcesChart({ items, empty }: { items: SourceBar[]; empty: stri
   ];
   return (
     <>
-      <p className="mb-3 flex min-h-[38px] flex-wrap items-center gap-3 text-[11px] text-ink-soft">
+      <p className="mb-3 flex h-[38px] flex-wrap content-center items-center gap-x-3 gap-y-0.5 overflow-hidden text-[11px] text-ink-soft">
         <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: 'var(--chart-apply)' }} aria-hidden />відгук на вакансію</span>
         <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: 'var(--chart-search)' }} aria-hidden />наш пошук</span>
         <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: 'var(--chart-unknown)' }} aria-hidden />не вказано</span>

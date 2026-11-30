@@ -122,7 +122,7 @@ export function FunnelPanel({
         </ChartCard>
         <div className="grid gap-5 sm:grid-cols-2">
           <ChartCard title={title ? 'Причини відмов по вакансії' : 'Причини відмов'} subtitle={scope}>
-            <div className="mb-3 inline-flex rounded-xl bg-panel p-1 text-xs font-medium" role="tablist" aria-label="Чиї відмови">
+            <div className="mb-3 inline-flex h-[38px] items-center rounded-xl bg-panel p-1 text-xs font-medium" role="tablist" aria-label="Чиї відмови">
               {(
                 [
                   ['company', 'Наші відмови'],
