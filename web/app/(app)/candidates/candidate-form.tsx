@@ -225,6 +225,13 @@ export function CandidateForm({
             ))}
           </Select>
         </Field>
+        <Field label="Як знайшли *" htmlFor="source_channel" error={fe.source_channel}>
+          <Select id="source_channel" name="source_channel" defaultValue={c?.source_channel ?? ''} required>
+            <option value="">— оберіть —</option>
+            <option value="apply">Відгук на вакансію</option>
+            <option value="search">Наш пошук</option>
+          </Select>
+        </Field>
         <Field label="Досвід, років" htmlFor="experience_years" error={fe.experience_years}>
           <Input
             id="experience_years"

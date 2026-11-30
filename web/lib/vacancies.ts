@@ -16,11 +16,11 @@ export const VACANCY_STATUS_TONE: Record<string, 'ok' | 'warn' | 'danger' | 'neu
   cancelled: 'danger',
 };
 
+// Три рівні пріоритету (старе «Терміново» об'єднано з «Високий»)
 export const PRIORITY_LABELS: Record<string, string> = {
-  low: 'Низький',
-  normal: 'Звичайний',
   high: 'Високий',
-  urgent: 'Терміново',
+  normal: 'Середній',
+  low: 'Низький',
 };
 
 // Поля звіту по вакансіях

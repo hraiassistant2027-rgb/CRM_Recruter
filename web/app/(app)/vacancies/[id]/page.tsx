@@ -114,7 +114,7 @@ export default async function VacancyPage({
         <Card>
           <div className="mb-3 flex flex-wrap gap-2">
             <Badge tone={VACANCY_STATUS_TONE[v.status]}>{VACANCY_STATUS_LABELS[v.status]}</Badge>
-            <Badge tone={v.priority === 'urgent' ? 'danger' : v.priority === 'high' ? 'warn' : 'neutral'}>Пріоритет: {PRIORITY_LABELS[v.priority]}</Badge>
+            <Badge tone={v.priority === 'high' ? 'warn' : 'neutral'}>Пріоритет: {PRIORITY_LABELS[v.priority] ?? v.priority}</Badge>
           </div>
           <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
             <div><dt className="text-ink-soft">Рекрутер</dt><dd>{(v.recruiter_id && userName.get(v.recruiter_id)) || '—'}</dd></div>

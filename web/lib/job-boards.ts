@@ -114,6 +114,7 @@ async function importApply(
       city: c.city,
       current_position: c.current_position,
       source_id: c.source_id,
+      source_channel: 'apply',
       total_experience_months: months,
       desired_salary: c.desired_salary,
       salary_currency: c.salary_currency,

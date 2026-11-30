@@ -83,6 +83,13 @@ export const candidateSchema = z.object({
     .trim()
     .transform((v) => (v === '' ? null : v))
     .pipe(z.string().uuid('Невірне джерело').nullable()),
+  // Як знайшли кандидата: відгук на вакансію чи наш пошук
+  source_channel: z
+    .string()
+    .trim()
+    .optional()
+    .transform((v) => (v ? v : null))
+    .pipe(z.enum(['apply', 'search'], { message: 'Оберіть: відгук чи наш пошук' }).nullable()),
   experience_years: z
     .string()
     .trim()
@@ -179,7 +186,7 @@ const optionalEnum = <T extends readonly [string, ...string[]]>(values: T) =>
     .refine((v): v is T[number] | null => v === null || (values as readonly string[]).includes(v), { message: 'Оберіть значення зі списку' });
 
 export const VACANCY_STATUSES = ['draft', 'open', 'on_hold', 'closed', 'cancelled'] as const;
-export const VACANCY_PRIORITIES = ['low', 'normal', 'high', 'urgent'] as const;
+export const VACANCY_PRIORITIES = ['low', 'normal', 'high'] as const;
 
 export const vacancySchema = z
   .object({

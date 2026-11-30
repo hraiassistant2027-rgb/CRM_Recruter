@@ -7,13 +7,17 @@ import { uuidSchema } from '@/lib/validation';
 import type { Overview } from '@/components/dashboard-types';
 
 // Дані воронки, відмов і джерел для одного блоку дашборда (фільтр «Для вакансії» без перезавантаження сторінки)
-export async function loadOverview(ws: string, vacancy: string | null): Promise<{ data?: Overview; error?: string }> {
+const isDate = (d: string | null | undefined) => !d || /^\d{4}-\d{2}-\d{2}$/.test(d);
+
+export async function loadOverview(ws: string, vacancy: string | null, from: string | null = null, to: string | null = null): Promise<{ data?: Overview; error?: string }> {
   const session = await requireSession();
   if (!(can(session.permissions, 'analytics.read') || can(session.permissions, 'applications.read'))) return { error: 'Немає доступу' };
   if (!isWorkspaceCode(ws)) return { error: 'Невідомий простір' };
   if (vacancy && !uuidSchema.safeParse(vacancy).success) return { error: 'Невірна вакансія' };
   const sb = await createClient({ workspace: ws });
-  const { data, error } = await sb.rpc('dashboard_overview', { p_vacancy: vacancy });
+  if (!isDate(from) || !isDate(to)) return { error: 'Невірна дата' };
+  if (from && to && from > to) return { error: 'Дата «з» пізніше за дату «по»' };
+  const { data, error } = await sb.rpc('dashboard_overview', { p_vacancy: vacancy, p_from: from || null, p_to: to || null });
   if (error || !data) return { error: 'Не вдалося оновити дані' };
   return { data: data as Overview };
 }

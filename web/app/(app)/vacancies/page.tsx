@@ -11,7 +11,6 @@ import {
   VACANCY_COLUMNS,
   VACANCY_STATUS_LABELS,
   VACANCY_STATUS_TONE,
-  salaryRange,
   type VacancyRow,
 } from '@/lib/vacancies';
 
@@ -30,18 +29,18 @@ export default async function VacanciesPage({ searchParams }: { searchParams: Pr
   else if (status !== 'all') query = query.eq('status', status);
   if (mine) query = query.eq('recruiter_id', session.userId);
 
-  const [{ data }, { data: counts }, { data: stages }, { data: sites }, { data: users }, { data: entities }] = await Promise.all([
+  const [{ data }, { data: counts }, { data: stages }, { data: departments }, { data: users }, { data: entities }] = await Promise.all([
     query,
     supabase.rpc('vacancy_stage_counts'),
     supabase.from('pipeline_stages').select('id, kind'),
-    supabase.from('sites').select('id, name'),
+    supabase.from('departments').select('id, name'),
     supabase.from('profiles').select('id, full_name'),
     supabase.from('legal_entities').select('id, color'),
   ]);
   const entityColor = new Map(((entities ?? []) as { id: string; color: string }[]).map((e) => [e.id, e.color]));
   const vacancies = (data ?? []) as VacancyRow[];
   const kindOf = new Map(((stages ?? []) as { id: string; kind: string }[]).map((s) => [s.id, s.kind]));
-  const siteName = new Map(((sites ?? []) as { id: string; name: string }[]).map((s) => [s.id, s.name]));
+  const deptName = new Map(((departments ?? []) as { id: string; name: string }[]).map((d) => [d.id, d.name]));
   const userName = new Map(((users ?? []) as { id: string; full_name: string }[]).map((u) => [u.id, u.full_name]));
   const stats = new Map<string, { active: number; hired: number }>();
   for (const row of (counts ?? []) as { vacancy_id: string; stage_id: string; cnt: number }[]) {
@@ -95,21 +94,23 @@ export default async function VacanciesPage({ searchParams }: { searchParams: Pr
         </Card>
       ) : (
         <div className="overflow-x-auto rounded-3xl bg-white shadow-card">
-          <table className="w-full min-w-[820px] text-sm">
+          <table className="w-full min-w-[980px] text-sm">
             <thead className="border-b border-line bg-surface text-left text-xs uppercase tracking-wide text-ink-soft">
               <tr>
                 <th className="px-4 py-3 font-medium">Вакансія</th>
-                <th className="px-4 py-3 font-medium">Об'єкт</th>
-                <th className="px-4 py-3 font-medium">Рекрутер</th>
-                <th className="px-4 py-3 font-medium">Зарплата</th>
-                <th className="px-4 py-3 font-medium">У відборі</th>
-                <th className="px-4 py-3 font-medium">Найнято</th>
-                <th className="px-4 py-3 font-medium">Відкрита</th>
+                <th className="px-3 py-3 text-center font-medium" title="Клас складності A, B, C, D">Складність</th>
+                <th className="px-3 py-3 font-medium">Пріоритет</th>
+                <th className="px-3 py-3 font-medium">Дата відкриття</th>
+                <th className="px-3 py-3 font-medium">Напрямок</th>
+                <th className="px-3 py-3 font-medium">Замовник</th>
+                <th className="px-3 py-3 font-medium">Відповідальний рекрутер</th>
+                <th className="px-3 py-3 text-center font-medium">У відборі</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
               {vacancies.map((v) => {
                 const s = stats.get(v.id) ?? { active: 0, hired: 0 };
+                const customer = (v.hiring_manager_id && userName.get(v.hiring_manager_id)) || v.hiring_manager_name || '—';
                 return (
                   <tr key={v.id} className="hover:bg-surface/60">
                     <td className="px-4 py-3">
@@ -125,19 +126,23 @@ export default async function VacanciesPage({ searchParams }: { searchParams: Pr
                       </div>
                       <div className="mt-1 flex flex-wrap gap-1 pl-[18px]">
                         <Badge tone={VACANCY_STATUS_TONE[v.status]}>{VACANCY_STATUS_LABELS[v.status]}</Badge>
-                        {(v.priority === 'high' || v.priority === 'urgent') && (
-                          <Badge tone={v.priority === 'urgent' ? 'danger' : 'warn'}>{PRIORITY_LABELS[v.priority]}</Badge>
-                        )}
                       </div>
                     </td>
-                    <td className="px-4 py-3">{(v.site_id && siteName.get(v.site_id)) || '—'}</td>
-                    <td className="px-4 py-3">{(v.recruiter_id && userName.get(v.recruiter_id)) || '—'}</td>
-                    <td className="px-4 py-3 text-xs">{salaryRange(v.salary_min, v.salary_max, v.salary_currency)}</td>
-                    <td className="px-4 py-3">{s.active}</td>
-                    <td className="px-4 py-3">
-                      {s.hired} / {v.headcount}
+                    <td className="px-3 py-3 text-center">
+                      {v.difficulty_class ? (
+                        <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-accent-soft text-sm font-bold text-accent-strong">{v.difficulty_class}</span>
+                      ) : (
+                        '—'
+                      )}
                     </td>
-                    <td className="px-4 py-3 text-xs text-ink-soft">{formatDate(v.opened_at)}</td>
+                    <td className="px-3 py-3">
+                      <Badge tone={v.priority === 'high' ? 'warn' : 'neutral'}>{PRIORITY_LABELS[v.priority] ?? v.priority}</Badge>
+                    </td>
+                    <td className="px-3 py-3 text-xs">{formatDate(v.opened_at)}</td>
+                    <td className="px-3 py-3">{(v.department_id && deptName.get(v.department_id)) || '—'}</td>
+                    <td className="px-3 py-3">{customer}</td>
+                    <td className="px-3 py-3">{(v.recruiter_id && userName.get(v.recruiter_id)) || '—'}</td>
+                    <td className="px-3 py-3 text-center font-semibold tabular-nums">{s.active}</td>
                   </tr>
                 );
               })}

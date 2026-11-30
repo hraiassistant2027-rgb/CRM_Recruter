@@ -34,7 +34,7 @@ export type CandidateFormState = FormState & {
 };
 
 const CANDIDATE_FIELDS = [
-  'full_name', 'phone', 'email', 'city', 'linkedin_url', 'current_position', 'source_id',
+  'full_name', 'phone', 'email', 'city', 'linkedin_url', 'current_position', 'source_id', 'source_channel',
   'experience_years', 'desired_salary', 'salary_currency', 'available_from', 'skills', 'summary',
 ] as const;
 
@@ -72,6 +72,7 @@ function toRow(c: CandidateInput) {
     linkedin_url: c.linkedin_url,
     current_position: c.current_position,
     source_id: c.source_id,
+    source_channel: c.source_channel,
     total_experience_months: c.experience_years === null ? null : Math.round(c.experience_years * 12),
     desired_salary: c.desired_salary,
     salary_currency: c.salary_currency,
@@ -236,6 +237,7 @@ export async function createCandidate(_prev: CandidateFormState, formData: FormD
   const parsed = readCandidate(formData);
   if (!parsed.success) return { error: 'Перевірте виділені поля', fieldErrors: fieldErrorsOf(parsed.error.issues) };
   if (!parsed.data.source_id) return { error: 'Оберіть джерело кандидата', fieldErrors: { source_id: 'Оберіть, звідки кандидат (джерело) — це обов’язкове поле' } };
+  if (!parsed.data.source_channel) return { error: 'Вкажіть, як знайшли кандидата', fieldErrors: { source_channel: 'Відгук на вакансію чи наш пошук — обов’язкове поле' } };
 
   const consent = consentSchema.safeParse({
     legal_basis: formData.get('legal_basis'),
@@ -301,6 +303,7 @@ export async function updateCandidate(_prev: CandidateFormState, formData: FormD
   const parsed = readCandidate(formData);
   if (!parsed.success) return { error: 'Перевірте виділені поля', fieldErrors: fieldErrorsOf(parsed.error.issues) };
   if (!parsed.data.source_id) return { error: 'Оберіть джерело кандидата', fieldErrors: { source_id: 'Оберіть, звідки кандидат (джерело) — це обов’язкове поле' } };
+  if (!parsed.data.source_channel) return { error: 'Вкажіть, як знайшли кандидата', fieldErrors: { source_channel: 'Відгук на вакансію чи наш пошук — обов’язкове поле' } };
 
   const supabase = await createClient();
   const { data: current } = await supabase.from('candidates').select('custom').eq('id', id.data).maybeSingle();

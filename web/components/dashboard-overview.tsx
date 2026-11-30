@@ -10,7 +10,7 @@ import { FunnelPanel } from '@/components/funnel-panel';
 export async function DashboardOverview({ ws, current, compact = false }: { ws: WorkspaceCode; current: WorkspaceCode; compact?: boolean }) {
   const sb = await createClient({ workspace: ws });
   const [{ data, error }, { data: vs }] = await Promise.all([
-    sb.rpc('dashboard_overview', { p_vacancy: null }),
+    sb.rpc('dashboard_overview', { p_vacancy: null, p_from: null, p_to: null }),
     sb.from('vacancies').select('id, title').neq('status', 'draft').order('opened_at', { ascending: false }).limit(300),
   ]);
   if (error || !data) return null;

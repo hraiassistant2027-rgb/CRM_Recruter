@@ -6,9 +6,10 @@ export type FunnelRow = { name: string; reached: number; rejected_company: numbe
 export type Slice = { name: string; count: number; color: string };
 
 // Палітра діаграм — у фіксованому порядку (як у зразку: малиновий, блакитний, зелений, фіолетовий, жовтий…)
-export const CATEGORICAL = ['#d9578a', '#5b9cf0', '#86c06c', '#8b6fd6', '#f0b443', '#3fbfb0', '#f27b4f', '#9aa5b1'];
-const GREEN = '#8cc97a';
-const RED = '#f08080';
+// Кольори графіків задає тема простору (globals.css): KAN — синьо-фіолетові, HomeHub — зелені, салатові, помаранчеві
+export const CATEGORICAL = [1, 2, 3, 4, 5, 6, 7, 8].map((i) => `var(--chart-${i})`);
+const GREEN = 'var(--chart-pass)';
+const RED = 'var(--chart-out)';
 
 export function formatHours(h: number | null): string {
   if (h == null) return '';
@@ -218,7 +219,7 @@ export function PieChart({ items, empty, label }: { items: Slice[]; empty: strin
         <g filter={`url(#${gid}-shadow)`}>
           {segs.map((s) => (
             <g key={s.name} className="origin-center transition-transform duration-200 hover:scale-[1.04]" style={{ transformOrigin: `${cx}px ${cy}px` }}>
-              <path d={path(s)} fill={s.color} stroke="#fff" strokeWidth={1.5} />
+              <path d={path(s)} style={{ fill: s.color }} stroke="#fff" strokeWidth={1.5} />
               <path d={path(s)} fill={`url(#${gid}-sheen)`} pointerEvents="none" />
               <title>{`${s.name}: ${s.count} (${pct(s.count)}%)`}</title>
             </g>
@@ -256,5 +257,77 @@ export function PieChart({ items, empty, label }: { items: Slice[]; empty: strin
         ))}
       </ul>
     </div>
+  );
+}
+
+// ---------------------------------------------------------------------
+// Джерела кандидатів: стовпчики; нижня частина — відгуки на вакансію, верхня — наш пошук
+// ---------------------------------------------------------------------
+export type SourceBar = { name: string; count: number; apply: number; search: number };
+
+export function SourcesChart({ items, empty }: { items: SourceBar[]; empty: string }) {
+  // Найбільші джерела окремо, решта — «Інші»
+  const all = items.filter((i) => i.count > 0);
+  const rows =
+    all.length > 9
+      ? [...all.slice(0, 8), all.slice(8).reduce((o, i) => ({ ...o, count: o.count + i.count, apply: o.apply + i.apply, search: o.search + i.search }), { name: 'Інші', count: 0, apply: 0, search: 0 })]
+      : all;
+  if (!rows.length) return <div className="flex h-[22rem] w-full items-center justify-center text-sm text-ink-soft">{empty}</div>;
+  const ticks = niceTicks(Math.max(...rows.map((r) => r.count)), 4);
+  const top = ticks[ticks.length - 1] || 1;
+  const parts = (r: SourceBar) => [
+    { key: 'apply', n: r.apply, color: 'var(--chart-apply)', label: 'відгуки' },
+    { key: 'search', n: r.search, color: 'var(--chart-search)', label: 'наш пошук' },
+    { key: 'unknown', n: Math.max(0, r.count - r.apply - r.search), color: 'var(--chart-unknown)', label: 'не вказано' },
+  ];
+  return (
+    <>
+      <p className="mb-3 flex min-h-[38px] flex-wrap items-center gap-3 text-[11px] text-ink-soft">
+        <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: 'var(--chart-apply)' }} aria-hidden />відгук на вакансію</span>
+        <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: 'var(--chart-search)' }} aria-hidden />наш пошук</span>
+        <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: 'var(--chart-unknown)' }} aria-hidden />не вказано</span>
+      </p>
+    <div className="flex h-[22rem] w-full flex-col">
+      <div className="relative min-h-0 flex-1 pl-7">
+        {ticks.map((t) => (
+          <span key={t} className="pointer-events-none absolute left-7 right-0 border-t border-line/80" style={{ bottom: `${(t / top) * 100}%` }} aria-hidden>
+            <span className="absolute -left-7 -top-2 w-6 text-right text-[10px] text-ink-soft">{t}</span>
+          </span>
+        ))}
+        <div className="relative flex h-full items-end gap-2">
+          {rows.map((r) => (
+            <div key={r.name} className="group relative flex h-full min-w-10 flex-1 flex-col justify-end" title={`${r.name}: ${r.count}`}>
+              <div className="flex flex-col-reverse overflow-hidden rounded-t-lg" style={{ height: `${(r.count / top) * 100}%` }}>
+                {parts(r).map((p) =>
+                  p.n > 0 ? (
+                    <span key={p.key} className="bar-3d flex items-center justify-center text-[11px] font-semibold text-white" style={{ height: `${(p.n / r.count) * 100}%`, backgroundColor: p.color }}>
+                      {p.n / top > 0.06 ? p.n : ''}
+                    </span>
+                  ) : null,
+                )}
+              </div>
+              <span className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-1 hidden min-w-44 -translate-x-1/2 rounded-lg border border-line bg-white p-2.5 text-xs shadow-xl group-hover:block">
+                <b className="mb-1 block text-ink">{r.name}</b>
+                {parts(r).filter((p) => p.n > 0).map((p) => (
+                  <span key={p.key} className="flex justify-between gap-3">
+                    <span className="text-ink-soft">{p.label}</span>
+                    <b>{p.n} ({Math.round((p.n / r.count) * 100)}%)</b>
+                  </span>
+                ))}
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="mt-1 flex gap-2 pl-7">
+        {rows.map((r) => (
+          <span key={r.name} className="min-w-10 flex-1 truncate text-center text-[10px] leading-tight text-ink-soft" title={r.name}>
+            {r.name}
+            <b className="block text-ink">{r.count}</b>
+          </span>
+        ))}
+      </div>
+    </div>
+    </>
   );
 }

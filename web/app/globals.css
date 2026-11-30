@@ -1,18 +1,18 @@
 @import 'tailwindcss';
 
-/* Кольори простору KAN Talent (синій, блакитний, білий). HomeHub — нижче, [data-theme='homehub'] */
+/* Кольори простору KAN Talent (синьо-фіолетові і білий). HomeHub — нижче, [data-theme='homehub'] */
 @theme {
-  --color-accent: #2563eb;
-  --color-accent-strong: #1d4ed8;
-  --color-accent-soft: #e3eefc;
+  --color-accent: #4f5bd5;
+  --color-accent-strong: #3d3fb8;
+  --color-accent-soft: #e9e9fb;
   --color-on-accent: #ffffff;
-  --color-ink: #26272b;
-  --color-ink-soft: #6b6c73;
-  --color-surface: #f4f3ef;
-  --color-panel: #f8f7f3;
-  --color-line: #e9e6df;
-  --color-field: #f6f5f1;
-  --color-field-line: #d9d5cb;
+  --color-ink: #25263a;
+  --color-ink-soft: #6a6b80;
+  --color-surface: #f3f3f9;
+  --color-panel: #f7f7fc;
+  --color-line: #e5e5f0;
+  --color-field: #f5f5fa;
+  --color-field-line: #d5d5e5;
   --shadow-card: 0 1px 2px rgb(30 30 20 / 0.04), 0 10px 28px -12px rgb(30 30 20 / 0.12);
   --color-warn: #a35200;
   --color-warn-soft: #fff1d6;
@@ -23,18 +23,52 @@
   --font-sans: var(--font-fira), 'Fira Sans', 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
 }
 
-/* Простір HomeHub (управляюча компанія): зелений і салатовий */
+/* Простір HomeHub (управляюча компанія): зелений, салатовий, білий і помаранчевий */
 [data-theme='homehub'] {
   --color-accent: #3b8013;
   --color-accent-strong: #2f6a0d;
   --color-accent-soft: #e8f5d9;
-  --gradient-soft: linear-gradient(180deg, #ddf0c9 0%, #eef3e2 55%, #f4f2ea 100%);
+  --color-surface: #f4f3ef;
+  --color-panel: #f8f7f3;
+  --color-line: #e9e6df;
+  --color-field: #f6f5f1;
+  --color-field-line: #d9d5cb;
+  --color-ink: #26272b;
+  --color-ink-soft: #6b6c73;
+  --gradient-soft: linear-gradient(180deg, #ddf0c9 0%, #eef3e2 55%, #fbf1e4 100%);
+  /* графіки */
+  --chart-1: #4d9a1e;
+  --chart-2: #f59e0b;
+  --chart-3: #a3d64a;
+  --chart-4: #2f6a0d;
+  --chart-5: #fdba74;
+  --chart-6: #7cc242;
+  --chart-7: #ea6c0c;
+  --chart-8: #c9e7a6;
+  --chart-pass: #8cc97a;
+  --chart-out: #f6a04d;
+  --chart-apply: #4d9a1e;
+  --chart-search: #f59e0b;
+  --chart-unknown: #cfd3c7;
 }
 
-/* Ніжний градієнт виділених карток (як картка «PRO» у зразку) */
+/* KAN Talent: ніжний синьо-фіолетовий градієнт виділених карток і кольори графіків */
 :root,
 [data-theme='kan'] {
-  --gradient-soft: linear-gradient(180deg, #d9e8fb 0%, #e9e9f6 55%, #f3eef2 100%);
+  --gradient-soft: linear-gradient(180deg, #dfe4fc 0%, #e9e4fb 55%, #f5f3fb 100%);
+  --chart-1: #4f5bd5;
+  --chart-2: #8b5cf6;
+  --chart-3: #38a3f1;
+  --chart-4: #6d28d9;
+  --chart-5: #93b4fd;
+  --chart-6: #c08cf8;
+  --chart-7: #1e3a8a;
+  --chart-8: #b7bdf7;
+  --chart-pass: #7f8df0;
+  --chart-out: #e879a6;
+  --chart-apply: #4f5bd5;
+  --chart-search: #a17cf4;
+  --chart-unknown: #d3d5e3;
 }
 
 @utility bg-soft {
