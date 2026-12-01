@@ -12,6 +12,7 @@ import { JobBoardAutoSync } from '@/components/job-board-autosync';
 import { BackButton } from '@/components/back-button';
 import { Avatar } from '@/components/avatar';
 import { WorkspaceChip } from '@/components/workspace-chip';
+import { firstNameOf } from '@/lib/email';
 import { CommandPalette, QuickSearchButton } from '@/components/command-palette';
 import { NotificationBell } from '@/components/notification-bell';
 
@@ -38,9 +39,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <CommandPalette />
       <Sidebar items={menu} workspace={ws} workspaces={list} collapsed={navMini} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-16 items-center justify-end gap-2 px-4 pt-2 lg:px-8">
+        <header className="flex min-h-16 items-center justify-end gap-2 px-4 pt-3 lg:px-8">
           <BackButton />
-          <WorkspaceChip name={ws.name} />
+          <WorkspaceChip name={ws.name} greeting={`Вітаємо, ${firstNameOf(session.profile.full_name)}!`} />
           <QuickSearchButton />
           <NotificationBell />
           <Link href="/profile" className="inline-flex items-center gap-2 rounded-xl bg-white py-1.5 pl-1.5 pr-3.5 text-sm font-medium text-ink shadow-card hover:bg-panel">

@@ -2,9 +2,19 @@
 import { usePathname } from 'next/navigation';
 
 // Позначка поточного простору в шапці. На дашборді вона стоїть поруч із привітанням — тут лише відступ.
-export function WorkspaceChip({ name }: { name: string }) {
+export function WorkspaceChip({ name, greeting }: { name: string; greeting: string }) {
   const pathname = usePathname();
-  if (pathname === '/') return <span className="mr-auto" />;
+  // Дашборд: простір і привітання в одному рядку з пошуком і профілем
+  if (pathname === '/')
+    return (
+      <div className="mr-auto flex min-w-0 items-center gap-6">
+        <WorkspaceBadge name={name} large className="shrink-0" />
+        <div className="min-w-0">
+          <h1 className="truncate text-[26px] font-bold leading-tight tracking-tight text-ink">{greeting}</h1>
+          <p className="truncate text-sm text-ink-soft">Короткий огляд рекрутингу</p>
+        </div>
+      </div>
+    );
   return <WorkspaceBadge name={name} className="mr-auto hidden sm:inline-flex" />;
 }
 

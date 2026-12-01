@@ -21,7 +21,7 @@ export function SplitView({ rows, showRight, intro }: { rows: SplitRow[]; showRi
     `h-9 rounded-full px-4 text-sm font-semibold transition-colors ${active ? 'bg-accent text-on-accent' : 'text-ink-soft hover:bg-panel'}`;
   return (
     <div>
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+      <div className="mb-3 flex flex-wrap items-center justify-end gap-3">
         {intro}
         <div className="inline-flex h-11 items-center gap-1 rounded-full bg-white p-1 shadow-card" role="group" aria-label="Вигляд дашборда">
           <button type="button" aria-pressed={!both} onClick={() => setBoth(false)} className={btn(!both)}>
