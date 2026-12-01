@@ -219,7 +219,7 @@ export function PipelineBoard({
               >
                 <header className="border-b border-line px-3 py-2">
                   <div className="flex items-center gap-2">
-                    <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: stage.color }} aria-hidden />
+                    <span className="h-3 w-3 shrink-0 rounded-full border-2 bg-transparent" style={{ borderColor: stage.color }} aria-hidden />
                     <h3 className="truncate text-sm font-medium" title={stage.name}>
                       {stage.name}
                     </h3>

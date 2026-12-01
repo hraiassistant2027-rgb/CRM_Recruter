@@ -46,7 +46,7 @@ export default async function ColdBasePage({ searchParams }: { searchParams: Pro
         <form className="flex flex-wrap items-end gap-3">
           <label className="min-w-64 flex-1 text-sm">
             <span className="mb-1 block text-ink-soft">Пошук</span>
-            <Input name="q" defaultValue={q} placeholder="Ім’я, посада, навичка, тег…" />
+            <Input name="q" defaultValue={q} placeholder="Будь-які слова: посада, вакансія, навичка, місто, текст резюме…" />
           </label>
           <label className="text-sm">
             <span className="mb-1 block text-ink-soft">Тег</span>

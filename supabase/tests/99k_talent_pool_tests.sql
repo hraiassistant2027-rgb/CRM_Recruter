@@ -12,6 +12,10 @@ insert into public.talent_pool (candidate_id, target_role, reason) values ('99b0
 select tst.ok((select count(*) from public.talent_pool where removed_at is null and candidate_id = '99b00000-0000-0000-0000-000000000001') = 1, 'кандидата додано в перспективні');
 select tst.blocked($$insert into public.talent_pool (candidate_id) values ('99b00000-0000-0000-0000-000000000001')$$, 'двічі в резерв не додати');
 select tst.ok(jsonb_typeof(to_jsonb(array(select candidate_id from public.cold_base()))) = 'array', 'холодна база працює');
+select tst.ok(not exists (select 1 from public.cold_base('щосьнеіснуюче')), 'пошук без збігів — порожньо');
+select tst.ok(not exists (select 1 from public.cold_base() cb
+                          where not exists (select 1 from public.cold_base(left(cb.last_vacancy, 4)) x where x.candidate_id = cb.candidate_id)),
+              'холодна база шукає за частиною назви вакансії');
 select tst.ok((select count(*) from public.suggest_for_vacancy((select id from public.vacancies limit 1))) >= 0, 'підбір до вакансії працює');
 select set_config('request.headers', '', false);
 reset role;

@@ -21,7 +21,7 @@ export async function GET(request: NextRequest) {
     title = 'Джерела';
     file = buildXlsx(
       title,
-      ['', 'Джерело', 'Нових кандидатів', 'Відгуків у вакансіях', 'До керівника', 'Офер', 'Найнято'],
+      ['', 'Джерело', 'Нових кандидатів', 'Відгуків у вакансіях', 'До керівника', 'Офер', 'Закрили вакансію'],
       a.sources.map((s) => [{ fill: s.color }, s.name, s.candidates, s.applications, s.manager, s.offers, s.hires]),
       [3, 24, 16, 18, 14, 10, 10],
     );
@@ -29,8 +29,8 @@ export async function GET(request: NextRequest) {
     title = 'Рекрутери';
     file = buildXlsx(
       title,
-      ['Рекрутер', 'Додав кандидатів', 'Співбесід', 'Найнято', 'Закрито вакансій', 'Сер. строк закриття, дн', 'Зараз у роботі', 'Прострочено'],
-      a.recruiters.map((r) => [r.name, r.candidates, r.interviews, r.hires, r.closed, r.avg_close_days, r.open_now, r.overdue]),
+      ['Рекрутер', 'Додав кандидатів', 'Співбесід', 'Закрито вакансій', 'Сер. строк закриття, дн', 'Зараз у роботі', 'Прострочено'],
+      a.recruiters.map((r) => [r.name, r.candidates, r.interviews, r.closed, r.avg_close_days, r.open_now, r.overdue]),
       [26, 16, 11, 10, 16, 20, 14, 12],
     );
   }

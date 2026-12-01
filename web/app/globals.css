@@ -1,18 +1,18 @@
 @import 'tailwindcss';
 
-/* Кольори простору KAN Talent (синьо-фіолетові і білий). HomeHub — нижче, [data-theme='homehub'] */
+/* Кольори простору KAN Talent: темно-синій #344a73, сіро-синій #526589, золото #a59266. HomeHub — нижче */
 @theme {
-  --color-accent: #4f5bd5;
-  --color-accent-strong: #3d3fb8;
-  --color-accent-soft: #e9e9fb;
+  --color-accent: #344a73;
+  --color-accent-strong: #2a3c5f;
+  --color-accent-soft: #e6eaf2;
   --color-on-accent: #ffffff;
-  --color-ink: #25263a;
-  --color-ink-soft: #6a6b80;
-  --color-surface: #f3f3f9;
-  --color-panel: #f7f7fc;
-  --color-line: #e5e5f0;
-  --color-field: #f5f5fa;
-  --color-field-line: #d5d5e5;
+  --color-ink: #222b3d;
+  --color-ink-soft: #636b7c;
+  --color-surface: #f2f3f6;
+  --color-panel: #f7f8fa;
+  --color-line: #e3e6ec;
+  --color-field: #f5f6f9;
+  --color-field-line: #d2d7e1;
   --shadow-card: 0 1px 2px rgb(30 30 20 / 0.04), 0 10px 28px -12px rgb(30 30 20 / 0.12);
   --color-warn: #a35200;
   --color-warn-soft: #fff1d6;
@@ -23,52 +23,52 @@
   --font-sans: var(--font-fira), 'Fira Sans', 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
 }
 
-/* Простір HomeHub (управляюча компанія): зелений, салатовий, білий і помаранчевий */
+/* Простір HomeHub: темно-зелений #355c47, шавлія #537562, світло-зелений #759c6c, оливкове золото #a59a55 */
 [data-theme='homehub'] {
-  --color-accent: #3b8013;
-  --color-accent-strong: #2f6a0d;
-  --color-accent-soft: #e8f5d9;
-  --color-surface: #f4f3ef;
-  --color-panel: #f8f7f3;
-  --color-line: #e9e6df;
-  --color-field: #f6f5f1;
-  --color-field-line: #d9d5cb;
-  --color-ink: #26272b;
-  --color-ink-soft: #6b6c73;
-  --gradient-soft: linear-gradient(180deg, #ddf0c9 0%, #eef3e2 55%, #fbf1e4 100%);
+  --color-accent: #355c47;
+  --color-accent-strong: #2a4a39;
+  --color-accent-soft: #e4ede6;
+  --color-surface: #f2f4f1;
+  --color-panel: #f7f8f5;
+  --color-line: #e1e6df;
+  --color-field: #f5f7f3;
+  --color-field-line: #cfd8cd;
+  --color-ink: #1f2b24;
+  --color-ink-soft: #64706a;
+  --gradient-soft: linear-gradient(180deg, #d9e7dc 0%, #e9efe6 55%, #f3f1e3 100%);
   /* графіки */
-  --chart-1: #4d9a1e;
-  --chart-2: #f59e0b;
-  --chart-3: #a3d64a;
-  --chart-4: #2f6a0d;
-  --chart-5: #fdba74;
-  --chart-6: #7cc242;
-  --chart-7: #ea6c0c;
-  --chart-8: #c9e7a6;
-  --chart-pass: #8cc97a;
-  --chart-out: #f6a04d;
-  --chart-apply: #4d9a1e;
-  --chart-search: #f59e0b;
-  --chart-unknown: #cfd3c7;
+  --chart-1: #355c47;
+  --chart-2: #a59a55;
+  --chart-3: #759c6c;
+  --chart-4: #537562;
+  --chart-5: #cdc58f;
+  --chart-6: #a7c69e;
+  --chart-7: #2a4a39;
+  --chart-8: #e0dcb8;
+  --chart-pass: #759c6c;
+  --chart-out: #a59a55;
+  --chart-apply: #355c47;
+  --chart-search: #a59a55;
+  --chart-unknown: #cfd5cc;
 }
 
-/* KAN Talent: ніжний синьо-фіолетовий градієнт виділених карток і кольори графіків */
+/* KAN Talent: градієнт виділених карток і кольори графіків з палітри простору */
 :root,
 [data-theme='kan'] {
-  --gradient-soft: linear-gradient(180deg, #dfe4fc 0%, #e9e4fb 55%, #f5f3fb 100%);
-  --chart-1: #4f5bd5;
-  --chart-2: #8b5cf6;
-  --chart-3: #38a3f1;
-  --chart-4: #6d28d9;
-  --chart-5: #93b4fd;
-  --chart-6: #c08cf8;
-  --chart-7: #1e3a8a;
-  --chart-8: #b7bdf7;
-  --chart-pass: #7f8df0;
-  --chart-out: #e879a6;
-  --chart-apply: #4f5bd5;
-  --chart-search: #a17cf4;
-  --chart-unknown: #d3d5e3;
+  --gradient-soft: linear-gradient(180deg, #dde3ee 0%, #e9ecf3 55%, #f4f0e7 100%);
+  --chart-1: #344a73;
+  --chart-2: #a59266;
+  --chart-3: #526589;
+  --chart-4: #1f2e4d;
+  --chart-5: #8c9cbc;
+  --chart-6: #cbbd98;
+  --chart-7: #6b7fa6;
+  --chart-8: #dcd3bd;
+  --chart-pass: #526589;
+  --chart-out: #a59266;
+  --chart-apply: #344a73;
+  --chart-search: #a59266;
+  --chart-unknown: #d4d8e0;
 }
 
 @utility bg-soft {
@@ -291,8 +291,8 @@ html[data-ui='night'] .nav-active {
    KAN Talent — темно-синє меню і банер, HomeHub — темно-зелені (див. нижче) */
 html[data-ui='sand'],
 html[data-ui='sand'] [data-theme] {
-  --color-accent: #e8b84a;
-  --color-accent-strong: #1f3a5f;
+  --color-accent: #a59266;
+  --color-accent-strong: #344a73;
   --color-accent-soft: #f6ead0;
   --color-on-accent: #1c2638;
   --color-ink: #1f2a3d;
@@ -305,18 +305,18 @@ html[data-ui='sand'] [data-theme] {
   --color-white: #fdfaf4;
   --shadow-card: 0 0 0 1px #eadfcb, 0 10px 26px -14px rgb(90 70 40 / 0.28);
   --gradient-soft: linear-gradient(135deg, #f8e7bf 0%, #fbf3e2 100%);
-  --chart-1: #6f8fc4;
-  --chart-2: #d8b47c;
-  --chart-3: #9db3d8;
-  --chart-4: #1f3a5f;
-  --chart-5: #ead2a8;
-  --chart-6: #b98f55;
-  --chart-7: #3d5a86;
+  --chart-1: #526589;
+  --chart-2: #a59266;
+  --chart-3: #8c9cbc;
+  --chart-4: #344a73;
+  --chart-5: #d6c9a6;
+  --chart-6: #8a7a52;
+  --chart-7: #6b7fa6;
   --chart-8: #f1e2c6;
-  --chart-pass: #7f9bcb;
-  --chart-out: #d8b47c;
-  --chart-apply: #6f8fc4;
-  --chart-search: #d8b47c;
+  --chart-pass: #526589;
+  --chart-out: #a59266;
+  --chart-apply: #344a73;
+  --chart-search: #a59266;
   --chart-unknown: #d9d0c2;
 }
 html[data-ui='sand'] .app-shell {
@@ -329,8 +329,8 @@ html[data-ui='sand'] .sidebar-card {
   --color-ink-soft: #c3c9d6;
   --color-line: rgb(255 255 255 / 0.12);
   --color-panel: rgb(255 255 255 / 0.08);
-  --color-white: #24324f;
-  background: linear-gradient(180deg, #22304d 0%, #1a2640 100%);
+  --color-white: #3d5480;
+  background: linear-gradient(180deg, #344a73 0%, #2a3c5f 100%);
   color: var(--color-ink);
 }
 html[data-ui='sand'] .sidebar-card [role='menu'] {
@@ -340,7 +340,7 @@ html[data-ui='sand'] .sidebar-card [role='menu'] {
   --color-white: #fdfaf4;
 }
 html[data-ui='sand'] .nav-active {
-  background: linear-gradient(180deg, #f2c75c, #e2ad3a);
+  background: linear-gradient(180deg, #b8a576, #a59266);
 }
 
 /* Заголовки просторів на дашборді — банер з силуетом житлового кварталу */
@@ -353,7 +353,7 @@ html[data-ui='sand'] .ws-heading {
   color: #fff;
   background:
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 92' preserveAspectRatio='xMaxYMax slice'%3E%3Cg fill='%23ffffff' fill-opacity='.14'%3E%3Crect x='170' y='30' width='38' height='62'/%3E%3Crect x='214' y='14' width='46' height='78'/%3E%3Crect x='266' y='38' width='30' height='54'/%3E%3Crect x='302' y='22' width='44' height='70'/%3E%3Crect x='352' y='44' width='48' height='48'/%3E%3C/g%3E%3Cg fill='%23e8b84a' fill-opacity='.55'%3E%3Crect x='222' y='24' width='6' height='6'/%3E%3Crect x='236' y='40' width='6' height='6'/%3E%3Crect x='310' y='34' width='6' height='6'/%3E%3Crect x='324' y='52' width='6' height='6'/%3E%3Crect x='178' y='44' width='6' height='6'/%3E%3C/g%3E%3Cg fill='%237fa36a' fill-opacity='.55'%3E%3Ccircle cx='160' cy='80' r='14'/%3E%3Ccircle cx='290' cy='84' r='12'/%3E%3Ccircle cx='392' cy='82' r='14'/%3E%3C/g%3E%3C/svg%3E") right bottom / auto 100% no-repeat,
-    linear-gradient(110deg, #1d2b47 0%, #2c4068 55%, #45608c 100%);
+    linear-gradient(110deg, #2a3c5f 0%, #344a73 55%, #526589 100%);
 }
 html[data-ui='sand'] .ws-heading p {
   color: rgb(255 255 255 / 0.8);
@@ -361,19 +361,26 @@ html[data-ui='sand'] .ws-heading p {
 
 /* Пісочна тема у просторі HomeHub: усе, що в KAN темно-синє, тут темно-зелене */
 html[data-ui='sand'] [data-theme='homehub'] {
-  --color-accent-strong: #2d5a3d;
-  --color-ink: #1f2d24;
-  --chart-1: #6f9a7b;
-  --chart-3: #a9c6ae;
-  --chart-4: #2d5a3d;
-  --chart-7: #4f7d5c;
-  --chart-pass: #7fa88a;
-  --chart-apply: #6f9a7b;
+  --color-accent: #a59a55;
+  --color-on-accent: #1f2b24;
+  --color-accent-strong: #355c47;
+  --color-ink: #1f2b24;
+  --chart-1: #537562;
+  --chart-2: #a59a55;
+  --chart-3: #759c6c;
+  --chart-4: #355c47;
+  --chart-5: #cdc58f;
+  --chart-6: #8a8248;
+  --chart-7: #2a4a39;
+  --chart-pass: #759c6c;
+  --chart-out: #a59a55;
+  --chart-apply: #355c47;
+  --chart-search: #a59a55;
 }
 html[data-ui='sand'] [data-theme='homehub'] .sidebar-card {
   --color-ink-soft: #c4d3c8;
-  --color-white: #24402f;
-  background: linear-gradient(180deg, #23402f 0%, #182f22 100%);
+  --color-white: #436b55;
+  background: linear-gradient(180deg, #355c47 0%, #2a4a39 100%);
 }
 html[data-ui='sand'] [data-theme='homehub'] .sidebar-card [role='menu'] {
   --color-ink: #1f2d24;
@@ -382,5 +389,38 @@ html[data-ui='sand'] [data-theme='homehub'] .sidebar-card [role='menu'] {
 html[data-ui='sand'] [data-theme='homehub'] .ws-heading {
   background:
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 92' preserveAspectRatio='xMaxYMax slice'%3E%3Cg fill='%23ffffff' fill-opacity='.14'%3E%3Crect x='170' y='30' width='38' height='62'/%3E%3Crect x='214' y='14' width='46' height='78'/%3E%3Crect x='266' y='38' width='30' height='54'/%3E%3Crect x='302' y='22' width='44' height='70'/%3E%3Crect x='352' y='44' width='48' height='48'/%3E%3C/g%3E%3Cg fill='%23e8b84a' fill-opacity='.55'%3E%3Crect x='222' y='24' width='6' height='6'/%3E%3Crect x='236' y='40' width='6' height='6'/%3E%3Crect x='310' y='34' width='6' height='6'/%3E%3Crect x='324' y='52' width='6' height='6'/%3E%3Crect x='178' y='44' width='6' height='6'/%3E%3C/g%3E%3Cg fill='%23a7d08a' fill-opacity='.55'%3E%3Ccircle cx='160' cy='80' r='14'/%3E%3Ccircle cx='290' cy='84' r='12'/%3E%3Ccircle cx='392' cy='82' r='14'/%3E%3C/g%3E%3C/svg%3E") right bottom / auto 100% no-repeat,
-    linear-gradient(110deg, #1c3526 0%, #2c5240 55%, #4a7356 100%);
+    linear-gradient(110deg, #2a4a39 0%, #355c47 55%, #537562 100%);
+}
+html[data-ui='sand'] [data-theme='homehub'] .nav-active {
+  background: linear-gradient(180deg, #b5aa68, #a59a55);
+}
+
+/* Логотип KAN Talent: синій на світлому фоні, білий — на темному (темні теми, темне меню і банери «Пісочної») */
+html[data-ui='gold'] img[src$='/logo-icon.png'],
+html[data-ui='night'] img[src$='/logo-icon.png'],
+html[data-ui='emerald'] img[src$='/logo-icon.png'],
+html[data-ui='sand'] .sidebar-card img[src$='/logo-icon.png'],
+html[data-ui='sand'] .ws-heading img[src$='/logo-icon.png'] {
+  filter: brightness(0) invert(1);
+  background: transparent;
+  box-shadow: none;
+}
+html[data-ui='sand'] .sidebar-card [role='menu'] img[src$='/logo-icon.png'] {
+  filter: none;
+  background: #ffffff;
+}
+
+/* Перемикач просторів: назви кольорами просторів (на світлому фоні меню) */
+html[data-ui='sand'] .sidebar-card [role='menu'] {
+  color: var(--color-ink);
+}
+html:not([data-ui]) .ws-name-kan,
+html[data-ui='sun'] .ws-name-kan,
+html[data-ui='sand'] .ws-name-kan {
+  color: #344a73;
+}
+html:not([data-ui]) .ws-name-homehub,
+html[data-ui='sun'] .ws-name-homehub,
+html[data-ui='sand'] .ws-name-homehub {
+  color: #355c47;
 }

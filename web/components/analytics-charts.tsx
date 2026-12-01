@@ -5,7 +5,6 @@ import { pct, periodLabel, type Analytics } from '@/lib/analytics';
 const SERIES = [
   { key: 'opened', label: 'Відкрито вакансій', color: '#257de0' },
   { key: 'closed', label: 'Закрито вакансій', color: '#6a4ce2' },
-  { key: 'hires', label: 'Найнято', color: '#f47230' },
 ] as const;
 
 export function DynamicsChart({ data, bucket }: { data: Analytics['dynamics']; bucket: Analytics['bucket'] }) {
@@ -32,7 +31,7 @@ export function DynamicsChart({ data, bucket }: { data: Analytics['dynamics']; b
         ))}
       </div>
       <div className="overflow-x-auto">
-        <svg width={width} height={H + 28} role="img" aria-label="Динаміка вакансій і найму за період" className="block">
+        <svg width={width} height={H + 28} role="img" aria-label="Динаміка відкриття і закриття вакансій за період" className="block">
           {ticks.map((t) => (
             <g key={t}>
               <line x1={left} x2={width} y1={y(t) + 4} y2={y(t) + 4} stroke="var(--color-line)" strokeWidth={t === 0 ? 1 : 0.5} />
@@ -88,7 +87,6 @@ export function DynamicsChart({ data, bucket }: { data: Analytics['dynamics']; b
                 <td className="py-1">{periodLabel(d.period, bucket)}</td>
                 <td className="py-1">{d.opened}</td>
                 <td className="py-1">{d.closed}</td>
-                <td className="py-1">{d.hires}</td>
                 <td className="py-1">{d.candidates}</td>
               </tr>
             ))}

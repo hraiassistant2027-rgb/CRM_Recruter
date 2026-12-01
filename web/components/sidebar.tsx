@@ -53,7 +53,7 @@ function WorkspaceLogo({ workspace, workspaces, mini = false }: { workspace: Ws;
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={w.icon} alt="" aria-hidden="true" className="h-7 w-7 rounded-md bg-white object-contain" />
-              <span className="flex-1">{w.name}</span>
+              <span className={`ws-name ws-name-${w.code} flex-1 font-medium`}>{w.name}</span>
               {w.code === workspace.code && <Check className="h-4 w-4 text-accent-strong" aria-label="поточний" />}
             </a>
           ))}

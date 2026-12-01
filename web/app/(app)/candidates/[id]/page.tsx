@@ -658,7 +658,7 @@ export default async function CandidatePage({
                       </Link>
                       <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
                         <span className="inline-flex items-center gap-1.5">
-                          <span className="h-2 w-2 rounded-full" style={{ backgroundColor: st?.color ?? '#9CA3AF' }} aria-hidden />
+                          <span className="h-3 w-3 rounded-full border-2 bg-transparent" style={{ borderColor: st?.color ?? '#9CA3AF' }} aria-hidden />
                           {st?.name ?? '—'}
                         </span>
                         <span className="text-ink-soft">з {formatDate(a.stage_changed_at)}</span>

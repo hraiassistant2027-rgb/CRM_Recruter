@@ -108,18 +108,20 @@ function ClosingChart({ data }: { data: Desk['closing'] }) {
   const W = 520;
   const H = 170;
   const pad = { l: 28, r: 16, t: 16, b: 28 };
-  const max = Math.max(1, ...data.map((d) => Math.max(d.closed, d.hired)));
+  const max = Math.max(1, ...data.map((d) => d.closed));
   const x = (i: number) => pad.l + (i * (W - pad.l - pad.r)) / Math.max(1, data.length - 1);
   const y = (v: number) => H - pad.b - (v / max) * (H - pad.t - pad.b);
-  const line = (k: 'closed' | 'hired') => data.map((d, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(d[k]).toFixed(1)}`).join(' ');
-  const area = `${line('hired')} L${x(data.length - 1)},${H - pad.b} L${x(0)},${H - pad.b} Z`;
+  const line = data.map((d, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(d.closed).toFixed(1)}`).join(' ');
+  const area = `${line} L${x(data.length - 1)},${H - pad.b} L${x(0)},${H - pad.b} Z`;
+  const total = data.reduce((s, d) => s + d.closed, 0);
   return (
     <div>
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label="Динаміка закриття вакансій і виходів на роботу за 6 місяців">
+      <p className="-mt-3 mb-2 text-xs text-ink-soft">Закрито вакансій за 6 місяців: {total}</p>
+      <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label="Закриті вакансії по місяцях за 6 місяців">
         <defs>
           <linearGradient id="desk-area" x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0%" stopColor="var(--color-accent)" stopOpacity="0.35" />
-            <stop offset="100%" stopColor="var(--color-accent)" stopOpacity="0" />
+            <stop offset="0%" stopColor="var(--chart-1)" stopOpacity="0.35" />
+            <stop offset="100%" stopColor="var(--chart-1)" stopOpacity="0" />
           </linearGradient>
         </defs>
         {[0, 0.5, 1].map((f) => (
@@ -129,18 +131,19 @@ function ClosingChart({ data }: { data: Desk['closing'] }) {
           {max}
         </text>
         <path d={area} fill="url(#desk-area)" />
-        <path d={line('closed')} fill="none" stroke="var(--chart-3)" strokeWidth="2" strokeDasharray="5 4" />
-        <path d={line('hired')} fill="none" stroke="var(--color-accent)" strokeWidth="2.5" />
+        <path d={line} fill="none" stroke="var(--chart-1)" strokeWidth="2.5" />
         {data.map((d, i) => {
           const m = Number(d.month.slice(5)) - 1;
           return (
             <g key={d.month}>
-              <circle cx={x(i)} cy={y(d.hired)} r="5" fill="var(--color-accent)" stroke="var(--color-white)" strokeWidth="2">
-                <title>{`${MONTHS[m]}: вийшли на роботу — ${d.hired}, закрито вакансій — ${d.closed}`}</title>
-              </circle>
-              <circle cx={x(i)} cy={y(d.closed)} r="4" fill="var(--chart-3)" stroke="var(--color-white)" strokeWidth="2">
+              <circle cx={x(i)} cy={y(d.closed)} r="5" fill="var(--color-white)" stroke="var(--chart-1)" strokeWidth="2.5">
                 <title>{`${MONTHS[m]}: закрито вакансій — ${d.closed}`}</title>
               </circle>
+              {d.closed > 0 && (
+                <text x={x(i)} y={y(d.closed) - 10} textAnchor="middle" fontSize="11" fontWeight="600" fill="var(--color-ink)">
+                  {d.closed}
+                </text>
+              )}
               <text x={x(i)} y={H - 8} textAnchor="middle" fontSize="11" fill="var(--color-ink-soft)">
                 {MONTHS[m]}
               </text>
@@ -148,14 +151,6 @@ function ClosingChart({ data }: { data: Desk['closing'] }) {
           );
         })}
       </svg>
-      <div className="mt-2 flex flex-wrap gap-4 text-xs text-ink-soft">
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-0.5 w-5 rounded bg-accent" /> вийшли на роботу
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-0.5 w-5 rounded" style={{ background: 'var(--chart-3)' }} /> закрито вакансій
-        </span>
-      </div>
     </div>
   );
 }
@@ -187,7 +182,7 @@ function SourcesDonut({ data }: { data: Desk['sources'] }) {
       <ul className="min-w-40 flex-1 space-y-2 text-sm">
         {items.map((d, i) => (
           <li key={d.name} className="flex items-center gap-2">
-            <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: CHART[i] }} />
+            <span className="h-3 w-3 shrink-0 rounded-full border-2 bg-transparent" style={{ borderColor: CHART[i] }} />
             <span className="flex-1 truncate">{d.name}</span>
             <span className="font-semibold tabular-nums">{Math.round((d.count / total) * 100)}%</span>
           </li>

@@ -56,7 +56,7 @@ export function VacancyStages({ vacancyId, stages, hidden }: { vacancyId: string
                 }}
                 className="h-4 w-4 accent-[var(--color-accent-strong)]"
               />
-              <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: s.color }} aria-hidden />
+              <span className="h-3 w-3 rounded-full border-2 bg-transparent" style={{ borderColor: s.color }} aria-hidden />
               {s.name}
             </label>
           );

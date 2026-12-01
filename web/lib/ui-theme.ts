@@ -1,7 +1,7 @@
 // Теми оформлення CRM (зберігаються в cookie браузера)
 export const UI_COOKIE = 'kt_ui';
 export const UI_THEMES = [
-  { code: 'classic', name: 'Класична', note: 'кольори просторів KAN і HomeHub', swatch: ['#f3f3f9', '#ffffff', '#4f5bd5'] },
+  { code: 'classic', name: 'Класична', note: 'кольори просторів KAN і HomeHub', swatch: ['#f2f3f6', '#344a73', '#a59266'] },
   { code: 'gold', name: 'Чорне золото', note: 'темна, чорний і жовтий', swatch: ['#0d0d0f', '#17171a', '#f5c518'] },
   { code: 'night', name: 'Нічне сяйво', note: 'темна, синій і фіолетовий неон', swatch: ['#0a0f2e', '#151b48', '#7c5cff'] },
   { code: 'sun', name: 'Сонячна', note: 'світла, білий і жовтий', swatch: ['#f4f4f2', '#ffffff', '#f6c400'] },

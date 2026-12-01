@@ -128,7 +128,7 @@ export async function WorkspaceStats({
               <ul className={`grid min-h-0 flex-1 auto-cols-[minmax(8.5rem,1fr)] grid-flow-col grid-rows-5 content-start gap-x-4 gap-y-1.5 overflow-x-auto ${compact ? 'mt-4 text-xs' : 'mt-5 text-sm'}`}>
                 {sourceStats.map((src) => (
                   <li key={src.name} className="flex min-w-0 items-center gap-2">
-                    <span className="inline-block h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: src.color }} aria-hidden />
+                    <span className="inline-block h-3 w-3 shrink-0 rounded-full border-2 bg-transparent" style={{ borderColor: src.color }} aria-hidden />
                     <span className="flex-1 truncate">{src.name}</span>
                     <span className="font-semibold tabular-nums">{src.count}</span>
                   </li>
@@ -139,7 +139,7 @@ export async function WorkspaceStats({
               <ul className={`grid min-h-0 flex-1 auto-cols-[minmax(8.5rem,1fr)] grid-flow-col grid-rows-5 content-start gap-x-4 gap-y-1.5 overflow-x-auto ${compact ? 'mt-4 text-xs' : 'mt-5 text-sm'}`}>
                 {vacancyList.map((v) => (
                   <li key={v.id} className="flex min-w-0 items-center gap-2">
-                    <span className="inline-block h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: v.color }} aria-hidden />
+                    <span className="inline-block h-3 w-3 shrink-0 rounded-full border-2 bg-transparent" style={{ borderColor: v.color }} aria-hidden />
                     <span className="flex-1 truncate" title={v.title}>{v.title}</span>
                   </li>
                 ))}

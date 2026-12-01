@@ -118,14 +118,13 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
         <Alert>{error ? translateError(error) : 'Не вдалося побудувати аналітику'}</Alert>
       ) : (
         <>
-          <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-8">
+          <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
             <Kpi label="Нових кандидатів" value={a.kpi.new_candidates} />
             <Kpi label="Нових відгуків" value={a.kpi.applications} />
             <Kpi label="Співбесід проведено" value={a.kpi.interviews} />
             <Kpi label="Оферів" value={a.kpi.offers} />
-            <Kpi label="Найнято" value={a.kpi.hires} tone="text-ok" hint={a.kpi.avg_days_to_hire != null ? `у середньому за ${a.kpi.avg_days_to_hire} дн.` : undefined} />
             <Kpi label="Вакансій відкрито" value={a.kpi.vacancies_opened} />
-            <Kpi label="Вакансій закрито" value={a.kpi.vacancies_closed} hint={a.kpi.avg_close_days != null ? `середній строк ${a.kpi.avg_close_days} дн.` : undefined} />
+            <Kpi label="Закрито вакансій" tone="text-ok" value={a.kpi.vacancies_closed} hint={a.kpi.avg_close_days != null ? `середній строк ${a.kpi.avg_close_days} дн.` : undefined} />
             <Kpi label="Зараз у роботі" value={a.kpi.open_now} hint={a.kpi.overdue_now ? `прострочено: ${a.kpi.overdue_now}` : 'без прострочених'} tone={a.kpi.overdue_now ? 'text-danger' : undefined} />
           </div>
 
@@ -184,7 +183,6 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
                       <th className={th}>Рекрутер</th>
                       <th className={th}>Додав кандидатів</th>
                       <th className={th}>Співбесід</th>
-                      <th className={th}>Найнято</th>
                       <th className={th}>Закрито вакансій</th>
                       <th className={th}>Сер. строк закриття</th>
                       <th className={th}>Зараз у роботі</th>
@@ -197,8 +195,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
                         <td className="px-3 py-2.5 font-medium">{r.name}</td>
                         <td className={td}>{r.candidates}</td>
                         <td className={td}>{r.interviews}</td>
-                        <td className={`${td} font-semibold text-ok`}>{r.hires}</td>
-                        <td className={td}>{r.closed}</td>
+                        <td className={`${td} font-semibold text-ok`}>{r.closed}</td>
                         <td className={td}>{r.avg_close_days != null ? `${r.avg_close_days} дн.` : '—'}</td>
                         <td className={td}>{r.open_now}</td>
                         <td className={`${td} ${r.overdue ? 'font-semibold text-danger' : ''}`}>{r.overdue}</td>
@@ -214,7 +211,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
             <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="text-lg font-bold tracking-tight">Ефективність джерел</h2>
-                <p className="text-xs text-ink-soft">Скільки кандидатів прийшло і скільки з них дійшли до керівника, оферу та найму</p>
+                <p className="text-xs text-ink-soft">Скільки кандидатів прийшло і скільки з них дійшли до керівника, оферу і закриття вакансії</p>
               </div>
               <a href={`/api/reports/analytics?kind=sources&${qs}`} className="inline-flex items-center gap-2 rounded-xl border border-line bg-white px-3 py-1.5 text-sm hover:bg-surface">
                 <Download className="h-4 w-4" aria-hidden /> Excel
@@ -232,8 +229,8 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
                       <th className={th}>Відгуків у вакансіях</th>
                       <th className={th}>До керівника</th>
                       <th className={th}>Офер</th>
-                      <th className={th}>Найнято</th>
-                      <th className={th}>Конверсія в найм</th>
+                      <th className={th}>Закрили вакансію</th>
+                      <th className={th}>Конверсія в закриття</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-line">
@@ -241,7 +238,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
                       <tr key={s.name}>
                         <td className="px-3 py-2.5">
                           <span className="inline-flex items-center gap-2">
-                            <span className="h-2.5 w-2.5 rounded-full" style={{ background: s.color }} aria-hidden />
+                            <span className="h-3 w-3 rounded-full border-2 bg-transparent" style={{ borderColor: s.color }} aria-hidden />
                             {s.name}
                           </span>
                         </td>
