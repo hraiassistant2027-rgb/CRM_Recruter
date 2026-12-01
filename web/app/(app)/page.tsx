@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import { CalendarCheck } from 'lucide-react';
 import { formatBytes, loadStorageUsage } from '@/lib/storage-usage';
 import Link from 'next/link';
 import { requireSession } from '@/lib/auth';
@@ -227,12 +226,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       {can(p, 'applications.read') && (
         <Card className="mt-6">
           <div className="mb-3 flex items-center justify-between gap-3">
-            <h2 className="flex items-center gap-2 text-lg font-bold tracking-tight">
-              <span className="grid h-8 w-8 place-items-center rounded-full bg-accent-soft text-accent-strong" aria-hidden>
-                <CalendarCheck className="h-4 w-4" />
-              </span>
-              Мої співбесіди сьогодні і завтра
-            </h2>
+            <h2 className="text-lg font-bold tracking-tight">Мої співбесіди сьогодні і завтра</h2>
             <Link href="/calendar" className="text-sm underline">
               Календар →
             </Link>

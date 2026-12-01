@@ -4,7 +4,7 @@ import { useState, useTransition, type ReactNode } from 'react';
 import { loadHrKpis } from '@/app/(app)/dashboard-actions';
 import type { HrKpis } from '@/components/hr-kpis-types';
 import { Avatar } from '@/components/avatar';
-import { BarChart3, CalendarRange, CheckCircle2, Clock, Handshake, Hourglass, SearchX, TriangleAlert, UserX, type LucideIcon } from 'lucide-react';
+import { CalendarRange, CheckCircle2, Clock, Handshake, Hourglass, SearchX, TriangleAlert, UserX, type LucideIcon } from 'lucide-react';
 
 const FIELD =
   'rounded-xl border border-field-line bg-field px-3 py-1.5 text-sm focus:border-accent-strong focus:bg-white focus:outline-none focus:ring-4 focus:ring-accent/15';
@@ -77,9 +77,7 @@ export function HrKpisPanel({ ws, initial, today, compact }: { ws: string; initi
   return (
     <section className="flex flex-col rounded-[28px] bg-panel p-4 shadow-card">
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <h2 className="mr-auto flex items-center gap-2 text-lg font-bold tracking-tight">
-          <BarChart3 className="h-5 w-5 text-accent-strong" aria-hidden /> Ключові показники HR
-        </h2>
+        <h2 className="mr-auto text-lg font-bold tracking-tight">Ключові показники HR</h2>
         <select
           value={preset}
           disabled={pending}

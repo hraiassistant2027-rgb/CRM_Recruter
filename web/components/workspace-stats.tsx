@@ -5,7 +5,7 @@ import { can, type Permissions } from '@/lib/permissions';
 import { switchHref, type WorkspaceCode } from '@/lib/workspace';
 import { NavLink } from '@/components/nav-link';
 import { kyivToDate, todayKyiv } from '@/lib/time';
-import { BarChart3, Briefcase, Users, Workflow } from 'lucide-react';
+import { Briefcase, Users, Workflow } from 'lucide-react';
 
 type Supa = Awaited<ReturnType<typeof createClient>>;
 
@@ -92,9 +92,7 @@ export async function WorkspaceStats({
   };
   return (
     <section className="rounded-[28px] bg-panel p-2 shadow-card">
-      <h2 className={`flex items-center justify-center gap-2 font-semibold tracking-tight text-ink-soft ${compact ? 'py-2 text-base' : 'py-3 text-lg'}`}>
-        <BarChart3 className="h-5 w-5 text-accent-strong" aria-hidden /> {title}
-      </h2>
+      <h2 className={`text-center font-semibold tracking-tight text-ink-soft ${compact ? 'py-2 text-base' : 'py-3 text-lg'}`}>{title}</h2>
       <div className={`grid gap-2 ${compact ? 'sm:grid-cols-3' : 'sm:grid-cols-2 xl:grid-cols-3'}`}>
         {stats.map((s, i) => (
           <NavLink
