@@ -39,7 +39,7 @@ export function AvatarUpload({
         aria-label={v ? `Змінити фото: ${name}` : `Додати фото: ${name}`}
       >
         <Avatar id={userId} name={name} version={v} size={size} kind={kind} />
-        <span className={`absolute inset-0 flex items-center justify-center rounded-full bg-ink/45 text-white transition-opacity ${busy ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}>
+        <span className={`absolute inset-0 flex items-center justify-center rounded-full bg-black/45 text-[#fff] transition-opacity ${busy ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}>
           {busy ? '…' : <Camera className="h-1/3 w-1/3" />}
         </span>
         {!v && !busy && (
@@ -152,7 +152,7 @@ function AvatarCropper({ src, onCancel, onSave }: { src: string; onCancel: () =>
   };
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-ink/50 p-4" onClick={onCancel}>
+    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4" onClick={onCancel}>
       <div role="dialog" aria-label="Обрати ракурс фото" className="w-full max-w-sm space-y-4 rounded-3xl bg-white p-6 text-center shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <h2 className="text-lg font-bold">Оберіть ракурс</h2>
         <p className="text-xs text-ink-soft">Перетягніть фото мишкою, колесо мишки або повзунок — збільшити</p>

@@ -81,7 +81,7 @@ export function Alert({ kind = 'error', children }: { kind?: 'error' | 'success'
 }
 
 export function Card({ className, children }: { className?: string; children: ReactNode }) {
-  return <div className={cx('rounded-3xl bg-white p-6 shadow-card', className)}>{children}</div>;
+  return <div className={cx('glass rounded-3xl bg-white p-6 shadow-card', className)}>{children}</div>;
 }
 
 export function PageHeader({ title, description, actions }: { title: string; description?: string; actions?: ReactNode }) {

@@ -131,7 +131,7 @@ function Row({
         </div>
       )}
       {draft && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/30 p-4" role="dialog" aria-modal="true" aria-label={`Лист кадровику: ${row.candidateName}`}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4" role="dialog" aria-modal="true" aria-label={`Лист кадровику: ${row.candidateName}`}>
         <div className="w-full max-w-2xl space-y-2 rounded-3xl bg-white p-6 shadow-card">
           <h3 className="text-lg font-bold">Лист кадровику — {row.candidateName}</h3>
           <p className="text-xs text-ink-soft">

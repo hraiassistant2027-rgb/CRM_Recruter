@@ -78,7 +78,7 @@ export function AddToPoolButton({ candidateId, inPool, vacancies }: { candidateI
         <Star className="h-4 w-4" aria-hidden /> До перспективних
       </button>
       {open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/30 p-4" onClick={() => setOpen(false)}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4" onClick={() => setOpen(false)}>
           <div role="dialog" aria-label="Додати в перспективні" className="w-full max-w-lg space-y-4 rounded-3xl bg-white p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
             <h2 className="text-lg font-bold">Додати в перспективні кандидати</h2>
             <p className="text-sm text-ink-soft">Хороший кандидат, але не під цю пропозицію. Збережемо в окремому розділі, щоб запропонувати, коли з’явиться відповідна вакансія.</p>

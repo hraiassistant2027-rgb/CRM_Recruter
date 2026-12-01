@@ -83,7 +83,7 @@ function Nav({ items, onNavigate, mini = false }: { items: MenuLink[]; onNavigat
             className={[
               'group relative flex items-center gap-3 rounded-xl py-2.5 text-sm transition-colors',
               mini ? 'justify-center px-0' : 'px-3',
-              active ? 'bg-soft font-semibold text-ink shadow-[inset_0_0_0_1px_rgb(255_255_255/0.6)]' : 'text-ink-soft hover:bg-panel hover:text-ink',
+              active ? 'nav-active bg-soft font-semibold text-ink shadow-[inset_0_0_0_1px_rgb(255_255_255/0.6)]' : 'text-ink-soft hover:bg-panel hover:text-ink',
             ].join(' ')}
           >
             <MenuIcon name={item.icon} className={`${mini ? 'h-5 w-5' : 'h-4 w-4'} ${active ? 'text-accent-strong' : ''}`} />
@@ -160,7 +160,7 @@ export function Sidebar({ items, workspace, workspaces, collapsed: initial = fal
               </div>
               <Nav items={items} onNavigate={() => setOpen(false)} />
             </div>
-            <button type="button" aria-label="Закрити меню" className="flex-1 bg-ink/30" onClick={() => setOpen(false)} />
+            <button type="button" aria-label="Закрити меню" className="flex-1 bg-black/30" onClick={() => setOpen(false)} />
           </div>
         )}
       </div>

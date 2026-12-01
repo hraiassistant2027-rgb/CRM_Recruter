@@ -124,7 +124,7 @@ export function CalendarEvent({ e, box }: { e: CalendarEventData; box: { top: nu
 
             <div className="flex flex-wrap gap-1 pt-1">
               {e.meetLink && (
-                <a href={e.meetLink} target="_blank" rel="noopener noreferrer" onClick={stop} className="rounded bg-[#1A73E8] px-1.5 py-0.5 font-semibold text-white">
+                <a href={e.meetLink} target="_blank" rel="noopener noreferrer" onClick={stop} className="rounded bg-[#1A73E8] px-1.5 py-0.5 font-semibold text-[#fff]">
                   ▶ Google Meet
                 </a>
               )}

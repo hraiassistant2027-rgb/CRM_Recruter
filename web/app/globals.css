@@ -100,3 +100,189 @@ body {
 @utility chart-lift {
   filter: drop-shadow(0 6px 10px rgb(20 20 40 / 0.18)) drop-shadow(0 1px 2px rgb(20 20 40 / 0.12));
 }
+
+/* ───────────── Теми оформлення (вибір користувача, html[data-ui]) ─────────────
+   «Класична» — без атрибута: кольори просторів KAN / HomeHub вище.
+   Теми нижче перекривають кольори обох просторів (у тому числі вкладені [data-theme]). */
+
+/* Спільне для темних тем */
+html[data-ui='gold'],
+html[data-ui='night'],
+html[data-ui='emerald'] {
+  color-scheme: dark;
+}
+html[data-ui='gold'],
+html[data-ui='gold'] [data-theme],
+html[data-ui='night'],
+html[data-ui='night'] [data-theme],
+html[data-ui='emerald'],
+html[data-ui='emerald'] [data-theme] {
+  --color-warn: #fbbf24;
+  --color-warn-soft: rgb(251 191 36 / 0.14);
+  --color-danger: #f87171;
+  --color-danger-soft: rgb(248 113 113 / 0.14);
+  --color-ok: #4ade80;
+  --color-ok-soft: rgb(74 222 128 / 0.14);
+  --shadow-card: 0 0 0 1px rgb(255 255 255 / 0.06), 0 12px 32px -14px rgb(0 0 0 / 0.7);
+  --chart-unknown: #4b5563;
+}
+
+/* 1. Чорне золото: чорний, графітовий і жовтий */
+html[data-ui='gold'],
+html[data-ui='gold'] [data-theme] {
+  --color-accent: #f5c518;
+  --color-accent-strong: #ffd84a;
+  --color-accent-soft: rgb(245 197 24 / 0.14);
+  --color-on-accent: #141414;
+  --color-ink: #f4f4f5;
+  --color-ink-soft: #a1a1aa;
+  --color-surface: #0d0d0f;
+  --color-panel: #202024;
+  --color-line: #2c2c31;
+  --color-field: #1f1f23;
+  --color-field-line: #3a3a40;
+  --color-white: #17171a;
+  --gradient-soft: linear-gradient(135deg, rgb(245 197 24 / 0.22) 0%, rgb(245 197 24 / 0.06) 100%);
+  --chart-1: #f5c518;
+  --chart-2: #fbbf24;
+  --chart-3: #d4d4d8;
+  --chart-4: #b45309;
+  --chart-5: #fde68a;
+  --chart-6: #71717a;
+  --chart-7: #ca8a04;
+  --chart-8: #fef3c7;
+  --chart-pass: #f5c518;
+  --chart-out: #71717a;
+  --chart-apply: #f5c518;
+  --chart-search: #a1a1aa;
+}
+
+/* 2. Нічне сяйво: глибокий синій, фіолетовий неон, «скляні» картки */
+html[data-ui='night'],
+html[data-ui='night'] [data-theme] {
+  --color-accent: #7c5cff;
+  --color-accent-strong: #b3a4ff;
+  --color-accent-soft: rgb(124 92 255 / 0.18);
+  --color-on-accent: #ffffff;
+  --color-ink: #eef0ff;
+  --color-ink-soft: #a3a8d6;
+  --color-surface: #0a0f2e;
+  --color-panel: rgb(255 255 255 / 0.06);
+  --color-line: rgb(255 255 255 / 0.09);
+  --color-field: rgb(255 255 255 / 0.05);
+  --color-field-line: rgb(255 255 255 / 0.14);
+  --color-white: #151b48;
+  --shadow-card: 0 0 0 1px rgb(150 140 255 / 0.16), 0 14px 36px -14px rgb(3 6 30 / 0.9);
+  --gradient-soft: linear-gradient(135deg, rgb(124 92 255 / 0.55) 0%, rgb(56 120 255 / 0.35) 100%);
+  --chart-1: #8b7bff;
+  --chart-2: #38bdf8;
+  --chart-3: #c084fc;
+  --chart-4: #6366f1;
+  --chart-5: #22d3ee;
+  --chart-6: #f0abfc;
+  --chart-7: #4f46e5;
+  --chart-8: #a5b4fc;
+  --chart-pass: #8b7bff;
+  --chart-out: #f472b6;
+  --chart-apply: #8b7bff;
+  --chart-search: #38bdf8;
+}
+
+/* 3. Сонячна: білий, світло-сірий і жовтий */
+html[data-ui='sun'],
+html[data-ui='sun'] [data-theme] {
+  --color-accent: #f6c400;
+  --color-accent-strong: #8a6a00;
+  --color-accent-soft: #fff6cc;
+  --color-on-accent: #1c1c1c;
+  --color-ink: #1f2024;
+  --color-ink-soft: #6b6d75;
+  --color-surface: #f4f4f2;
+  --color-panel: #f8f8f6;
+  --color-line: #ebebe6;
+  --color-field: #f6f6f3;
+  --color-field-line: #dcdcd4;
+  --gradient-soft: linear-gradient(135deg, #ffe680 0%, #fff4c2 100%);
+  --chart-1: #f6c400;
+  --chart-2: #fbbf24;
+  --chart-3: #a3a3a3;
+  --chart-4: #b45309;
+  --chart-5: #fde68a;
+  --chart-6: #525252;
+  --chart-7: #ca8a04;
+  --chart-8: #e5e5e5;
+  --chart-pass: #f6c400;
+  --chart-out: #a3a3a3;
+  --chart-apply: #f6c400;
+  --chart-search: #737373;
+  --chart-unknown: #d4d4d4;
+}
+
+/* 4. Смарагд: темний бірюзовий і м’ятний */
+html[data-ui='emerald'],
+html[data-ui='emerald'] [data-theme] {
+  --color-accent: #14c2ad;
+  --color-accent-strong: #5ee6d4;
+  --color-accent-soft: rgb(20 194 173 / 0.16);
+  --color-on-accent: #032421;
+  --color-ink: #e8fbf8;
+  --color-ink-soft: #8fb8b2;
+  --color-surface: #05191c;
+  --color-panel: #0f2c30;
+  --color-line: #183d42;
+  --color-field: #0d2a2e;
+  --color-field-line: #22484d;
+  --color-white: #0b2427;
+  --shadow-card: 0 0 0 1px rgb(94 230 212 / 0.1), 0 14px 34px -14px rgb(0 0 0 / 0.8);
+  --gradient-soft: linear-gradient(135deg, rgb(20 194 173 / 0.4) 0%, rgb(20 194 173 / 0.1) 100%);
+  --chart-1: #14c2ad;
+  --chart-2: #f5c518;
+  --chart-3: #38bdf8;
+  --chart-4: #0d9488;
+  --chart-5: #99f6e4;
+  --chart-6: #fbbf24;
+  --chart-7: #0e7490;
+  --chart-8: #5eead4;
+  --chart-pass: #14c2ad;
+  --chart-out: #f59e0b;
+  --chart-apply: #14c2ad;
+  --chart-search: #f5c518;
+}
+
+/* Фон робочої області */
+html[data-ui='gold'] .app-shell {
+  background: radial-gradient(1200px 600px at 85% -10%, rgb(245 197 24 / 0.08), transparent 60%), #0d0d0f;
+}
+html[data-ui='night'] .app-shell {
+  background:
+    radial-gradient(900px 500px at 80% -5%, rgb(124 92 255 / 0.35), transparent 60%),
+    radial-gradient(700px 500px at 0% 100%, rgb(56 120 255 / 0.25), transparent 60%),
+    linear-gradient(180deg, #0b1036 0%, #080c26 100%);
+  background-attachment: fixed;
+}
+html[data-ui='emerald'] .app-shell {
+  background:
+    radial-gradient(900px 500px at 85% -5%, rgb(20 194 173 / 0.18), transparent 60%),
+    radial-gradient(700px 400px at 0% 100%, rgb(20 194 173 / 0.12), transparent 60%),
+    #05191c;
+  background-attachment: fixed;
+}
+html[data-ui='sun'] .app-shell {
+  background: radial-gradient(900px 500px at 90% -10%, rgb(246 196 0 / 0.12), transparent 60%), #f4f4f2;
+}
+html[data-ui='night'] .glass {
+  backdrop-filter: blur(14px);
+}
+
+/* Активний пункт меню в темах — заливка акцентом, як у макетах */
+html[data-ui] .nav-active {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  box-shadow: 0 6px 18px -8px var(--color-accent);
+}
+html[data-ui] .nav-active svg {
+  color: inherit;
+}
+html[data-ui='night'] .nav-active {
+  background: linear-gradient(135deg, #7c5cff, #4f7bff);
+}

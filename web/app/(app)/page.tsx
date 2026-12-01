@@ -16,6 +16,8 @@ import { HrKpisSection } from '@/components/hr-kpis';
 import type { ItRow } from '@/components/it-prep';
 import { OnboardingPanels } from '@/components/onboarding-panels';
 import { SplitView } from '@/components/split-view';
+import { DashboardSwitch, type DashboardView } from '@/components/dashboard-switch';
+import { RecruiterDesk } from '@/components/recruiter-desk';
 import { getWorkspaces } from '@/lib/workspace-server';
 import type { WorkspaceCode } from '@/lib/workspace';
 
@@ -34,8 +36,9 @@ function WorkspaceHeading({ name, icon, note }: { name: string; icon: string; no
   );
 }
 
-export default async function DashboardPage() {
+export default async function DashboardPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const session = await requireSession();
+  const viewParam = (await searchParams).view;
   // Попередження адміністраторам, коли сховище файлів майже заповнене
   const storage = can(session.permissions, 'settings.manage') ? await loadStorageUsage(await createClient()) : null;
   const p = session.permissions;
@@ -44,6 +47,10 @@ export default async function DashboardPage() {
   const curCode: WorkspaceCode = current?.code ?? 'kan';
   // У KAN Talent адміністратор може показати під основним дашборд HomeHub
   const homehub = curCode === 'kan' ? workspaces.find((w) => w.code === 'homehub') : undefined;
+  const view: DashboardView = viewParam === 'desk' ? 'desk' : viewParam === 'kan' || !homehub ? 'kan' : 'both';
+  const controls = <DashboardSwitch view={view} homehub={Boolean(homehub)} label={current?.name ?? 'KAN Talent'} />;
+  if (view === 'desk') return <RecruiterDesk controls={controls} />;
+  const both = view === 'both';
   // Аналітичні графіки дашборда (за весь період; воронка, відмови і джерела — по всіх вакансіях або одній)
   const canCharts = can(p, 'analytics.read') || can(p, 'applications.read');
 
@@ -179,29 +186,30 @@ export default async function DashboardPage() {
         </div>
       )}
       <SplitView
-        showRight={Boolean(homehub)}
+        both={both}
+        controls={controls}
         rows={[
           {
             key: 'heading',
-            left: homehub ? <WorkspaceHeading name={current?.name ?? 'KAN Talent'} icon={current?.icon ?? '/logo-icon.png'} note="Ваш поточний простір" /> : null,
-            right: homehub ? <WorkspaceHeading name="HomeHub" icon={homehub.icon} note="Клік на картку відкриє розділ у просторі HomeHub" /> : null,
+            left: both ? <WorkspaceHeading name={current?.name ?? 'KAN Talent'} icon={current?.icon ?? '/logo-icon.png'} note="Ваш поточний простір" /> : null,
+            right: homehub && both ? <WorkspaceHeading name="HomeHub" icon={homehub.icon} note="Клік на картку відкриє розділ у просторі HomeHub" /> : null,
           },
           {
             key: 'stats',
-            left: <WorkspaceStats ws={curCode} current={curCode} permissions={p} compact={Boolean(homehub)} />,
-            right: homehub ? <WorkspaceStats ws="homehub" current={curCode} permissions={p} compact /> : null,
+            left: <WorkspaceStats ws={curCode} current={curCode} permissions={p} compact={both} />,
+            right: homehub && both ? <WorkspaceStats ws="homehub" current={curCode} permissions={p} compact /> : null,
           },
           ...(canCharts
             ? [
                 {
                   key: 'kpis',
-                  left: <HrKpisSection ws={curCode} compact={Boolean(homehub)} />,
-                  right: homehub ? <HrKpisSection ws="homehub" compact /> : null,
+                  left: <HrKpisSection ws={curCode} compact={both} />,
+                  right: homehub && both ? <HrKpisSection ws="homehub" compact /> : null,
                 },
                 {
                   key: 'overview',
-                  left: <DashboardOverview ws={curCode} current={curCode} compact={Boolean(homehub)} />,
-                  right: homehub ? <DashboardOverview ws="homehub" current={curCode} compact /> : null,
+                  left: <DashboardOverview ws={curCode} current={curCode} compact={both} />,
+                  right: homehub && both ? <DashboardOverview ws="homehub" current={curCode} compact /> : null,
                 },
               ]
             : []),

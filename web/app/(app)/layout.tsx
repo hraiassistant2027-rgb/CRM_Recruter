@@ -15,6 +15,8 @@ import { WorkspaceChip } from '@/components/workspace-chip';
 import { firstNameOf } from '@/lib/email';
 import { CommandPalette, QuickSearchButton } from '@/components/command-palette';
 import { NotificationBell } from '@/components/notification-bell';
+import { ThemePicker } from '@/components/theme-picker';
+import { UI_COOKIE, uiThemeOf } from '@/lib/ui-theme';
 
 export const dynamic = 'force-dynamic';
 
@@ -30,11 +32,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const { current, list } = await getWorkspaces();
   // Простір із cookie недоступний цьому користувачу — переходимо в його простір
   if (!current && list.length) redirect(switchHref(list[0].code, '/'));
-  const navMini = (await cookies()).get('kt_nav')?.value === 'mini';
+  const jar = await cookies();
+  const navMini = jar.get('kt_nav')?.value === 'mini';
+  const ui = uiThemeOf(jar.get(UI_COOKIE)?.value);
   const ws = current ?? { code: 'kan' as const, name: 'KAN Talent', icon: '/logo-icon.png', theme: 'kan', id: '' };
 
   return (
-    <div data-theme={ws.theme} className="flex min-h-screen bg-surface">
+    <div data-theme={ws.theme} className="app-shell flex min-h-screen bg-surface">
       {can(session.permissions, 'candidates.create') && <JobBoardAutoSync />}
       <CommandPalette />
       <Sidebar items={menu} workspace={ws} workspaces={list} collapsed={navMini} />
@@ -44,6 +48,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <WorkspaceChip name={ws.name} greeting={`Вітаємо, ${firstNameOf(session.profile.full_name)}!`} />
           <QuickSearchButton />
           <NotificationBell />
+          <ThemePicker initial={ui} />
           <Link href="/profile" className="inline-flex items-center gap-2 rounded-xl bg-white py-1.5 pl-1.5 pr-3.5 text-sm font-medium text-ink shadow-card hover:bg-panel">
             <Avatar id={session.userId} name={session.profile.full_name} version={session.profile.avatar_path ? session.profile.avatar_updated_at : null} size={28} />
             {session.profile.full_name}

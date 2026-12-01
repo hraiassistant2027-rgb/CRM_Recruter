@@ -57,7 +57,7 @@ export function CandidateQuickView({
 
   const r = data?.resume;
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-ink/20" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex justify-end bg-black/20" onClick={onClose}>
       <div
         role="dialog"
         aria-label="Резюме і нотатки кандидата"

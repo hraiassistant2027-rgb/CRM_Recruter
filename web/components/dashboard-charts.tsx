@@ -219,7 +219,7 @@ export function PieChart({ items, empty, label }: { items: Slice[]; empty: strin
         <g filter={`url(#${gid}-shadow)`}>
           {segs.map((s) => (
             <g key={s.name} className="origin-center transition-transform duration-200 hover:scale-[1.04]" style={{ transformOrigin: `${cx}px ${cy}px` }}>
-              <path d={path(s)} style={{ fill: s.color }} stroke="#fff" strokeWidth={1.5} />
+              <path d={path(s)} style={{ fill: s.color }} stroke="var(--color-white)" strokeWidth={1.5} />
               <path d={path(s)} fill={`url(#${gid}-sheen)`} pointerEvents="none" />
               <title>{`${s.name}: ${s.count} (${pct(s.count)}%)`}</title>
             </g>

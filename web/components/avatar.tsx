@@ -26,7 +26,7 @@ export function Avatar({ id, name, version, size = 32, className = '', kind = 'u
       title={name}
       aria-hidden
       style={{ ...style, backgroundColor: color }}
-      className={`inline-flex shrink-0 items-center justify-center rounded-full font-semibold text-white ring-2 ring-white ${className}`}
+      className={`inline-flex shrink-0 items-center justify-center rounded-full font-semibold text-[#fff] ring-2 ring-white ${className}`}
     >
       {initials(name)}
     </span>

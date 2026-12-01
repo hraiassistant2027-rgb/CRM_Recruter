@@ -354,7 +354,7 @@ export function RejectDialog({
   const [reasonId, setReasonId] = useState(reasons[0]?.id ?? '');
   const [comment, setComment] = useState('');
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/30 p-4" role="dialog" aria-modal="true" aria-labelledby="reject-title">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4" role="dialog" aria-modal="true" aria-labelledby="reject-title">
       <div className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl">
         <h2 id="reject-title" className="mb-1 text-lg font-semibold">
           {pending.stage.name}
@@ -423,7 +423,7 @@ export function ContactDialog({
   const online = place.mode === 'online';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/30 p-4" role="dialog" aria-modal="true" aria-labelledby="contact-title">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4" role="dialog" aria-modal="true" aria-labelledby="contact-title">
       <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-xl bg-white p-6 shadow-xl">
         <h2 id="contact-title" className="mb-1 text-lg font-semibold">
           {pending.stage.name}
