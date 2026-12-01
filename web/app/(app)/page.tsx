@@ -26,7 +26,7 @@ export const metadata: Metadata = { title: 'Dashboard' };
 
 // Шапка простору на дашборді — готовий банер (фото проєкту, логотип і назва вже на зображенні)
 const HEADERS: Record<string, { src: string; alt: string; w: number; h: number }> = {
-  kan: { src: '/banners/kan-header.webp', alt: 'KAN Talent — ваш поточний простір', w: 1500, h: 262 },
+  kan: { src: '/banners/kan-header.webp?v=2', alt: 'KAN Talent', w: 1500, h: 343 },
   homehub: { src: '/banners/homehub-header.webp?v=2', alt: 'HomeHub', w: 1500, h: 363 },
 };
 
