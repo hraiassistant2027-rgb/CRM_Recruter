@@ -6,7 +6,7 @@ import { createClient } from '@/lib/supabase/server';
 import { uuidSchema } from '@/lib/validation';
 import { translateError } from '@/lib/errors';
 import { readCsv, readXlsx } from '@/lib/xlsx-read';
-import { IMPORT_HEADERS, INTERESTS, STUDENT_STATUSES, UNIVERSITIES, interestCode, universityCode, type Student } from '@/lib/students';
+import { INTERESTS, STUDENT_STATUSES, UNIVERSITIES, prepareStudentImport, type Student } from '@/lib/students';
 import type { FormState } from '@/lib/form-state';
 
 const str = (v: FormDataEntryValue | null, max: number) => {
@@ -29,6 +29,8 @@ export async function saveStudent(_prev: FormState, fd: FormData): Promise<FormS
   if (!(university in UNIVERSITIES) || !(interest in INTERESTS) || !(status in STUDENT_STATUSES)) return { error: 'Перевірте поля' };
   const email = str(fd.get('email'), 200);
   if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { error: 'Невірний email' };
+  const resume_url = str(fd.get('resume_url'), 1000);
+  if (resume_url && !/^https?:\/\//i.test(resume_url)) return { error: 'Посилання на резюме має починатися з https://' };
   const row = {
     full_name,
     university,
@@ -42,6 +44,10 @@ export async function saveStudent(_prev: FormState, fd: FormData): Promise<FormS
     interest,
     status,
     notes: str(fd.get('notes'), 5000),
+    event: str(fd.get('event'), 200),
+    messenger: str(fd.get('messenger'), 40),
+    resume_url,
+    consent_given: fd.get('consent_given') === 'on',
   };
   const supabase = await createClient();
   const { error } = id && uuidSchema.safeParse(id).success ? await supabase.from('students').update(row).eq('id', id) : await supabase.from('students').insert(row);
@@ -86,53 +92,33 @@ export async function importStudents(_prev: FormState, fd: FormData): Promise<Fo
   }
   if (ext !== 'csv' && ext !== 'xlsx') return { error: 'Підтримуються файли .xlsx і .csv (у Excel: «Зберегти як» → «Книга Excel» або «CSV UTF-8»)' };
   if (rows.length < 2) return { error: 'У файлі немає даних (перший рядок — заголовки, далі — студенти)' };
-  const header = rows[0];
-  const map = new Map<keyof Student, number>();
-  header.forEach((h, i) => {
-    const hit = IMPORT_HEADERS.find(([re, key]) => re.test(h) && !map.has(key));
-    if (hit) map.set(hit[1], i);
-  });
-  if (!map.has('full_name')) return { error: 'Не знайдено стовпця «ПІБ» у першому рядку файлу' };
-  const get = (r: string[], k: keyof Student) => (map.has(k) ? (r[map.get(k)!] ?? '').trim() : '');
+  const prep = prepareStudentImport(rows);
+  if (prep.error) return { error: prep.error };
 
   const supabase = await createClient();
   const { data: existing } = await supabase.from('students').select('full_name, phone, email').is('deleted_at', null).limit(20000);
-  const seen = new Set(((existing ?? []) as { full_name: string; phone: string | null; email: string | null }[]).flatMap((s) => [s.full_name.toLowerCase(), s.email?.toLowerCase(), s.phone?.replace(/\D/g, '')].filter(Boolean) as string[]));
-  const batch: Record<string, unknown>[] = [];
-  let skipped = 0;
-  for (const r of rows.slice(1)) {
-    const name = get(r, 'full_name').slice(0, 200);
-    if (name.length < 2) continue;
-    const email = get(r, 'email').toLowerCase().slice(0, 200);
-    const phone = get(r, 'phone').slice(0, 32);
-    if (seen.has(name.toLowerCase()) && (!email || seen.has(email) || !phone || seen.has(phone.replace(/\D/g, '')))) {
-      skipped++;
-      continue;
-    }
-    seen.add(name.toLowerCase());
-    const u = universityCode(get(r, 'university'));
-    batch.push({
-      full_name: name,
-      university: u.code,
-      university_other: u.other,
-      faculty: get(r, 'faculty').slice(0, 200) || null,
-      specialty: get(r, 'specialty').slice(0, 200) || null,
-      course: int(get(r, 'course').replace(/\D/g, ''), 1, 7),
-      graduation_year: int(get(r, 'graduation_year').replace(/\D/g, '').slice(0, 4), 2000, 2100),
-      phone: phone || null,
-      email: email && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) ? email : null,
-      interest: interestCode(get(r, 'interest')),
-      notes: get(r, 'notes').slice(0, 5000) || null,
-    });
-    if (batch.length >= 2000) break;
-  }
+  const seen = new Set(
+    ((existing ?? []) as { full_name: string; phone: string | null; email: string | null }[]).flatMap((s) =>
+      [s.email?.toLowerCase(), s.phone?.replace(/\D/g, '').slice(-9), `n:${s.full_name.toLowerCase()}`].filter((k): k is string => !!k && k.length >= 6),
+    ),
+  );
+  const batch = prep.items.filter((it) => {
+    const keys = [it.email, it.phone?.replace(/\D/g, '').slice(-9)].filter((k): k is string => !!k && k.length >= 6);
+    return keys.length ? !keys.some((k) => seen.has(k)) : !seen.has(`n:${it.full_name.toLowerCase()}`);
+  }).slice(0, 2000);
+  const skipped = prep.items.length - batch.length;
   if (!batch.length) return { error: skipped ? `Усі ${skipped} студентів уже є в базі` : 'Не знайдено жодного студента для імпорту' };
   for (let i = 0; i < batch.length; i += 500) {
     const { error } = await supabase.from('students').insert(batch.slice(i, i + 500));
     if (error) return { error: `Імпортовано ${i}, далі помилка: ${translateError(error)}` };
   }
   revalidatePath('/students');
-  return { ok: `Імпортовано студентів: ${batch.length}${skipped ? `, пропущено дублікатів: ${skipped}` : ''}` };
+  const extra = [
+    skipped ? `вже були в базі: ${skipped}` : '',
+    prep.merged ? `об’єднано повторних анкет: ${prep.merged}` : '',
+    prep.service ? `пропущено тестових/службових записів: ${prep.service}` : '',
+  ].filter(Boolean);
+  return { ok: `Імпортовано студентів: ${batch.length}${extra.length ? ` (${extra.join(', ')})` : ''}` };
 }
 
 // Перевести студента в базу кандидатів
@@ -161,6 +147,9 @@ export async function studentToCandidate(id: string): Promise<FormState & { cand
       st.course ? `Курс: ${st.course}` : null,
       st.graduation_year ? `Рік випуску: ${st.graduation_year}` : null,
       `Цікавить: ${INTERESTS[st.interest] ?? st.interest}`,
+      st.event ? `Звідки: ${st.event}` : null,
+      st.messenger ? `Месенджер: ${st.messenger}` : null,
+      st.resume_url ? `Резюме: ${st.resume_url}` : null,
       st.notes,
     ]
       .filter(Boolean)

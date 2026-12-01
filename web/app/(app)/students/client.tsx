@@ -71,6 +71,23 @@ export function StudentDialog({ student }: { student?: Student }) {
               <Field label="Email" htmlFor="st-email">
                 <Input id="st-email" name="email" type="email" defaultValue={s?.email ?? ''} maxLength={200} />
               </Field>
+              <Field label="Месенджер для зв’язку" htmlFor="st-msg">
+                <Select id="st-msg" name="messenger" defaultValue={s?.messenger ?? ''}>
+                  <option value="">—</option>
+                  {['Telegram', 'Viber', 'WhatsApp', 'Телефонний дзвінок'].map((m) => (
+                    <option key={m} value={m}>
+                      {m}
+                    </option>
+                  ))}
+                  {s?.messenger && !['Telegram', 'Viber', 'WhatsApp', 'Телефонний дзвінок'].includes(s.messenger) && <option value={s.messenger}>{s.messenger}</option>}
+                </Select>
+              </Field>
+              <Field label="Звідки (ярмарок / захід)" htmlFor="st-event">
+                <Input id="st-event" name="event" defaultValue={s?.event ?? ''} maxLength={200} placeholder="напр. Ярмарок вакансій КНУБА, березень 2025" />
+              </Field>
+              <Field label="Посилання на резюме" htmlFor="st-cv">
+                <Input id="st-cv" name="resume_url" type="url" defaultValue={s?.resume_url ?? ''} maxLength={1000} placeholder="https://" />
+              </Field>
               <Field label="Що цікавить" htmlFor="st-int">
                 <Select id="st-int" name="interest" defaultValue={s?.interest ?? 'job'}>
                   {Object.entries(INTERESTS).map(([k, v]) => (
@@ -90,7 +107,11 @@ export function StudentDialog({ student }: { student?: Student }) {
                 </Select>
               </Field>
             </div>
-            <Field label="Нотатки" htmlFor="st-notes">
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" name="consent_given" defaultChecked={s?.consent_given ?? false} className="h-4 w-4 accent-[var(--color-accent)]" />
+              Є згода на обробку персональних даних
+            </label>
+            <Field label="Про себе / нотатки" htmlFor="st-notes">
               <textarea id="st-notes" name="notes" rows={3} defaultValue={s?.notes ?? ''} maxLength={5000} className={AREA} />
             </Field>
             {state.error && <Alert>{state.error}</Alert>}
@@ -134,8 +155,9 @@ export function ImportStudents() {
       {open && (
         <form action={action} className="mt-3 w-full space-y-2 rounded-2xl bg-panel p-4 text-sm">
           <p className="text-ink-soft">
-            Файл <b>.xlsx</b> або <b>.csv</b>. Перший рядок — заголовки стовпців: <b>ПІБ</b> (обов’язково), Університет, Факультет, Спеціальність, Курс, Рік випуску, Телефон,
-            Email, Інтерес (практика / стажування / робота), Нотатки. Порядок стовпців будь-який; дублікати пропускаються.
+            Файл <b>.xlsx</b> або <b>.csv</b>. Перший рядок — заголовки стовпців: <b>ПІБ</b> (обов’язково), Університет / Джерело, Факультет, Спеціальність, Курс,
+            Рік випуску, Телефон, Email, Месенджер, Позначка часу, Про себе, Файл резюме (посилання), Згода, Зауваження. Порядок стовпців будь-який. Тестові записи
+            пропускаються, повторні анкети однієї людини зливаються в одну картку, а ті, хто вже є в базі, не дублюються.
           </p>
           <input type="file" name="file" accept=".xlsx,.csv" required className="block text-sm" />
           <SubmitButton pendingText="Імпортуємо…">Імпортувати</SubmitButton>
