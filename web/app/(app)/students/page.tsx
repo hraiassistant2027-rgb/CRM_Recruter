@@ -56,6 +56,11 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
           ) : undefined
         }
       />
+      <div className="mb-4 rounded-2xl border border-dashed border-line bg-soft/60 px-4 py-3 text-sm text-ink-soft">
+        🎓 Контакти студентів зібрані з різних <b className="text-ink">ярмарок вакансій</b> та під час{' '}
+        <b className="text-ink">взаємодії з навчальними закладами</b> (КНУБА, Європейський університет та інші). Кожен запис — окрема
+        картка студента-кандидата.
+      </div>
       <div className="mb-4 grid gap-3 sm:grid-cols-3">
         {Object.entries(UNIVERSITIES).map(([k, v]) => (
           <Link key={k} href={`/students?uni=${k}`} className={`rounded-2xl p-4 shadow-card ${f.uni === k ? 'bg-soft' : 'bg-white'} hover:bg-panel`}>
