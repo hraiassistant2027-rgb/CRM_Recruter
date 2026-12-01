@@ -287,14 +287,14 @@ html[data-ui='night'] .nav-active {
   background: linear-gradient(135deg, #7c5cff, #4f7bff);
 }
 
-/* 5. Пісочна: кремовий фон, темно-синє меню, пісок і золото (банери просторів) */
+/* 5. Пісочна: кремовий фон, темно-зелене меню, пісок і золото (банери просторів) */
 html[data-ui='sand'],
 html[data-ui='sand'] [data-theme] {
   --color-accent: #e8b84a;
-  --color-accent-strong: #1f3a5f;
+  --color-accent-strong: #2d5a3d;
   --color-accent-soft: #f6ead0;
   --color-on-accent: #1c2638;
-  --color-ink: #1f2a3d;
+  --color-ink: #1f2d24;
   --color-ink-soft: #6f6a60;
   --color-surface: #f3ece1;
   --color-panel: #f7f1e7;
@@ -304,17 +304,17 @@ html[data-ui='sand'] [data-theme] {
   --color-white: #fdfaf4;
   --shadow-card: 0 0 0 1px #eadfcb, 0 10px 26px -14px rgb(90 70 40 / 0.28);
   --gradient-soft: linear-gradient(135deg, #f8e7bf 0%, #fbf3e2 100%);
-  --chart-1: #6f8fc4;
+  --chart-1: #6f9a7b;
   --chart-2: #d8b47c;
-  --chart-3: #9db3d8;
-  --chart-4: #1f3a5f;
+  --chart-3: #a9c6ae;
+  --chart-4: #2d5a3d;
   --chart-5: #ead2a8;
   --chart-6: #b98f55;
-  --chart-7: #3d5a86;
+  --chart-7: #4f7d5c;
   --chart-8: #f1e2c6;
-  --chart-pass: #7f9bcb;
+  --chart-pass: #7fa88a;
   --chart-out: #d8b47c;
-  --chart-apply: #6f8fc4;
+  --chart-apply: #6f9a7b;
   --chart-search: #d8b47c;
   --chart-unknown: #d9d0c2;
 }
@@ -322,18 +322,18 @@ html[data-ui='sand'] .app-shell {
   background: linear-gradient(180deg, #f6f0e6 0%, #f1e8da 100%);
 }
 
-/* Бічне меню — темно-синя панель на всю висоту */
+/* Бічне меню — темно-зелена панель на всю висоту */
 html[data-ui='sand'] .sidebar-card {
   --color-ink: #f4f1ea;
-  --color-ink-soft: #c3c9d6;
+  --color-ink-soft: #c4d3c8;
   --color-line: rgb(255 255 255 / 0.12);
   --color-panel: rgb(255 255 255 / 0.08);
-  --color-white: #24324f;
-  background: linear-gradient(180deg, #22304d 0%, #1a2640 100%);
+  --color-white: #24402f;
+  background: linear-gradient(180deg, #23402f 0%, #182f22 100%);
   color: var(--color-ink);
 }
 html[data-ui='sand'] .sidebar-card [role='menu'] {
-  --color-ink: #1f2a3d;
+  --color-ink: #1f2d24;
   --color-ink-soft: #6f6a60;
   --color-panel: #f7f1e7;
   --color-white: #fdfaf4;
@@ -352,7 +352,7 @@ html[data-ui='sand'] .ws-heading {
   color: #fff;
   background:
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 92' preserveAspectRatio='xMaxYMax slice'%3E%3Cg fill='%23ffffff' fill-opacity='.14'%3E%3Crect x='170' y='30' width='38' height='62'/%3E%3Crect x='214' y='14' width='46' height='78'/%3E%3Crect x='266' y='38' width='30' height='54'/%3E%3Crect x='302' y='22' width='44' height='70'/%3E%3Crect x='352' y='44' width='48' height='48'/%3E%3C/g%3E%3Cg fill='%23e8b84a' fill-opacity='.55'%3E%3Crect x='222' y='24' width='6' height='6'/%3E%3Crect x='236' y='40' width='6' height='6'/%3E%3Crect x='310' y='34' width='6' height='6'/%3E%3Crect x='324' y='52' width='6' height='6'/%3E%3Crect x='178' y='44' width='6' height='6'/%3E%3C/g%3E%3Cg fill='%237fa36a' fill-opacity='.55'%3E%3Ccircle cx='160' cy='80' r='14'/%3E%3Ccircle cx='290' cy='84' r='12'/%3E%3Ccircle cx='392' cy='82' r='14'/%3E%3C/g%3E%3C/svg%3E") right bottom / auto 100% no-repeat,
-    linear-gradient(110deg, #1d2b47 0%, #2c4068 55%, #45608c 100%);
+    linear-gradient(110deg, #1c3526 0%, #2c5240 55%, #4a7356 100%);
 }
 html[data-ui='sand'] .ws-heading p {
   color: rgb(255 255 255 / 0.8);

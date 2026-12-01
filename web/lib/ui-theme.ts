@@ -5,7 +5,7 @@ export const UI_THEMES = [
   { code: 'gold', name: 'Чорне золото', note: 'темна, чорний і жовтий', swatch: ['#0d0d0f', '#17171a', '#f5c518'] },
   { code: 'night', name: 'Нічне сяйво', note: 'темна, синій і фіолетовий неон', swatch: ['#0a0f2e', '#151b48', '#7c5cff'] },
   { code: 'sun', name: 'Сонячна', note: 'світла, білий і жовтий', swatch: ['#f4f4f2', '#ffffff', '#f6c400'] },
-  { code: 'sand', name: 'Пісочна', note: 'світла: беж, темно-синє меню, золото', swatch: ['#f3ece1', '#22304d', '#e8b84a'] },
+  { code: 'sand', name: 'Пісочна', note: 'світла: беж, темно-зелене меню, золото', swatch: ['#f3ece1', '#23402f', '#e8b84a'] },
   { code: 'emerald', name: 'Смарагд', note: 'темна, бірюзовий', swatch: ['#05191c', '#0b2427', '#14c2ad'] },
 ] as const;
 export type UiTheme = (typeof UI_THEMES)[number]['code'];
