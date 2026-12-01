@@ -14,6 +14,31 @@ export type Reason = { id: string; name: string; side: 'company' | 'candidate' }
 type Pending = { card: BoardCard; stage: Stage; mode: 'reject' | 'contact' } | null;
 
 const CLOSED = ['rejected', 'withdrawn'];
+
+// Міні-прогрес у шапці колонки: скільки днів у середньому кандидати на етапі (відносно норми)
+function StageProgress({ stage, days, closed }: { stage: Stage; days: number[]; closed: boolean }) {
+  if (closed || days.length === 0) return <div className="mt-1.5 h-[22px] text-[10px] text-ink-soft">{days.length ? '' : 'порожньо'}</div>;
+  const avg = days.reduce((a, b) => a + b, 0) / days.length;
+  const max = Math.max(...days);
+  const over = stage.sla_days != null ? days.filter((d) => d > stage.sla_days!).length : 0;
+  const scale = stage.sla_days ?? Math.max(7, max);
+  const ratio = Math.min(1, avg / scale);
+  const tone = stage.sla_days == null ? 'var(--chart-1)' : avg > stage.sla_days ? 'var(--color-danger)' : avg > stage.sla_days * 0.7 ? '#f0b443' : 'var(--chart-pass)';
+  return (
+    <div
+      className="mt-1.5 h-[22px]"
+      title={`У середньому ${avg.toFixed(1)} дн. на етапі, найдовше — ${max} дн.${stage.sla_days != null ? ` · норма ${stage.sla_days} дн.${over ? ` · понад норму: ${over}` : ''}` : ' · норму не задано'}`}
+    >
+      <div className="h-1.5 overflow-hidden rounded-full bg-white">
+        <div className="h-full rounded-full transition-[width]" style={{ width: `${Math.max(4, ratio * 100)}%`, background: tone }} />
+      </div>
+      <div className="mt-0.5 flex justify-between text-[10px] text-ink-soft">
+        <span>сер. {avg < 1 ? '<1' : Math.round(avg)} дн.{stage.sla_days != null ? ` з ${stage.sla_days}` : ''}</span>
+        {over > 0 && <span className="font-semibold text-danger">понад норму: {over}</span>}
+      </div>
+    </div>
+  );
+}
 const NOTE_WHEN = new Intl.DateTimeFormat('uk-UA', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Kyiv' });
 
 export function PipelineBoard({
@@ -191,12 +216,17 @@ export function PipelineBoard({
                 }}
                 className={`flex w-60 shrink-0 flex-col rounded-xl border bg-surface/60 ${overStage === stage.id ? 'border-accent-strong ring-2 ring-accent/40' : 'border-line'}`}
               >
-                <header className="flex items-center gap-2 border-b border-line px-3 py-2">
-                  <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: stage.color }} aria-hidden />
-                  <h3 className="truncate text-sm font-medium" title={stage.name}>
-                    {stage.name}
-                  </h3>
-                  <span className="ml-auto rounded-full bg-white px-2 text-xs text-ink-soft">{list.length}</span>
+                <header className="border-b border-line px-3 py-2">
+                  <div className="flex items-center gap-2">
+                    <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: stage.color }} aria-hidden />
+                    <h3 className="truncate text-sm font-medium" title={stage.name}>
+                      {stage.name}
+                    </h3>
+                    <span className="ml-auto rounded-full bg-white px-2 text-xs font-semibold text-ink" title="Кандидатів на етапі">
+                      {list.length}
+                    </span>
+                  </div>
+                  <StageProgress stage={stage} days={list.map((c) => daysOnStage(c.stage_changed_at))} closed={CLOSED.includes(stage.kind) || stage.kind === 'hired'} />
                 </header>
                 <ul className="flex min-h-24 flex-col gap-2 p-2">
                   {list.map((card) => {

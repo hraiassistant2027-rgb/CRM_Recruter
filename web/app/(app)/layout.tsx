@@ -10,6 +10,7 @@ import { getWorkspaces } from '@/lib/workspace-server';
 import { switchHref } from '@/lib/workspace';
 import { JobBoardAutoSync } from '@/components/job-board-autosync';
 import { BackButton } from '@/components/back-button';
+import { CommandPalette, QuickSearchButton } from '@/components/command-palette';
 
 export const dynamic = 'force-dynamic';
 
@@ -31,6 +32,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <div data-theme={ws.theme} className="flex min-h-screen bg-surface">
       {can(session.permissions, 'candidates.create') && <JobBoardAutoSync />}
+      <CommandPalette />
       <Sidebar items={menu} workspace={ws} workspaces={list} collapsed={navMini} />
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-16 items-center justify-end gap-2 px-4 pt-2 lg:px-8">
@@ -39,6 +41,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <span className="h-2 w-2 rounded-full bg-accent" aria-hidden />
             {ws.name}
           </span>
+          <QuickSearchButton />
           <Link href="/profile" className="rounded-xl bg-white px-3.5 py-2 text-sm font-medium text-ink shadow-card hover:bg-panel">
             {session.profile.full_name}
           </Link>
