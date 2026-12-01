@@ -24,29 +24,18 @@ import type { WorkspaceCode } from '@/lib/workspace';
 
 export const metadata: Metadata = { title: 'Dashboard' };
 
-// Банер простору: фото проєкту праворуч, фірмовий градієнт ліворуч (KAN — темно-синій, HomeHub — темно-зелений)
-const BANNERS: Record<string, { photo: string; from: string; to: string; pos: string }> = {
-  kan: { photo: '/banners/kan.jpg', from: '#22324f', to: '#344a73', pos: 'center 55%' },
-  homehub: { photo: '/banners/homehub.jpg', from: '#1f3a2c', to: '#355c47', pos: 'center 60%' },
+// Шапка простору на дашборді — готовий банер (фото проєкту, логотип і назва вже на зображенні)
+const HEADERS: Record<string, { src: string; alt: string; w: number; h: number }> = {
+  kan: { src: '/banners/kan-header.webp', alt: 'KAN Talent — ваш поточний простір', w: 1500, h: 262 },
+  homehub: { src: '/banners/homehub-header.webp', alt: 'HomeHub — клік на картку відкриє розділ у просторі HomeHub', w: 1500, h: 364 },
 };
 
-function WorkspaceHeading({ code, name, icon, note }: { code: string; name: string; icon: string; note?: string }) {
-  const b = BANNERS[code] ?? BANNERS.kan;
+function WorkspaceHeading({ code }: { code: string }) {
+  const h = HEADERS[code] ?? HEADERS.kan;
   return (
-    <div
-      className="ws-heading relative flex min-h-[7.25rem] items-center gap-4 overflow-hidden rounded-3xl px-6 py-5 text-[#fff] shadow-card"
-      style={{
-        backgroundImage: `linear-gradient(90deg, ${b.from} 0%, ${b.to} 34%, color-mix(in srgb, ${b.to} 55%, transparent) 58%, transparent 82%), url(${b.photo})`,
-        backgroundSize: 'cover, cover',
-        backgroundPosition: `center, ${b.pos}`,
-      }}
-    >
+    <div className="flex items-end">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={icon} alt="" aria-hidden="true" className="relative h-12 w-12 shrink-0 rounded-xl object-contain p-0.5" />
-      <div className="relative min-w-0">
-        <h2 className="text-2xl font-bold tracking-tight">{name}</h2>
-        {note && <p className="truncate text-sm text-[#fff]/85">{note}</p>}
-      </div>
+      <img src={h.src} alt={h.alt} width={h.w} height={h.h} className="block h-auto w-full select-none" draggable={false} />
     </div>
   );
 }
@@ -208,8 +197,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         rows={[
           {
             key: 'heading',
-            left: <WorkspaceHeading code={curCode} name={current?.name ?? 'KAN Talent'} icon={current?.icon ?? '/logo-icon.png'} note="Ваш поточний простір" />,
-            right: homehub && both ? <WorkspaceHeading code="homehub" name="HomeHub" icon={homehub.icon} note="Клік на картку відкриє розділ у просторі HomeHub" /> : null,
+            left: <WorkspaceHeading code={curCode} />,
+            right: homehub && both ? <WorkspaceHeading code="homehub" /> : null,
           },
           {
             key: 'stats',
