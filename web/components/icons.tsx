@@ -1,5 +1,9 @@
 import {
   Archive,
+  GraduationCap,
+  HeartHandshake,
+  Snowflake,
+  Star,
   Blocks,
   Briefcase,
   Calendar,
@@ -29,6 +33,10 @@ const ICONS: Record<string, LucideIcon> = {
   settings: Settings,
   blocks: Blocks,
   archive: Archive,
+  star: Star,
+  snowflake: Snowflake,
+  'heart-handshake': HeartHandshake,
+  'graduation-cap': GraduationCap,
 };
 
 export function MenuIcon({ name, className }: { name: string | null; className?: string }) {

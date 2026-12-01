@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { Download, ExternalLink, Eye, Pencil, X } from 'lucide-react';
 import { inlineResume } from '@/lib/resume-view';
 import { TransferCandidate } from '@/components/transfer-candidate';
+import { AddToPoolButton, TagsEditor } from '@/components/talent-tools';
 import { resumeDisplayName } from '@/lib/resume-parse';
 import { requirePermission } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
@@ -178,6 +179,7 @@ export default async function CandidatePage({
   const canRestore = can(p, 'candidates.restore');
 
   // Колеги для передачі кандидата і їхні відкриті вакансії
+  const { data: poolRow } = await supabase.from('talent_pool').select('id').eq('candidate_id', id).is('removed_at', null).maybeSingle();
   const [{ data: colleaguesRaw }, { data: openVacs }] = canUpdate
     ? await Promise.all([
         supabase.from('profiles').select('id, full_name').eq('is_active', true).neq('id', session.userId).order('full_name'),
@@ -251,6 +253,13 @@ export default async function CandidatePage({
             <Link href="/candidates" className="px-2 py-2 text-sm text-ink-soft underline">
               ← До бази
             </Link>
+            {canUpdate && (
+              <AddToPoolButton
+                candidateId={id}
+                inPool={Boolean(poolRow)}
+                vacancies={((openVacs ?? []) as { id: string; title: string }[]).map((v) => ({ id: v.id, title: v.title }))}
+              />
+            )}
             {canUpdate && (
               <TransferCandidate
                 candidateId={id}
@@ -326,6 +335,10 @@ export default async function CandidatePage({
                   '—'
                 )}
               </Row>
+              <Row label="Теги">
+                <TagsEditor candidateId={id} initial={c.tags ?? []} canEdit={canUpdate} />
+              </Row>
+              <Row label="Як знайшли">{c.source_channel === 'apply' ? 'Відгук на вакансію' : c.source_channel === 'search' ? 'Наш пошук' : '—'}</Row>
               <Row label="Створено">{formatDate(c.created_at, true)}</Row>
               <Row label="Оновлено">{formatDate(c.updated_at, true)}</Row>
             </dl>

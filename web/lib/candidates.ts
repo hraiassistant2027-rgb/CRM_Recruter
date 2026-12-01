@@ -65,6 +65,7 @@ export type CandidateRow = {
   current_position: string | null;
   source_id: string | null;
   source_channel: string | null;
+  tags: string[];
   total_experience_months: number | null;
   desired_salary: number | null;
   salary_currency: string;
@@ -80,7 +81,7 @@ export type CandidateRow = {
 };
 
 export const CANDIDATE_COLUMNS =
-  'id, full_name, phone, email, city, linkedin_url, current_position, source_id, source_channel, total_experience_months, desired_salary, salary_currency, available_from, skills, summary, owner_id, review_status, custom, created_at, updated_at, deleted_at';
+  'id, full_name, phone, email, city, linkedin_url, current_position, source_id, source_channel, total_experience_months, desired_salary, salary_currency, available_from, skills, tags, summary, owner_id, review_status, custom, created_at, updated_at, deleted_at';
 
 export type DuplicateRow = {
   candidate_id: string;
