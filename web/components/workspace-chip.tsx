@@ -10,8 +10,8 @@ export function WorkspaceChip({ name }: { name: string }) {
 
 export function WorkspaceBadge({ name, className = '', large = false }: { name: string; className?: string; large?: boolean }) {
   return (
-    <span className={`items-center gap-2 rounded-full bg-white font-semibold text-accent-strong shadow-card ${large ? 'inline-flex px-5 py-2.5 text-lg' : 'px-3.5 py-1.5 text-xs'} ${className}`}>
-      <span className={`rounded-full bg-accent ${large ? 'h-3 w-3' : 'h-2 w-2'}`} aria-hidden />
+    <span className={`items-center gap-2 rounded-full bg-white font-semibold text-accent-strong shadow-card ${large ? 'inline-flex h-11 px-5 text-sm' : 'px-3.5 py-1.5 text-xs'} ${className}`}>
+      <span className={`rounded-full bg-accent ${large ? 'h-2.5 w-2.5' : 'h-2 w-2'}`} aria-hidden />
       {name}
     </span>
   );
