@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState } from 'react';
-import { Check, ChevronsUpDown, Menu, X } from 'lucide-react';
+import { Check, ChevronsLeft, ChevronsRight, ChevronsUpDown, Menu, X } from 'lucide-react';
 import { MenuIcon } from '@/components/icons';
 import type { MenuLink } from '@/lib/permissions';
 import { switchHref, type WorkspaceCode } from '@/lib/workspace';
@@ -11,7 +11,7 @@ type Ws = { code: WorkspaceCode; name: string; icon: string };
 
 // Логотип простору. Якщо доступно кілька просторів (Супер адміністратор, Адміністратор) —
 // клік відкриває перемикач KAN Talent / HomeHub.
-function WorkspaceLogo({ workspace, workspaces }: { workspace: Ws; workspaces: Ws[] }) {
+function WorkspaceLogo({ workspace, workspaces, mini = false }: { workspace: Ws; workspaces: Ws[]; mini?: boolean }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const section = `/${pathname.split('/')[1] ?? ''}`;
@@ -19,12 +19,12 @@ function WorkspaceLogo({ workspace, workspaces }: { workspace: Ws; workspaces: W
     <>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={workspace.icon} alt="" aria-hidden="true" className="h-9 w-9 rounded-lg bg-white object-contain" />
-      <span className="text-[17px] font-bold tracking-tight">{workspace.name}</span>
+      {!mini && <span className="text-[17px] font-bold tracking-tight">{workspace.name}</span>}
     </>
   );
   if (workspaces.length < 2) {
     return (
-      <Link href="/" className="flex items-center gap-2 px-2">
+      <Link href="/" className={`flex items-center gap-2 ${mini ? 'justify-center' : 'px-2'}`} title={workspace.name}>
         {logo}
       </Link>
     );
@@ -36,14 +36,14 @@ function WorkspaceLogo({ workspace, workspaces }: { workspace: Ws; workspaces: W
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-haspopup="menu"
-        title="Перемкнути простір"
-        className="flex w-full items-center gap-2 rounded-xl px-2 py-1.5 text-left hover:bg-panel"
+        title={`${workspace.name} — перемкнути простір`}
+        className={`flex w-full items-center gap-2 rounded-xl py-1.5 text-left hover:bg-panel ${mini ? 'justify-center px-0' : 'px-2'}`}
       >
         {logo}
-        <ChevronsUpDown className="ml-auto h-4 w-4 text-ink-soft" aria-hidden />
+        {!mini && <ChevronsUpDown className="ml-auto h-4 w-4 text-ink-soft" aria-hidden />}
       </button>
       {open && (
-        <div role="menu" className="absolute left-0 right-0 z-50 mt-1 rounded-3xl bg-white shadow-card p-1 shadow-lg">
+        <div role="menu" className={`absolute z-50 rounded-3xl bg-white p-1 shadow-lg ${mini ? 'left-full top-0 ml-3 w-56' : 'left-0 right-0 mt-1'}`}>
           {workspaces.map((w) => (
             <a
               key={w.code}
@@ -67,7 +67,7 @@ function isActive(pathname: string, href: string) {
   return href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(`${href}/`);
 }
 
-function Nav({ items, onNavigate }: { items: MenuLink[]; onNavigate?: () => void }) {
+function Nav({ items, onNavigate, mini = false }: { items: MenuLink[]; onNavigate?: () => void; mini?: boolean }) {
   const pathname = usePathname();
   return (
     <nav aria-label="Головне меню" className="space-y-1">
@@ -79,13 +79,22 @@ function Nav({ items, onNavigate }: { items: MenuLink[]; onNavigate?: () => void
             href={item.href}
             onClick={onNavigate}
             aria-current={active ? 'page' : undefined}
+            aria-label={mini ? item.name : undefined}
             className={[
-              'flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors',
+              'group relative flex items-center gap-3 rounded-xl py-2.5 text-sm transition-colors',
+              mini ? 'justify-center px-0' : 'px-3',
               active ? 'bg-soft font-semibold text-ink shadow-[inset_0_0_0_1px_rgb(255_255_255/0.6)]' : 'text-ink-soft hover:bg-panel hover:text-ink',
             ].join(' ')}
           >
-            <MenuIcon name={item.icon} className={active ? 'h-4 w-4 text-accent-strong' : 'h-4 w-4'} />
-            {item.name}
+            <MenuIcon name={item.icon} className={`${mini ? 'h-5 w-5' : 'h-4 w-4'} ${active ? 'text-accent-strong' : ''}`} />
+            {mini ? (
+              // Підказка з назвою розділу при наведенні
+              <span className="pointer-events-none absolute left-full top-1/2 z-50 ml-3 hidden -translate-y-1/2 whitespace-nowrap rounded-lg bg-ink px-2.5 py-1.5 text-xs font-medium text-white shadow-lg group-hover:block group-focus-visible:block">
+                {item.name}
+              </span>
+            ) : (
+              item.name
+            )}
           </Link>
         );
       })}
@@ -93,17 +102,38 @@ function Nav({ items, onNavigate }: { items: MenuLink[]; onNavigate?: () => void
   );
 }
 
-export function Sidebar({ items, workspace, workspaces }: { items: MenuLink[]; workspace: Ws; workspaces: Ws[] }) {
+export const NAV_COOKIE = 'kt_nav';
+
+export function Sidebar({ items, workspace, workspaces, collapsed: initial = false }: { items: MenuLink[]; workspace: Ws; workspaces: Ws[]; collapsed?: boolean }) {
   const [open, setOpen] = useState(false);
+  // Згорнуте меню — вузька смуга лише з іконками (запам'ятовується в браузері)
+  const [mini, setMini] = useState(initial);
+  const toggle = () => {
+    const next = !mini;
+    setMini(next);
+    document.cookie = `${NAV_COOKIE}=${next ? 'mini' : 'full'}; path=/; max-age=31536000; samesite=lax`;
+  };
   return (
     <>
       {/* Ноутбук: постійне бокове меню */}
-      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col p-3 lg:flex">
-        <div className="flex h-full flex-col rounded-3xl bg-white p-3 shadow-card">
+      <aside className={`sticky top-0 hidden h-screen shrink-0 flex-col p-3 transition-[width] duration-200 lg:flex ${mini ? 'w-[5.25rem]' : 'w-64'}`}>
+        <div className={`flex h-full flex-col rounded-3xl bg-white shadow-card ${mini ? 'px-2 py-3' : 'p-3'}`}>
           <div className="mb-5 border-b border-line pb-4">
-            <WorkspaceLogo workspace={workspace} workspaces={workspaces} />
+            <WorkspaceLogo workspace={workspace} workspaces={workspaces} mini={mini} />
           </div>
-          <Nav items={items} />
+          <div className={`min-h-0 flex-1 ${mini ? '' : 'overflow-y-auto'}`}>
+            <Nav items={items} mini={mini} />
+          </div>
+          <button
+            type="button"
+            onClick={toggle}
+            className={`mt-3 flex items-center gap-2 rounded-xl py-2 text-xs font-medium text-ink-soft hover:bg-panel hover:text-ink ${mini ? 'justify-center' : 'px-3'}`}
+            title={mini ? 'Розгорнути меню' : 'Згорнути меню'}
+            aria-label={mini ? 'Розгорнути меню' : 'Згорнути меню'}
+          >
+            {mini ? <ChevronsRight className="h-5 w-5" /> : <ChevronsLeft className="h-4 w-4" />}
+            {!mini && 'Згорнути меню'}
+          </button>
         </div>
       </aside>
 

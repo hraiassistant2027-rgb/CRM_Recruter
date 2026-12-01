@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { cookies } from 'next/headers';
 import { requireSession } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { can, visibleMenu, type MenuItemRow } from '@/lib/permissions';
@@ -24,12 +25,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const { current, list } = await getWorkspaces();
   // Простір із cookie недоступний цьому користувачу — переходимо в його простір
   if (!current && list.length) redirect(switchHref(list[0].code, '/'));
+  const navMini = (await cookies()).get('kt_nav')?.value === 'mini';
   const ws = current ?? { code: 'kan' as const, name: 'KAN Talent', icon: '/logo-icon.png', theme: 'kan', id: '' };
 
   return (
     <div data-theme={ws.theme} className="flex min-h-screen bg-surface">
       {can(session.permissions, 'candidates.create') && <JobBoardAutoSync />}
-      <Sidebar items={menu} workspace={ws} workspaces={list} />
+      <Sidebar items={menu} workspace={ws} workspaces={list} collapsed={navMini} />
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-16 items-center justify-end gap-2 px-4 pt-2 lg:px-8">
           <BackButton />
