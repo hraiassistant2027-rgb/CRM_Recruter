@@ -1,6 +1,7 @@
 // Графіки дашборда в стилі сучасних HR-панелей: смуги з осями і сіткою, воронка з відмовами,
 // кругові діаграми з виносками. SVG/HTML без сторонніх бібліотек, рендеряться на сервері.
 // Числа завжди підписані текстом; колір допомагає, але не несе значення сам.
+import { BarChart3, CircleSlash, Filter, Share2, Timer } from 'lucide-react';
 
 export type FunnelRow = { name: string; reached: number; rejected_company: number; rejected_candidate: number; avg_hours: number | null };
 export type Slice = { name: string; count: number; color: string };
@@ -28,11 +29,23 @@ function niceTicks(max: number, count = 5): number[] {
   return Array.from({ length: Math.round(top / step) + 1 }, (_, i) => Math.round(i * step * 100) / 100);
 }
 
+// Тематичні іконки заголовків (ключ — рядок, щоб передавати і з серверних, і з клієнтських компонентів)
+const CHART_ICONS = { funnel: Filter, reasons: CircleSlash, sources: Share2, time: Timer, chart: BarChart3 } as const;
+export type ChartIcon = keyof typeof CHART_ICONS;
+
 // Картка графіка: заголовок, підзаголовок «За весь період», вміст
-export function ChartCard({ title, subtitle, children, className = '' }: { title: string; subtitle?: string; children: React.ReactNode; className?: string }) {
+export function ChartCard({ title, subtitle, children, className = '', icon }: { title: string; subtitle?: string; children: React.ReactNode; className?: string; icon?: ChartIcon }) {
+  const Icon = icon ? CHART_ICONS[icon] : null;
   return (
     <section className={`rounded-3xl bg-white p-6 shadow-card ${className}`}>
-      <h3 className="text-lg font-bold tracking-tight text-ink">{title}</h3>
+      <h3 className="flex items-center gap-2 text-lg font-bold tracking-tight text-ink">
+        {Icon && (
+          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-accent-soft text-accent-strong" aria-hidden>
+            <Icon className="h-4 w-4" />
+          </span>
+        )}
+        {title}
+      </h3>
       {subtitle && <p className="mt-0.5 truncate text-xs text-ink-soft" title={subtitle}>{subtitle}</p>}
       <div className="mt-4">{children}</div>
     </section>
