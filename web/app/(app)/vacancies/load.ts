@@ -29,6 +29,10 @@ export async function loadBoard(supabase: Supa, vacancyId: string, pipelineId: s
   const { data: noteRows } = candIds.length
     ? await supabase.from('notes').select('candidate_id, body, created_at').in('candidate_id', candIds).order('created_at', { ascending: false }).limit(2000)
     : { data: [] };
+  const { data: photoRows } = candIds.length
+    ? await supabase.from('candidate_photos').select('candidate_id, updated_at').in('candidate_id', candIds).not('path', 'is', null)
+    : { data: [] };
+  const photoOf = new Map(((photoRows ?? []) as { candidate_id: string; updated_at: string }[]).map((p) => [p.candidate_id, p.updated_at]));
   const lastNote = new Map<string, { body: string; at: string; count: number }>();
   for (const n of (noteRows ?? []) as { candidate_id: string; body: string; created_at: string }[]) {
     const cur = lastNote.get(n.candidate_id);
@@ -64,6 +68,7 @@ export async function loadBoard(supabase: Supa, vacancyId: string, pipelineId: s
       last_note: lastNote.get(a.candidate_id)?.body ?? null,
       last_note_at: lastNote.get(a.candidate_id)?.at ?? null,
       notes_count: lastNote.get(a.candidate_id)?.count ?? 0,
+      photo_version: photoOf.get(a.candidate_id) ?? null,
       referred_by_name: a.referred_by ? refName.get(a.referred_by) ?? 'колега' : null,
     };
   });

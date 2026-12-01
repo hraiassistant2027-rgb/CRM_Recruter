@@ -1,17 +1,33 @@
 'use client';
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { Camera } from 'lucide-react';
-import { removeAvatar, uploadAvatar } from '@/app/(app)/profile/avatar-actions';
+import { removeAvatar, removeCandidatePhoto, uploadAvatar, uploadCandidatePhoto } from '@/app/(app)/profile/avatar-actions';
 import { Avatar } from '@/components/avatar';
 
 // Кружечок з фото: клік — обрати фото (JPG, PNG, WebP до 3 МБ)
-export function AvatarUpload({ userId, name, version, size = 72, canEdit }: { userId: string; name: string; version: string | null; size?: number; canEdit: boolean }) {
+export function AvatarUpload({
+  userId,
+  name,
+  version,
+  size = 72,
+  canEdit,
+  kind = 'user',
+}: {
+  userId: string;
+  name: string;
+  version: string | null;
+  size?: number;
+  canEdit: boolean;
+  kind?: 'user' | 'candidate';
+}) {
+  const upload = kind === 'candidate' ? uploadCandidatePhoto : uploadAvatar;
+  const remove = kind === 'candidate' ? removeCandidatePhoto : removeAvatar;
   const input = useRef<HTMLInputElement>(null);
   const [v, setV] = useState(version);
   const [error, setError] = useState<string | null>(null);
   const [busy, start] = useTransition();
   const [editing, setEditing] = useState<string | null>(null);
-  if (!canEdit) return <Avatar id={userId} name={name} version={v} size={size} />;
+  if (!canEdit) return <Avatar id={userId} name={name} version={v} size={size} kind={kind} />;
   return (
     <div className="flex flex-col items-center gap-1">
       <button
@@ -22,7 +38,7 @@ export function AvatarUpload({ userId, name, version, size = 72, canEdit }: { us
         title={v ? 'Змінити фото' : 'Додати фото'}
         aria-label={v ? `Змінити фото: ${name}` : `Додати фото: ${name}`}
       >
-        <Avatar id={userId} name={name} version={v} size={size} />
+        <Avatar id={userId} name={name} version={v} size={size} kind={kind} />
         <span className={`absolute inset-0 flex items-center justify-center rounded-full bg-ink/45 text-white transition-opacity ${busy ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}>
           {busy ? '…' : <Camera className="h-1/3 w-1/3" />}
         </span>
@@ -53,7 +69,7 @@ export function AvatarUpload({ userId, name, version, size = 72, canEdit }: { us
           disabled={busy}
           onClick={() =>
             start(async () => {
-              const r = await removeAvatar(userId);
+              const r = await remove(userId);
               if (r.error) setError(r.error);
               else setV(null);
             })
@@ -77,7 +93,7 @@ export function AvatarUpload({ userId, name, version, size = 72, canEdit }: { us
             const fd = new FormData();
             fd.set('file', new File([blob], 'avatar.jpg', { type: 'image/jpeg' }));
             start(async () => {
-              const r = await uploadAvatar(userId, fd);
+              const r = await upload(userId, fd);
               if (r.error) setError(r.error);
               else {
                 setError(null);

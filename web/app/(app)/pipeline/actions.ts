@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase/server';
 import { noteSchema, uuidSchema } from '@/lib/validation';
 import { translateError } from '@/lib/errors';
 import { inlineResume, type ResumeDoc, type ResumeView } from '@/lib/resume-view';
+import { ensureCandidatePhoto } from '@/lib/candidate-photo';
 
 export type QuickNote = { id: string; body: string; created_at: string; author: string | null };
 export type QuickCandidate = {
@@ -17,6 +18,7 @@ export type QuickCandidate = {
   resume: ResumeView | null;
   resumes: number;
   notes: QuickNote[];
+  photo: string | null;
 };
 
 // Швидкий перегляд із воронки: резюме і історія нотаток (дзвінків) без переходу в картку
@@ -42,9 +44,10 @@ export async function loadCandidateQuick(candidateId: string): Promise<{ data?: 
   const docList = (docs ?? []) as (ResumeDoc & { extracted_text: string | null })[];
   return {
     data: {
-      ...(c as Omit<QuickCandidate, 'resume' | 'resumes' | 'notes'>),
+      ...(c as Omit<QuickCandidate, 'resume' | 'resumes' | 'notes' | 'photo'>),
       resume: docList[0] ? await inlineResume(session.userId, docList[0]) : null,
       resumes: docList.length,
+      photo: (await ensureCandidatePhoto(candidateId).catch(() => ({ version: null }))).version,
       notes: noteRows.map((n) => ({ id: n.id, body: n.body, created_at: n.created_at, author: nameOf.get(n.author_id) ?? null })),
     },
   };

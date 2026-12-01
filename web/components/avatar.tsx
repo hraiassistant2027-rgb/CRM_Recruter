@@ -6,13 +6,13 @@ export function initials(name: string) {
   return ((parts[0]?.[0] ?? '') + (parts[1]?.[0] ?? '')).toUpperCase() || '?';
 }
 
-export function Avatar({ id, name, version, size = 32, className = '' }: { id: string; name: string; version?: string | null; size?: number; className?: string }) {
+export function Avatar({ id, name, version, size = 32, className = '', kind = 'user' }: { id: string; name: string; version?: string | null; size?: number; className?: string; kind?: 'user' | 'candidate' }) {
   const style = { width: size, height: size, fontSize: Math.max(10, Math.round(size * 0.38)) };
   if (version) {
     return (
       // eslint-disable-next-line @next/next/no-img-element
       <img
-        src={`/api/avatar/${id}?v=${encodeURIComponent(version)}`}
+        src={`/api/${kind === 'candidate' ? 'candidate-photo' : 'avatar'}/${id}?v=${encodeURIComponent(version)}`}
         alt={name}
         title={name}
         style={style}

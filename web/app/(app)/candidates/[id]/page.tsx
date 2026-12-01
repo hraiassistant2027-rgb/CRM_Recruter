@@ -4,6 +4,8 @@ import { notFound } from 'next/navigation';
 import { Download, ExternalLink, Eye, Pencil, X } from 'lucide-react';
 import { inlineResume } from '@/lib/resume-view';
 import { TransferCandidate } from '@/components/transfer-candidate';
+import { AvatarUpload } from '@/components/avatar-upload';
+import { ensureCandidatePhoto } from '@/lib/candidate-photo';
 import { AddToPoolButton, TagsEditor } from '@/components/talent-tools';
 import { resumeDisplayName } from '@/lib/resume-parse';
 import { requirePermission } from '@/lib/auth';
@@ -179,6 +181,8 @@ export default async function CandidatePage({
   const canRestore = can(p, 'candidates.restore');
 
   // Колеги для передачі кандидата і їхні відкриті вакансії
+  // Фото з резюме (шукаємо один раз; далі — із збереженого)
+  const photo = deleted ? { path: null, version: null } : await ensureCandidatePhoto(id).catch(() => ({ path: null, version: null }));
   const { data: poolRow } = await supabase.from('talent_pool').select('id').eq('candidate_id', id).is('removed_at', null).maybeSingle();
   const [{ data: colleaguesRaw }, { data: openVacs }] = canUpdate
     ? await Promise.all([
@@ -305,7 +309,13 @@ export default async function CandidatePage({
       <div className={viewing ? 'grid gap-6' : 'grid gap-6 lg:grid-cols-[3fr_2fr]'}>
         <div className="space-y-6">
           <Card>
-            <h2 className="mb-3 text-lg font-bold tracking-tight">Основне</h2>
+            <div className="mb-4 flex items-center gap-4">
+              <AvatarUpload userId={id} name={c.full_name} version={photo.version} size={88} canEdit={canUpdate} kind="candidate" />
+              <div className="min-w-0">
+                <h2 className="text-lg font-bold tracking-tight">Основне</h2>
+                {canUpdate && <p className="text-xs text-ink-soft">{photo.version ? 'Фото взято з резюме або додано вручну — натисніть, щоб змінити' : 'Фото в резюме не знайдено — натисніть на кружечок, щоб додати'}</p>}
+              </div>
+            </div>
             <dl className="divide-y divide-line">
               <Row label="Телефон">{c.phone ? <a href={`tel:${c.phone.replace(/[^\d+]/g, '')}`} className="underline">{c.phone}</a> : '—'}</Row>
               <Row label="Email">{c.email ? <a href={`mailto:${c.email}`} className="underline">{c.email}</a> : '—'}</Row>

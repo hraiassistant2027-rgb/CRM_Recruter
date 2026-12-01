@@ -3,7 +3,8 @@ import { inflateRawSync } from 'node:zlib';
 // Мінімальне читання таблиць Excel (.xlsx) і CSV без сторонніх бібліотек:
 // перший аркуш → масив рядків (масив рядкових значень клітинок).
 
-function unzip(buf: Buffer): Map<string, Buffer> {
+// Розпакування потрібних файлів із ZIP-архіву (xlsx, docx)
+export function unzipEntries(buf: Buffer, accept: (name: string) => boolean, maxEntry = 50 * 1024 * 1024): Map<string, Buffer> {
   const files = new Map<string, Buffer>();
   // Кінець центрального каталогу
   let eocd = -1;
@@ -26,12 +27,12 @@ function unzip(buf: Buffer): Map<string, Buffer> {
     const local = buf.readUInt32LE(p + 42);
     const name = buf.toString('utf8', p + 46, p + 46 + nameLen);
     p += 46 + nameLen + extraLen + commentLen;
-    if (!/^xl\/(sharedStrings\.xml|workbook\.xml|worksheets\/sheet\d+\.xml|_rels\/workbook\.xml\.rels)$/.test(name)) continue;
+    if (!accept(name)) continue;
     const lNameLen = buf.readUInt16LE(local + 26);
     const lExtraLen = buf.readUInt16LE(local + 28);
     const start = local + 30 + lNameLen + lExtraLen;
     const data = buf.subarray(start, start + compSize);
-    if (compSize > 50 * 1024 * 1024) throw new Error('Аркуш завеликий');
+    if (compSize > maxEntry) continue;
     files.set(name, method === 0 ? Buffer.from(data) : inflateRawSync(data));
   }
   return files;
@@ -55,7 +56,7 @@ const colIndex = (ref: string) => {
 };
 
 export function readXlsx(buf: Buffer): string[][] {
-  const files = unzip(buf);
+  const files = unzipEntries(buf, (name) => /^xl\/(sharedStrings\.xml|workbook\.xml|worksheets\/sheet\d+\.xml|_rels\/workbook\.xml\.rels)$/.test(name));
   const shared: string[] = [];
   const ss = files.get('xl/sharedStrings.xml')?.toString('utf8');
   if (ss) {

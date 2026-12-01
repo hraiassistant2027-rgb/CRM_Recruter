@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState, useTransition } from 'react';
 import { FileText } from 'lucide-react';
 import { CandidateQuickView } from '@/components/candidate-quick-view';
+import { Avatar } from '@/components/avatar';
 import { moveApplication, type ContactInput } from '@/app/(app)/vacancies/actions';
 import { INVITE_BY_DEFAULT, KIND_LABELS } from '@/lib/interviews';
 import { LocationPicker, type LocationValue, type Site } from '@/components/location-picker';
@@ -243,12 +244,17 @@ export function PipelineBoard({
                         onDragEnd={() => setDragId(null)}
                         className={`rounded-lg border bg-white p-3 text-sm shadow-sm ${canMove ? 'cursor-grab active:cursor-grabbing' : ''} ${dragId === card.id ? 'opacity-50' : ''} ${overdue ? 'border-danger/40' : 'border-line'}`}
                       >
-                        <Link href={`/candidates/${card.candidate_id}`} className="font-medium hover:underline">
-                          {card.full_name}
-                        </Link>
-                        {(card.current_position || card.city) && (
-                          <div className="mt-0.5 truncate text-xs text-ink-soft">{[card.current_position, card.city].filter(Boolean).join(' · ')}</div>
-                        )}
+                        <div className="flex items-start gap-2">
+                          <Avatar id={card.candidate_id} name={card.full_name} version={card.photo_version} size={34} kind="candidate" />
+                          <div className="min-w-0">
+                            <Link href={`/candidates/${card.candidate_id}`} className="font-medium hover:underline">
+                              {card.full_name}
+                            </Link>
+                            {(card.current_position || card.city) && (
+                              <div className="mt-0.5 truncate text-xs text-ink-soft">{[card.current_position, card.city].filter(Boolean).join(' · ')}</div>
+                            )}
+                          </div>
+                        </div>
                         {card.rejection_reason && <div className="mt-1 text-xs text-danger">{card.rejection_reason}</div>}
                         {card.referred_by_name && (
                           <div className="mt-1 inline-flex items-center gap-1 rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-medium text-accent-strong" title="Кандидата передав колега-рекрутер">

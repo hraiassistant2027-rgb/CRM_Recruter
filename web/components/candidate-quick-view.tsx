@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useEffect, useState, useTransition } from 'react';
 import { ExternalLink, Phone, X } from 'lucide-react';
 import { addQuickNote, loadCandidateQuick, type QuickCandidate, type QuickNote } from '@/app/(app)/pipeline/actions';
+import { Avatar } from '@/components/avatar';
 
 const WHEN = new Intl.DateTimeFormat('uk-UA', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Kyiv' });
 // Швидкі позначки дзвінка — один клік, і запис з часом іде в історію
@@ -64,6 +65,7 @@ export function CandidateQuickView({
         onClick={(e) => e.stopPropagation()}
       >
         <header className="flex flex-wrap items-center gap-3 border-b border-line bg-white px-5 py-3">
+          {data && <Avatar id={candidateId} name={data.full_name} version={data.photo} size={48} kind="candidate" />}
           <div className="min-w-0 flex-1">
             <p className="truncate text-lg font-bold">{data?.full_name ?? 'Завантаження…'}</p>
             {data && <p className="truncate text-sm text-ink-soft">{[data.current_position, data.city, data.email].filter(Boolean).join(' · ')}</p>}
