@@ -11,6 +11,7 @@ import { switchHref } from '@/lib/workspace';
 import { JobBoardAutoSync } from '@/components/job-board-autosync';
 import { BackButton } from '@/components/back-button';
 import { CommandPalette, QuickSearchButton } from '@/components/command-palette';
+import { NotificationBell } from '@/components/notification-bell';
 
 export const dynamic = 'force-dynamic';
 
@@ -42,6 +43,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             {ws.name}
           </span>
           <QuickSearchButton />
+          <NotificationBell />
           <Link href="/profile" className="rounded-xl bg-white px-3.5 py-2 text-sm font-medium text-ink shadow-card hover:bg-panel">
             {session.profile.full_name}
           </Link>

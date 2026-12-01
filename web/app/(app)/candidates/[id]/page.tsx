@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Download, ExternalLink, Eye, Pencil, X } from 'lucide-react';
 import { inlineResume } from '@/lib/resume-view';
+import { TransferCandidate } from '@/components/transfer-candidate';
 import { resumeDisplayName } from '@/lib/resume-parse';
 import { requirePermission } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
@@ -176,6 +177,14 @@ export default async function CandidatePage({
   const canDelete = can(p, 'candidates.delete');
   const canRestore = can(p, 'candidates.restore');
 
+  // Колеги для передачі кандидата і їхні відкриті вакансії
+  const [{ data: colleaguesRaw }, { data: openVacs }] = canUpdate
+    ? await Promise.all([
+        supabase.from('profiles').select('id, full_name').eq('is_active', true).neq('id', session.userId).order('full_name'),
+        supabase.from('vacancies').select('id, title, recruiter_id').in('status', ['open', 'on_hold']).is('deleted_at', null).order('title'),
+      ])
+    : [{ data: [] }, { data: [] }];
+
   const notice = (Array.isArray(sp.notice) ? sp.notice[0] : sp.notice)?.split(',') ?? [];
   const uploadError = Array.isArray(sp.upload_error) ? sp.upload_error[0] : sp.upload_error;
   const activeConsent = ((consents.data ?? []) as Consent[]).some(
@@ -242,6 +251,13 @@ export default async function CandidatePage({
             <Link href="/candidates" className="px-2 py-2 text-sm text-ink-soft underline">
               ← До бази
             </Link>
+            {canUpdate && (
+              <TransferCandidate
+                candidateId={id}
+                colleagues={((colleaguesRaw ?? []) as { id: string; full_name: string }[]).map((u) => ({ id: u.id, name: u.full_name }))}
+                vacancies={(openVacs ?? []) as { id: string; title: string; recruiter_id: string | null }[]}
+              />
+            )}
             {canUpdate && (
               <Link
                 href={`/candidates/${id}/edit`}

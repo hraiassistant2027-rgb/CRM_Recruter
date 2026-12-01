@@ -613,3 +613,20 @@ export async function refillFromResume(_prev: FormState, formData: FormData): Pr
   revalidatePath(`/candidates/${id.data}`);
   return { ok: describeEnrich(r) ?? 'У резюме не знайдено розділів «Досвід роботи», «Освіта» чи «Навички» у звичному вигляді' };
 }
+
+// Передати кандидата колезі-рекрутеру (за бажанням — одразу в його вакансію)
+export async function transferCandidate(candidateId: string, toUser: string, vacancyId: string | null, comment: string): Promise<FormState> {
+  if (!uuidSchema.safeParse(candidateId).success || !uuidSchema.safeParse(toUser).success) return { error: 'Невірні дані' };
+  if (vacancyId && !uuidSchema.safeParse(vacancyId).success) return { error: 'Невірна вакансія' };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc('transfer_candidate', {
+    p_candidate: candidateId,
+    p_to: toUser,
+    p_vacancy: vacancyId,
+    p_comment: comment.slice(0, 1000),
+  });
+  if (error) return { error: translateError(error) };
+  revalidatePath(`/candidates/${candidateId}`);
+  revalidatePath('/pipeline');
+  return { ok: `Кандидата передано: ${data as string}. Колега отримав сповіщення.` };
+}

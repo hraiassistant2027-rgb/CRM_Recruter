@@ -81,6 +81,7 @@ export type BoardCard = {
   last_note: string | null;
   last_note_at: string | null;
   notes_count: number;
+  referred_by_name: string | null;
 };
 
 export function salaryRange(min: number | null, max: number | null, currency: string): string {

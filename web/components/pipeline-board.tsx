@@ -250,6 +250,11 @@ export function PipelineBoard({
                           <div className="mt-0.5 truncate text-xs text-ink-soft">{[card.current_position, card.city].filter(Boolean).join(' · ')}</div>
                         )}
                         {card.rejection_reason && <div className="mt-1 text-xs text-danger">{card.rejection_reason}</div>}
+                        {card.referred_by_name && (
+                          <div className="mt-1 inline-flex items-center gap-1 rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-medium text-accent-strong" title="Кандидата передав колега-рекрутер">
+                            ↪ від колеги: {card.referred_by_name}
+                          </div>
+                        )}
                         <button
                           type="button"
                           onClick={() => setQuick({ candidateId: card.candidate_id, applicationId: card.id })}

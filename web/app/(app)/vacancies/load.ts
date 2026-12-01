@@ -16,7 +16,7 @@ export async function loadBoard(supabase: Supa, vacancyId: string, pipelineId: s
       .order('sort_order'),
     supabase
       .from('applications')
-      .select('id, candidate_id, stage_id, stage_changed_at, rejection_reason_id, candidates(full_name, current_position, city)')
+      .select('id, candidate_id, stage_id, stage_changed_at, rejection_reason_id, referred_by, candidates(full_name, current_position, city)')
       .eq('vacancy_id', vacancyId)
       .order('stage_changed_at', { ascending: false }),
     supabase.from('rejection_reasons').select('id, name, side').eq('is_active', true).order('sort_order'),
@@ -35,6 +35,10 @@ export async function loadBoard(supabase: Supa, vacancyId: string, pipelineId: s
     if (cur) cur.count++;
     else lastNote.set(n.candidate_id, { body: n.body, at: n.created_at, count: 1 });
   }
+  // Хто з колег передав кандидата
+  const refIds = [...new Set(((apps ?? []) as { referred_by: string | null }[]).map((a) => a.referred_by).filter(Boolean))] as string[];
+  const { data: refs } = refIds.length ? await supabase.from('profiles').select('id, full_name').in('id', refIds) : { data: [] };
+  const refName = new Map(((refs ?? []) as { id: string; full_name: string }[]).map((r) => [r.id, r.full_name]));
   const reasonName = new Map(((reasons ?? []) as { id: string; name: string }[]).map((r) => [r.id, r.name]));
 
   type AppRow = {
@@ -43,6 +47,7 @@ export async function loadBoard(supabase: Supa, vacancyId: string, pipelineId: s
     stage_id: string;
     stage_changed_at: string;
     rejection_reason_id: string | null;
+    referred_by: string | null;
     candidates: { full_name: string; current_position: string | null; city: string | null } | { full_name: string; current_position: string | null; city: string | null }[] | null;
   };
   const cards: BoardCard[] = ((apps ?? []) as AppRow[]).map((a) => {
@@ -59,6 +64,7 @@ export async function loadBoard(supabase: Supa, vacancyId: string, pipelineId: s
       last_note: lastNote.get(a.candidate_id)?.body ?? null,
       last_note_at: lastNote.get(a.candidate_id)?.at ?? null,
       notes_count: lastNote.get(a.candidate_id)?.count ?? 0,
+      referred_by_name: a.referred_by ? refName.get(a.referred_by) ?? 'колега' : null,
     };
   });
   return {
