@@ -5,6 +5,7 @@ import { can, type Permissions } from '@/lib/permissions';
 import { switchHref, type WorkspaceCode } from '@/lib/workspace';
 import { NavLink } from '@/components/nav-link';
 import { kyivToDate, todayKyiv } from '@/lib/time';
+import { BarChart3, Briefcase, Users, Workflow } from 'lucide-react';
 
 type Supa = Awaited<ReturnType<typeof createClient>>;
 
@@ -78,9 +79,9 @@ export async function WorkspaceStats({
 
   const href = (path: string) => (ws === current ? path : switchHref(ws, path));
   const stats = [
-    { label: 'Кандидатів у базі', value: candidates, path: '/candidates' },
-    { label: 'Відкритих вакансій', value: openVacancies, path: '/vacancies' },
-    { label: 'Активних відгуків у воронці', value: activeApplications, path: '/pipeline' },
+    { label: 'Кандидатів у базі', value: candidates, path: '/candidates', Icon: Users },
+    { label: 'Відкритих вакансій', value: openVacancies, path: '/vacancies', Icon: Briefcase },
+    { label: 'Активних відгуків у воронці', value: activeApplications, path: '/pipeline', Icon: Workflow },
   ].filter((s) => s.value !== null);
   if (stats.length === 0) return null;
 
@@ -91,7 +92,9 @@ export async function WorkspaceStats({
   };
   return (
     <section className="rounded-[28px] bg-panel p-2 shadow-card">
-      <h2 className={`text-center font-semibold tracking-tight text-ink-soft ${compact ? 'py-2 text-base' : 'py-3 text-lg'}`}>{title}</h2>
+      <h2 className={`flex items-center justify-center gap-2 font-semibold tracking-tight text-ink-soft ${compact ? 'py-2 text-base' : 'py-3 text-lg'}`}>
+        <BarChart3 className="h-5 w-5 text-accent-strong" aria-hidden /> {title}
+      </h2>
       <div className={`grid gap-2 ${compact ? 'sm:grid-cols-3' : 'sm:grid-cols-2 xl:grid-cols-3'}`}>
         {stats.map((s, i) => (
           <NavLink
@@ -100,6 +103,9 @@ export async function WorkspaceStats({
             className={`group flex h-[15.5rem] min-w-0 flex-col overflow-hidden rounded-3xl transition-shadow hover:shadow-card ${compact ? 'p-4' : 'p-6'} ${i === 1 ? 'bg-soft' : 'bg-white'}`}
           >
             <p className={`flex flex-wrap items-center gap-x-2 gap-y-1 font-bold leading-snug text-ink ${compact ? 'text-sm' : 'text-base'}`}>
+              <span className={`grid shrink-0 place-items-center rounded-full bg-accent-soft text-accent-strong ${compact ? 'h-8 w-8' : 'h-9 w-9'}`} aria-hidden>
+                <s.Icon className={compact ? 'h-4 w-4' : 'h-[18px] w-[18px]'} />
+              </span>
               {s.label}
               {i === 1 && <span className="rounded-md bg-ink px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white">в роботі</span>}
             </p>

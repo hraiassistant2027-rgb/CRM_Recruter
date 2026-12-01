@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { CalendarCheck } from 'lucide-react';
 import { formatBytes, loadStorageUsage } from '@/lib/storage-usage';
 import Link from 'next/link';
 import { requireSession } from '@/lib/auth';
@@ -23,14 +24,28 @@ import type { WorkspaceCode } from '@/lib/workspace';
 
 export const metadata: Metadata = { title: 'Dashboard' };
 
-function WorkspaceHeading({ name, icon, note }: { name: string; icon: string; note?: string }) {
+// Банер простору: фото проєкту праворуч, фірмовий градієнт ліворуч (KAN — темно-синій, HomeHub — темно-зелений)
+const BANNERS: Record<string, { photo: string; from: string; to: string; pos: string }> = {
+  kan: { photo: '/banners/kan.jpg', from: '#22324f', to: '#344a73', pos: 'center 55%' },
+  homehub: { photo: '/banners/homehub.jpg', from: '#1f3a2c', to: '#355c47', pos: 'center 60%' },
+};
+
+function WorkspaceHeading({ code, name, icon, note }: { code: string; name: string; icon: string; note?: string }) {
+  const b = BANNERS[code] ?? BANNERS.kan;
   return (
-    <div className="ws-heading flex items-center gap-3 px-2">
+    <div
+      className="ws-heading relative flex min-h-[7.25rem] items-center gap-4 overflow-hidden rounded-3xl px-6 py-5 text-[#fff] shadow-card"
+      style={{
+        backgroundImage: `linear-gradient(90deg, ${b.from} 0%, ${b.to} 34%, color-mix(in srgb, ${b.to} 55%, transparent) 58%, transparent 82%), url(${b.photo})`,
+        backgroundSize: 'cover, cover',
+        backgroundPosition: `center, ${b.pos}`,
+      }}
+    >
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={icon} alt="" aria-hidden="true" className="h-9 w-9 rounded-xl bg-white object-contain p-0.5 shadow-card" />
-      <div>
-        <h2 className="text-xl font-bold tracking-tight">{name}</h2>
-        {note && <p className="text-xs text-ink-soft">{note}</p>}
+      <img src={icon} alt="" aria-hidden="true" className="relative h-12 w-12 shrink-0 rounded-xl object-contain p-0.5" />
+      <div className="relative min-w-0">
+        <h2 className="text-2xl font-bold tracking-tight">{name}</h2>
+        {note && <p className="truncate text-sm text-[#fff]/85">{note}</p>}
       </div>
     </div>
   );
@@ -193,8 +208,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         rows={[
           {
             key: 'heading',
-            left: both ? <WorkspaceHeading name={current?.name ?? 'KAN Talent'} icon={current?.icon ?? '/logo-icon.png'} note="Ваш поточний простір" /> : null,
-            right: homehub && both ? <WorkspaceHeading name="HomeHub" icon={homehub.icon} note="Клік на картку відкриє розділ у просторі HomeHub" /> : null,
+            left: <WorkspaceHeading code={curCode} name={current?.name ?? 'KAN Talent'} icon={current?.icon ?? '/logo-icon.png'} note="Ваш поточний простір" />,
+            right: homehub && both ? <WorkspaceHeading code="homehub" name="HomeHub" icon={homehub.icon} note="Клік на картку відкриє розділ у просторі HomeHub" /> : null,
           },
           {
             key: 'stats',
@@ -223,7 +238,12 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       {can(p, 'applications.read') && (
         <Card className="mt-6">
           <div className="mb-3 flex items-center justify-between gap-3">
-            <h2 className="text-lg font-bold tracking-tight">Мої співбесіди сьогодні і завтра</h2>
+            <h2 className="flex items-center gap-2 text-lg font-bold tracking-tight">
+              <span className="grid h-8 w-8 place-items-center rounded-full bg-accent-soft text-accent-strong" aria-hidden>
+                <CalendarCheck className="h-4 w-4" />
+              </span>
+              Мої співбесіди сьогодні і завтра
+            </h2>
             <Link href="/calendar" className="text-sm underline">
               Календар →
             </Link>

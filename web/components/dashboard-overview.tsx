@@ -20,7 +20,7 @@ export async function DashboardOverview({ ws, current, compact = false }: { ws: 
   return (
     <div className="space-y-5">
       {compact ? (
-        <ChartCard title="Тривалість роботи над поточними вакансіями" subtitle="Днів від відкриття · колір — юрособа">
+        <ChartCard icon="time" title="Тривалість роботи над поточними вакансіями" subtitle="Днів від відкриття · колір — юрособа">
           <div className="mb-4 flex items-center gap-4 rounded-2xl bg-soft px-4 py-3">
             <span className="text-3xl font-bold tracking-tight tabular-nums">{o.avg_open_days != null ? `${o.avg_open_days}д` : '—'}</span>
             <span className="text-xs leading-tight text-ink-soft">середня тривалість роботи над поточними вакансіями</span>
@@ -29,14 +29,14 @@ export async function DashboardOverview({ ws, current, compact = false }: { ws: 
         </ChartCard>
       ) : (
         <div className="grid gap-5 lg:grid-cols-[17rem_minmax(0,1fr)]">
-          <ChartCard title="Тривалість роботи над поточними вакансіями" subtitle="Відкриті вакансії і вакансії на паузі">
+          <ChartCard icon="time" title="Тривалість роботи над поточними вакансіями" subtitle="Відкриті вакансії і вакансії на паузі">
             <KpiTile
               label="Середній час роботи над вакансіями"
               value={o.avg_open_days != null ? `${o.avg_open_days}д` : '—'}
               caption="Середня тривалість роботи над поточними вакансіями"
             />
           </ChartCard>
-          <ChartCard title="Час роботи над поточними вакансіями" subtitle="Днів від відкриття · колір — юрособа">
+          <ChartCard icon="time" title="Час роботи над поточними вакансіями" subtitle="Днів від відкриття · колір — юрособа">
             <HBarChart items={o.open_vacancies.map((v) => ({ id: v.id, label: v.title, value: v.days, color: v.color, href: href(`/vacancies/${v.id}`) }))} />
           </ChartCard>
         </div>

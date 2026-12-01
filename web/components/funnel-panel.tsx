@@ -114,7 +114,7 @@ export function FunnelPanel({
       </div>
 
       <div className={`space-y-5 transition-opacity ${pending ? 'opacity-50' : ''}`} aria-busy={pending}>
-        <ChartCard title="Воронка рекрутингу" subtitle={`${scope} · кандидати, додані у вакансії за період`}>
+        <ChartCard icon="funnel" title="Воронка рекрутингу" subtitle={`${scope} · кандидати, додані у вакансії за період`}>
           <FunnelChart rows={data.funnel} />
           <p className="mt-4 flex flex-wrap gap-4 text-[11px] text-ink-soft">
             <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: 'var(--chart-pass)' }} aria-hidden />пройшли етап або ще на ньому</span>
@@ -123,7 +123,7 @@ export function FunnelPanel({
           </p>
         </ChartCard>
         <div className="grid gap-5 sm:grid-cols-2">
-          <ChartCard title={title ? 'Причини відмов по вакансії' : 'Причини відмов'} subtitle={scope}>
+          <ChartCard icon="reasons" title={title ? 'Причини відмов по вакансії' : 'Причини відмов'} subtitle={scope}>
             <div className="mb-3 inline-flex h-[38px] items-center rounded-xl bg-panel p-1 text-xs font-medium" role="tablist" aria-label="Чиї відмови">
               {(
                 [
@@ -150,7 +150,7 @@ export function FunnelPanel({
               items={reasons.map((r, i) => ({ name: r.name, count: r.count, color: CATEGORICAL[i % CATEGORICAL.length] }))}
             />
           </ChartCard>
-          <ChartCard title={title ? 'Джерела щодо вакансії' : 'Джерела кандидатів'} subtitle={scope}>
+          <ChartCard icon="sources" title={title ? 'Джерела щодо вакансії' : 'Джерела кандидатів'} subtitle={scope}>
             <SourcesChart items={data.sources} empty="Кандидатів із вказаним джерелом за цей період немає." noSourceHref={noSourceHref} />
           </ChartCard>
         </div>

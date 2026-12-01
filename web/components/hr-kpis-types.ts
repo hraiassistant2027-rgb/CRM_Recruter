@@ -12,5 +12,5 @@ export type HrKpis = {
   no_candidates: { id: string; title: string; days: number }[];
   stuck_total: number;
   stuck: { candidate_id: string; name: string; vacancy_id: string; vacancy: string; stage: string; days: number; over: number }[];
-  recruiters: { id: string; avatar: string | null; name: string; vacancies: number; active: number; hires: number; time_to_hire: number | null; stuck: number }[];
+  recruiters: { id: string; avatar: string | null; name: string; vacancies: number; active: number; hires: number; closed?: number; time_to_hire: number | null; stuck: number }[];
 };
