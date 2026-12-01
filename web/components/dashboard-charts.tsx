@@ -261,79 +261,87 @@ export function PieChart({ items, empty, label }: { items: Slice[]; empty: strin
 }
 
 // ---------------------------------------------------------------------
-// Джерела кандидатів: стовпчики; нижня частина — відгуки на вакансію, верхня — наш пошук
+// Джерела кандидатів: угорі — відгук проти нашого пошуку; далі горизонтальні смуги по джерелах
+// (кількість, розбивка відгук/пошук, скільки найнято); «Без джерела» — окремим нагадуванням.
 // ---------------------------------------------------------------------
-export type SourceBar = { name: string; count: number; apply: number; search: number };
+export type SourceBar = { source_id: string | null; name: string; count: number; apply: number; search: number; hired: number };
 
-export function SourcesChart({ items, empty }: { items: SourceBar[]; empty: string }) {
-  // Найбільші джерела окремо, решта — «Інші»
-  const all = items.filter((i) => i.count > 0);
-  const rows =
-    all.length > 9
-      ? [...all.slice(0, 8), all.slice(8).reduce((o, i) => ({ ...o, count: o.count + i.count, apply: o.apply + i.apply, search: o.search + i.search }), { name: 'Інші', count: 0, apply: 0, search: 0 })]
-      : all;
-  if (!rows.length)
-    return (
-      <>
-        <div className="mb-3 h-[38px]" aria-hidden />
-        <div className="flex h-[22rem] w-full items-center justify-center text-sm text-ink-soft">{empty}</div>
-      </>
-    );
-  const ticks = niceTicks(Math.max(...rows.map((r) => r.count)), 4);
-  const top = ticks[ticks.length - 1] || 1;
-  const parts = (r: SourceBar) => [
-    { key: 'apply', n: r.apply, color: 'var(--chart-apply)', label: 'відгуки' },
-    { key: 'search', n: r.search, color: 'var(--chart-search)', label: 'наш пошук' },
-    { key: 'unknown', n: Math.max(0, r.count - r.apply - r.search), color: 'var(--chart-unknown)', label: 'не вказано' },
-  ];
+export function SourcesChart({ items, empty, noSourceHref }: { items: SourceBar[]; empty: string; noSourceHref: string }) {
+  const unknownSource = items.find((i) => !i.source_id)?.count ?? 0;
+  const rows = items.filter((i) => i.source_id && i.count > 0).sort((a, b) => b.count - a.count || b.hired - a.hired);
+  const max = Math.max(1, ...rows.map((r) => r.count));
+  const apply = items.reduce((s, i) => s + i.apply, 0);
+  const search = items.reduce((s, i) => s + i.search, 0);
+  const known = apply + search;
+  const pct = (n: number) => (known ? Math.round((n / known) * 100) : 0);
+
   return (
-    <>
-      <p className="mb-3 flex h-[38px] flex-wrap content-center items-center gap-x-3 gap-y-0.5 overflow-hidden text-[11px] text-ink-soft">
-        <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: 'var(--chart-apply)' }} aria-hidden />відгук на вакансію</span>
-        <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: 'var(--chart-search)' }} aria-hidden />наш пошук</span>
-        <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: 'var(--chart-unknown)' }} aria-hidden />не вказано</span>
-      </p>
-    <div className="flex h-[22rem] w-full flex-col">
-      <div className="relative min-h-0 flex-1 pl-7">
-        {ticks.map((t) => (
-          <span key={t} className="pointer-events-none absolute left-7 right-0 border-t border-line/80" style={{ bottom: `${(t / top) * 100}%` }} aria-hidden>
-            <span className="absolute -left-7 -top-2 w-6 text-right text-[10px] text-ink-soft">{t}</span>
-          </span>
-        ))}
-        <div className="relative flex h-full items-end gap-2">
-          {rows.map((r) => (
-            <div key={r.name} className="group relative flex h-full min-w-10 flex-1 flex-col justify-end" title={`${r.name}: ${r.count}`}>
-              <div className="flex flex-col-reverse overflow-hidden rounded-t-lg" style={{ height: `${(r.count / top) * 100}%` }}>
-                {parts(r).map((p) =>
-                  p.n > 0 ? (
-                    <span key={p.key} className="bar-3d flex items-center justify-center text-[11px] font-semibold text-white" style={{ height: `${(p.n / r.count) * 100}%`, backgroundColor: p.color }}>
-                      {p.n / top > 0.06 ? p.n : ''}
-                    </span>
-                  ) : null,
-                )}
-              </div>
-              <span className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-1 hidden min-w-44 -translate-x-1/2 rounded-lg border border-line bg-white p-2.5 text-xs shadow-xl group-hover:block">
-                <b className="mb-1 block text-ink">{r.name}</b>
-                {parts(r).filter((p) => p.n > 0).map((p) => (
-                  <span key={p.key} className="flex justify-between gap-3">
-                    <span className="text-ink-soft">{p.label}</span>
-                    <b>{p.n} ({Math.round((p.n / r.count) * 100)}%)</b>
-                  </span>
-                ))}
-              </span>
-            </div>
-          ))}
-        </div>
+    <div className="flex h-[402px] w-full flex-col">
+      {/* Відгук проти нашого пошуку */}
+      <div className="flex justify-between text-xs text-ink-soft">
+        <span>
+          Відгук на вакансію <b className="text-ink">{known ? `${pct(apply)}%` : '—'}</b>
+        </span>
+        <span>
+          Наш пошук <b className="text-ink">{known ? `${pct(search)}%` : '—'}</b>
+        </span>
       </div>
-      <div className="mt-1 flex gap-2 pl-7">
-        {rows.map((r) => (
-          <span key={r.name} className="min-w-10 flex-1 truncate text-center text-[10px] leading-tight text-ink-soft" title={r.name}>
-            {r.name}
-            <b className="block text-ink">{r.count}</b>
-          </span>
-        ))}
+      <div className="mt-1 flex h-3.5 gap-0.5 overflow-hidden rounded-full bg-panel">
+        {known > 0 && (
+          <>
+            <span className="h-full" style={{ width: `${pct(apply)}%`, background: 'var(--chart-apply)' }} title={`Відгуки: ${apply}`} />
+            <span className="h-full flex-1" style={{ background: 'var(--chart-search)' }} title={`Наш пошук: ${search}`} />
+          </>
+        )}
+      </div>
+      <p className="mt-1 text-[10px] text-ink-soft">рахуються кандидати, у яких вказано «Як знайшли»: {known}</p>
+
+      {/* Джерела */}
+      <div className="mt-3 min-h-0 flex-1 overflow-y-auto pr-1">
+        {rows.length === 0 ? (
+          <p className="py-8 text-center text-sm text-ink-soft">{empty}</p>
+        ) : (
+          <ul className="space-y-2.5">
+            {rows.map((r) => {
+              const unknown = Math.max(0, r.count - r.apply - r.search);
+              return (
+                <li key={r.source_id} className="grid grid-cols-[7.5rem_minmax(0,1fr)_5.5rem] items-center gap-3 text-sm" title={`${r.name}: відгуків ${r.apply}, наш пошук ${r.search}${unknown ? `, не вказано ${unknown}` : ''}, найнято ${r.hired}`}>
+                  <span className="truncate">{r.name}</span>
+                  <span className="flex h-[22px] gap-0.5 overflow-hidden rounded-md" style={{ width: `${Math.max(6, (r.count / max) * 100)}%` }}>
+                    {r.apply > 0 && <span className="bar-3d h-full" style={{ flex: r.apply, background: 'var(--chart-apply)' }} />}
+                    {r.search > 0 && <span className="bar-3d h-full" style={{ flex: r.search, background: 'var(--chart-search)' }} />}
+                    {unknown > 0 && <span className="h-full" style={{ flex: unknown, background: 'var(--chart-unknown)' }} />}
+                  </span>
+                  <span className="text-xs text-ink-soft">
+                    <b className="text-sm text-ink tabular-nums">{r.count}</b> · найнято {r.hired}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+
+      <p className="mt-2 flex flex-wrap gap-3 text-[11px] text-ink-soft">
+        <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: 'var(--chart-apply)' }} aria-hidden />відгук</span>
+        <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: 'var(--chart-search)' }} aria-hidden />наш пошук</span>
+        <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: 'var(--chart-unknown)' }} aria-hidden />не вказано, як знайшли</span>
+      </p>
+
+      {/* Прогалина в даних — окремо, не на графіку */}
+      <div className={`mt-3 flex h-11 items-center gap-2.5 rounded-xl px-3 text-sm ${unknownSource ? 'bg-warn-soft text-warn' : 'bg-panel text-ink-soft'}`}>
+        {unknownSource ? (
+          <>
+            <span aria-hidden>⚠</span>
+            <span className="min-w-0 flex-1 truncate">{unknownSource} без джерела — їх не видно в аналітиці</span>
+            <a href={noSourceHref} className="shrink-0 font-semibold underline">
+              заповнити
+            </a>
+          </>
+        ) : (
+          <span>✓ У всіх кандидатів вказано джерело</span>
+        )}
       </div>
     </div>
-    </>
   );
 }

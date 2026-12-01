@@ -42,7 +42,7 @@ export async function DashboardOverview({ ws, current, compact = false }: { ws: 
         </div>
       )}
 
-      <FunnelPanel ws={ws} initial={{ funnel: o.funnel, reasons: o.reasons, sources: o.sources }} vacancies={(vs ?? []) as { id: string; title: string }[]} />
+      <FunnelPanel ws={ws} noSourceHref={href('/candidates?source=00000000-0000-0000-0000-000000000000')} initial={{ funnel: o.funnel, reasons: o.reasons, sources: o.sources }} vacancies={(vs ?? []) as { id: string; title: string }[]} />
     </div>
   );
 }

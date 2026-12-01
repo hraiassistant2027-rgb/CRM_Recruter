@@ -38,6 +38,9 @@ function one(v: string | string[] | undefined): string | undefined {
   return Array.isArray(v) ? v[0] : v;
 }
 
+// Особливе значення фільтра: кандидати без джерела
+const NO_SOURCE = '00000000-0000-0000-0000-000000000000';
+
 export default async function CandidatesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const session = await requirePermission('candidates.read');
   const sp = await searchParams;
@@ -151,6 +154,7 @@ export default async function CandidatesPage({ searchParams }: { searchParams: P
             <span className="mb-1.5 block text-sm font-medium">Джерело</span>
             <Select name="source" defaultValue={source ?? ''}>
               <option value="">Усі</option>
+              <option value={NO_SOURCE}>— без джерела —</option>
               {(sources ?? []).map((s: { id: string; name: string }) => (
                 <option key={s.id} value={s.id}>
                   {s.name}

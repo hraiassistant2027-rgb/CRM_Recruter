@@ -11,10 +11,12 @@ const fmt = (d: string) => d.split('-').reverse().join('.');
 // Воронка, причини відмов і джерела з фільтрами (вакансія, період). Фільтри оновлюють лише цей блок — сторінка не перезавантажується.
 export function FunnelPanel({
   ws,
+  noSourceHref,
   initial,
   vacancies,
 }: {
   ws: string;
+  noSourceHref: string;
   initial: Pick<Overview, 'funnel' | 'reasons' | 'sources'>;
   vacancies: { id: string; title: string }[];
 }) {
@@ -149,7 +151,7 @@ export function FunnelPanel({
             />
           </ChartCard>
           <ChartCard title={title ? 'Джерела щодо вакансії' : 'Джерела кандидатів'} subtitle={scope}>
-            <SourcesChart items={data.sources} empty="Кандидатів у вакансіях за цей період немає." />
+            <SourcesChart items={data.sources} empty="Кандидатів із вказаним джерелом за цей період немає." noSourceHref={noSourceHref} />
           </ChartCard>
         </div>
       </div>
