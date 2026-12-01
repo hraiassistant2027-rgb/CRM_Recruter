@@ -296,7 +296,7 @@ export default async function AdaptationPage({ searchParams }: { searchParams: P
       {round && (() => {
         const st = perRound[round];
         const qstats = roundStats(st.completed.map((s) => ({ ...s, who: s.candidates?.full_name ?? '', at: s.completed_at })));
-        const charts = qstats.filter((q) => q.kind !== 'text');
+        const charts = qstats.filter((q): q is Exclude<QuestionStat, { kind: 'text' }> => q.kind !== 'text');
         const texts = qstats.filter((q): q is Extract<QuestionStat, { kind: 'text' }> => q.kind === 'text');
         return (
           <div className="space-y-5">
@@ -315,7 +315,7 @@ export default async function AdaptationPage({ searchParams }: { searchParams: P
                 {charts.map((q) =>
                   q.kind === 'scale' ? (
                     <ScaleChart key={q.text} st={q} round={round} compare={averages.get(q.text.trim().toLowerCase())} />
-                  ) : q.kind === 'text' ? null : (
+                  ) : (
                     <ChoiceChart key={q.text} st={q} />
                   ),
                 )}
