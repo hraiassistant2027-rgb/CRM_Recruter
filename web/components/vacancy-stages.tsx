@@ -5,14 +5,14 @@ import { setVacancyStage } from '@/app/(app)/vacancies/actions';
 type S = { id: string; name: string; color: string; kind: string };
 
 // Набір етапів воронки для цієї вакансії: зайві етапи можна вимкнути (зберігається одразу)
-export function VacancyStages({ vacancyId, stages, hidden }: { vacancyId: string; stages: S[]; hidden: string[] }) {
+export function VacancyStages({ vacancyId, stages, hidden, open = false }: { vacancyId: string; stages: S[]; hidden: string[]; open?: boolean }) {
   const [off, setOff] = useState(new Set(hidden));
   const [error, setError] = useState<string | null>(null);
   const [busy, start] = useTransition();
   const firstId = stages[0]?.id;
 
   return (
-    <details className="mb-3 rounded-2xl bg-white p-4 shadow-card">
+    <details open={open} className="mb-3 rounded-2xl bg-white p-4 shadow-card">
       <summary className="cursor-pointer select-none text-sm font-semibold">
         Етапи цієї вакансії <span className="font-normal text-ink-soft">({stages.length - off.size} з {stages.length}) — налаштувати</span>
       </summary>

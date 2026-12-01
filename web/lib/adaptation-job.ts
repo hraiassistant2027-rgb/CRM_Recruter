@@ -3,14 +3,14 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { appUrl } from '@/lib/env';
 import { sendSystemEmail } from '@/lib/system-mail';
 import { CANDIDATE_MAIL_BLOCKED } from '@/lib/candidate-mail';
-import { questionsFor, type AQuestion } from '@/lib/adaptation';
+import { questionsFor, roundLabel, type AQuestion, type Round } from '@/lib/adaptation';
 
 const REMIND_AFTER_DAYS = 5;
 
 type Due = {
   id: string;
   workspace_id: string;
-  round: 1 | 2;
+  round: Round;
   token: string;
   status: string;
   sent_at: string | null;
@@ -59,12 +59,14 @@ export async function processAdaptation(): Promise<void> {
       if (!CANDIDATE_MAIL_BLOCKED && cand.email) {
         const r = await sendSystemEmail({
           to: cand.email,
-          subject: s.round === 1 ? 'Як минув ваш перший місяць у компанії?' : 'Два місяці з нами — поділіться враженнями',
+          subject: s.round === 1 ? 'Як минули ваші перші 30 днів у компанії?' : s.round === 2 ? '60 днів з нами — поділіться враженнями' : '90 днів у команді — як вам у нас?',
           paragraphs: [
             `Вітаємо, ${cand.full_name.split(/\s+/)[1] ?? cand.full_name}!`,
             s.round === 1
-              ? 'Минув місяць відтоді, як ви приєдналися до команди. Нам важливо знати, як проходить ваша адаптація.'
-              : 'Минуло два місяці роботи в команді. Розкажіть, будь ласка, як вам у нас — що добре, а що варто покращити.',
+              ? 'Минуло 30 днів відтоді, як ви приєдналися до команди. Нам важливо знати, як проходить ваш онбординг.'
+              : s.round === 2
+                ? 'Минуло 60 днів роботи в команді. Розкажіть, будь ласка, як вам у нас — що добре, а що варто покращити.'
+                : 'Минуло 90 днів — випробувальний період позаду. Поділіться, будь ласка, враженнями про роботу і команду.',
             'Анкета займе 3–5 хвилин. Відповіді бачить лише HR-служба.',
           ],
           link: { url: link, label: 'Заповнити анкету' },
@@ -92,7 +94,7 @@ export async function processAdaptation(): Promise<void> {
         user_id: hr,
         workspace_id: s.workspace_id,
         kind: 'adaptation',
-        title: `Анкета адаптації (${s.round === 1 ? '1-й' : '2-й'} місяць): ${cand.full_name}`,
+        title: `Анкета онбордингу (${roundLabel(s.round)}): ${cand.full_name}`,
         body: `${title ? `«${title}». ` : ''}${why}.`,
         link: `/adaptation/fill/${s.id}`,
         dedupe_key: `adaptation:${s.id}`,

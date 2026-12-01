@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { questionsFor, type AQuestion, type Answers } from '@/lib/adaptation';
+import { questionsFor, type AQuestion, type Answers, type Round } from '@/lib/adaptation';
 import { SurveyForm } from '@/components/survey-form';
 import { submitSurveyByToken } from '../actions';
 
@@ -25,7 +25,7 @@ export default async function SurveyPage({ params }: { params: Promise<{ token: 
   let questions = s.questions as AQuestion[] | null;
   if (!questions) {
     const { data: qs } = await admin.from('adaptation_questions').select('id, round, sort_order, text, kind, options').eq('workspace_id', s.workspace_id).eq('is_active', true);
-    questions = questionsFor((qs ?? []) as AQuestion[], s.round as 1 | 2);
+    questions = questionsFor((qs ?? []) as AQuestion[], s.round as Round);
     await admin.from('adaptation_surveys').update({ questions }).eq('id', s.id).is('questions', null);
   }
   const name = (s.candidates as unknown as { full_name: string } | null)?.full_name ?? '';
@@ -42,7 +42,7 @@ export default async function SurveyPage({ params }: { params: Promise<{ token: 
         <>
           <header className="rounded-3xl bg-soft p-6 shadow-card">
             <p className="text-sm font-semibold text-accent-strong">{(ws as { name: string } | null)?.name ?? 'KAN'}</p>
-            <h1 className="mt-1 text-2xl font-bold tracking-tight">{s.round === 1 ? 'Ваш перший місяць у команді' : 'Два місяці в команді'}</h1>
+            <h1 className="mt-1 text-2xl font-bold tracking-tight">{s.round === 1 ? 'Ваші перші 30 днів у команді' : s.round === 2 ? '60 днів у команді' : '90 днів у команді'}</h1>
             <p className="mt-2 text-sm text-ink-soft">
               {name ? `${name.split(/\s+/)[1] ?? name}, д` : 'Д'}якуємо, що знаходите хвилинку! Оцініть від 1 до 5, де 1 — зовсім ні, 5 — повністю так. Відповіді бачить лише HR-служба.
             </p>

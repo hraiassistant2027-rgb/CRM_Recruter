@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanAnswers, questionAverages, questionsFor, surveyScore, type AQuestion } from './adaptation';
+import { cleanAnswers, questionAverages, questionsFor, roundStats, surveyScore, type AQuestion } from './adaptation';
 
 const Q: AQuestion[] = [
   { id: 'a', round: 0, sort_order: 1, text: 'Загалом', kind: 'scale', options: [] },
@@ -23,5 +23,16 @@ describe('анкети адаптації', () => {
     const s2 = { round: 2, questions: Q, answers: { a: 2 } };
     expect(surveyScore(s1)).toBe(4);
     expect(questionAverages([s1, s2, { round: 1, questions: Q, answers: { a: 2 } }])[0]).toMatchObject({ avg1: 3, avg2: 2, n1: 2, n2: 1 });
+  });
+  it('графіки анкети: розподіл оцінок, варіанти і коментарі', () => {
+    const st = roundStats([
+      { round: 3, questions: Q, answers: { a: 5, b: 'yes', c: 'Так', d: 'Все добре' }, who: 'Іван' },
+      { round: 3, questions: Q, answers: { a: 3, b: 'no', c: 'Так' }, who: 'Олена' },
+    ]);
+    const a = st.find((x) => x.text === 'Загалом');
+    expect(a).toMatchObject({ kind: 'scale', n: 2, avg: 4, counts: [0, 0, 1, 0, 1] });
+    expect(st.find((x) => x.text === 'Через рік?')).toMatchObject({ items: [{ name: 'Так', count: 2 }, { name: 'Ні', count: 0 }] });
+    expect(st.find((x) => x.text === 'Навчання')).toMatchObject({ items: [{ name: 'Так', count: 1 }, { name: 'Ні', count: 1 }] });
+    expect(st.find((x) => x.kind === 'text')).toMatchObject({ answers: [{ who: 'Іван', text: 'Все добре' }] });
   });
 });

@@ -20,7 +20,7 @@ export async function prepareHrHandoff(applicationId: string, hrContactId: strin
   if (!auth.user) return { error: 'Сесія завершилася' };
   const { data: app } = await supabase
     .from('applications')
-    .select('id, candidate_id, vacancy_id, hr_docs_status, hr_approval_status, hr_polygraph_status')
+    .select('id, candidate_id, vacancy_id, hr_docs_status, hr_approval_status, hr_polygraph_status, hr_staff_unit_status')
     .eq('id', applicationId)
     .maybeSingle();
   if (!app) return { error: 'Відгук не знайдено' };
@@ -65,6 +65,7 @@ export async function prepareHrHandoff(applicationId: string, hrContactId: strin
     `Перевірка документів — ${DOCS[app.hr_docs_status] ?? 'очікую'}`,
     `Перевірка поліграф — ${polygraphText}`,
     `Лист погодження — ${APPROVAL[app.hr_approval_status] ?? 'очікую підписання'}`,
+    `ШЕ (штатна одиниця) — ${app.hr_staff_unit_status === 'active' ? 'активна' : 'неактивна'}`,
     '',
     `Рекрутер: ${me?.full_name ?? ''}${me?.phone ? `, ${me.phone}` : ''}`,
   ].filter((l, i, arr) => l !== '' || (arr[i - 1] ?? '') !== '');
@@ -75,10 +76,10 @@ export async function prepareHrHandoff(applicationId: string, hrContactId: strin
   };
 }
 
-export async function setHrStatus(applicationId: string, field: 'hr_docs_status' | 'hr_approval_status' | 'hr_polygraph_status', value: string): Promise<FormState> {
+export async function setHrStatus(applicationId: string, field: 'hr_docs_status' | 'hr_approval_status' | 'hr_polygraph_status' | 'hr_staff_unit_status', value: string): Promise<FormState> {
   if (!uuidSchema.safeParse(applicationId).success) return { error: 'Невірний відгук' };
   const allowed =
-    field === 'hr_docs_status' ? ['pending', 'passed'] : field === 'hr_approval_status' ? ['pending', 'signed'] : field === 'hr_polygraph_status' ? ['pending', 'passed', 'not_needed'] : [];
+    field === 'hr_docs_status' ? ['pending', 'passed'] : field === 'hr_approval_status' ? ['pending', 'signed'] : field === 'hr_polygraph_status' ? ['pending', 'passed', 'not_needed'] : field === 'hr_staff_unit_status' ? ['active', 'inactive'] : [];
   if (!allowed.includes(value)) return { error: 'Невірний статус' };
   const supabase = await createClient();
   const { data, error } = await supabase.from('applications').update({ [field]: value }).eq('id', applicationId).select('id');

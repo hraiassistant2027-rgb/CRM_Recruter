@@ -5,7 +5,7 @@ import { requirePermission } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { PageHeader } from '@/components/ui';
 import { SurveyForm } from '@/components/survey-form';
-import { questionsFor, type AQuestion, type Answers } from '@/lib/adaptation';
+import { questionsFor, roundLabel, type AQuestion, type Answers, type Round } from '@/lib/adaptation';
 import { submitSurveyAsHr } from '../../actions';
 
 export const metadata: Metadata = { title: 'Анкета адаптації' };
@@ -21,7 +21,7 @@ export default async function FillSurveyPage({ params }: { params: Promise<{ id:
   let questions = s.questions as AQuestion[] | null;
   if (!questions) {
     const { data: qs } = await supabase.from('adaptation_questions').select('id, round, sort_order, text, kind, options').eq('is_active', true);
-    questions = questionsFor((qs ?? []) as AQuestion[], s.round as 1 | 2);
+    questions = questionsFor((qs ?? []) as AQuestion[], s.round as Round);
   }
   async function submit(answers: Answers) {
     'use server';
@@ -30,14 +30,14 @@ export default async function FillSurveyPage({ params }: { params: Promise<{ id:
   return (
     <div className="mx-auto max-w-2xl">
       <PageHeader
-        title={`Анкета адаптації · ${s.round === 1 ? '1-й' : '2-й'} місяць`}
+        title={`Анкетування ${roundLabel(s.round)}`}
         description={`${cand?.full_name ?? ''}${cand?.phone ? ` · ${cand.phone}` : ''} — заповніть разом із працівником під час розмови`}
-        actions={<Link href="/adaptation" className="text-sm underline">← Адаптація</Link>}
+        actions={<Link href="/adaptation" className="text-sm underline">← Онбординг</Link>}
       />
       {s.status === 'completed' ? (
         <p className="rounded-3xl bg-white p-6 shadow-card">Анкету вже заповнено.</p>
       ) : (
-        <SurveyForm questions={questions} submit={submit} doneText="Збережено. Результати — у розділі «Адаптація»." />
+        <SurveyForm questions={questions} submit={submit} doneText="Збережено. Результати — у розділі «Онбординг»." />
       )}
     </div>
   );

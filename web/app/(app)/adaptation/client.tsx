@@ -28,7 +28,7 @@ export function CopyLink({ url }: { url: string }) {
   );
 }
 
-const ROUNDS: Record<number, string> = { 0: 'обидві анкети', 1: 'лише 1-й місяць', 2: 'лише 2-й місяць' };
+const ROUNDS: Record<number, string> = { 0: 'усі анкети', 1: 'лише 30 днів', 2: 'лише 60 днів', 3: 'лише 90 днів' };
 
 function QuestionRow({ q }: { q?: AQuestion }) {
   const [text, setText] = useState(q?.text ?? '');

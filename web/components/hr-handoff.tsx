@@ -18,6 +18,7 @@ export type HandoffRow = {
   approval: 'pending' | 'signed';
   polygraph: 'pending' | 'passed' | 'not_needed';
   polygraphNote: string | null; // «заплановано на …» з календаря
+  staffUnit: 'active' | 'inactive'; // ШЕ — штатна одиниця
   canEdit: boolean;
 };
 
@@ -102,6 +103,27 @@ function Row({
             <option value="pending">очікую підписання</option>
             <option value="signed">підписано</option>
           </select>
+          <span className="text-ink-soft" title="Штатна одиниця">ШЕ:</span>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={row.staffUnit === 'active'}
+            aria-label="ШЕ (штатна одиниця) активна"
+            disabled={!row.canEdit || busy}
+            onClick={() =>
+              start(async () => {
+                const r = await setHrStatus(row.applicationId, 'hr_staff_unit_status', row.staffUnit === 'active' ? 'inactive' : 'active');
+                if (r.error) setMsg(r);
+                else router.refresh();
+              })
+            }
+            className="inline-flex items-center gap-2 justify-self-start rounded-full py-0.5 disabled:opacity-60"
+          >
+            <span className={`relative h-5 w-9 rounded-full transition-colors ${row.staffUnit === 'active' ? 'bg-ok' : 'bg-field-line'}`}>
+              <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-[#fff] shadow transition-all ${row.staffUnit === 'active' ? 'left-[18px]' : 'left-0.5'}`} />
+            </span>
+            <span className={row.staffUnit === 'active' ? 'font-semibold text-ok' : 'text-ink-soft'}>{row.staffUnit === 'active' ? 'активна' : 'неактивна'}</span>
+          </button>
         </div>
       </div>
       {canSend && (
