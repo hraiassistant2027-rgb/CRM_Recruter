@@ -117,7 +117,7 @@ export function Sidebar({ items, workspace, workspaces, collapsed: initial = fal
     <>
       {/* Ноутбук: постійне бокове меню */}
       <aside className={`sticky top-0 hidden h-screen shrink-0 flex-col p-3 transition-[width] duration-200 lg:flex ${mini ? 'w-[5.25rem]' : 'w-64'}`}>
-        <div className={`flex h-full flex-col rounded-3xl bg-white shadow-card ${mini ? 'px-2 py-3' : 'p-3'}`}>
+        <div className={`sidebar-card flex h-full flex-col rounded-3xl bg-white shadow-card ${mini ? 'px-2 py-3' : 'p-3'}`}>
           <div className="mb-5 border-b border-line pb-4">
             <WorkspaceLogo workspace={workspace} workspaces={workspaces} mini={mini} />
           </div>
@@ -149,7 +149,7 @@ export function Sidebar({ items, workspace, workspaces, collapsed: initial = fal
         </button>
         {open && (
           <div className="fixed inset-0 z-40 flex">
-            <div className="h-full w-72 overflow-y-auto bg-white p-4 shadow-xl">
+            <div className="sidebar-card h-full w-72 overflow-y-auto bg-white p-4 shadow-xl">
               <div className="mb-6 flex items-center justify-between px-2">
                 <div className="min-w-0 flex-1">
                   <WorkspaceLogo workspace={workspace} workspaces={workspaces} />

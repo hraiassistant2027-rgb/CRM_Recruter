@@ -25,7 +25,7 @@ export const metadata: Metadata = { title: 'Dashboard' };
 
 function WorkspaceHeading({ name, icon, note }: { name: string; icon: string; note?: string }) {
   return (
-    <div className="flex items-center gap-3 px-2">
+    <div className="ws-heading flex items-center gap-3 px-2">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={icon} alt="" aria-hidden="true" className="h-9 w-9 rounded-xl bg-white object-contain p-0.5 shadow-card" />
       <div>
