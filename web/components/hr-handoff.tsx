@@ -16,7 +16,8 @@ export type HandoffRow = {
   lastHandoff: string | null; // "25 лист., кому"
   docs: 'pending' | 'passed';
   approval: 'pending' | 'signed';
-  polygraph: string; // «пройдено», «заплановано на …», «не призначено»
+  polygraph: 'pending' | 'passed' | 'not_needed';
+  polygraphNote: string | null; // «заплановано на …» з календаря
   canEdit: boolean;
 };
 
@@ -77,7 +78,19 @@ function Row({
             <option value="passed">пройдено</option>
           </select>
           <span className="text-ink-soft">Поліграф:</span>
-          <span className={row.polygraph === 'пройдено' ? 'text-ok' : ''}>{row.polygraph}</span>
+          <select
+            aria-label="Поліграф"
+            defaultValue={row.polygraph}
+            disabled={!row.canEdit || busy}
+            title={row.polygraphNote ?? undefined}
+            onChange={(e) => start(async () => { const r = await setHrStatus(row.applicationId, 'hr_polygraph_status', e.target.value); if (r.error) setMsg(r); else router.refresh(); })}
+            className={`w-full rounded-lg border border-field-line bg-field px-1.5 py-1 ${row.polygraph === 'passed' ? 'text-ok' : row.polygraph === 'not_needed' ? 'text-ink-soft' : ''}`}
+          >
+            <option value="pending">очікую</option>
+            <option value="passed">пройдено</option>
+            <option value="not_needed">непотрібно</option>
+          </select>
+          {row.polygraphNote && <span className="col-start-2 -mt-1 text-[10px] text-ink-soft">{row.polygraphNote}</span>}
           <span className="text-ink-soft">Лист погодження:</span>
           <select
             aria-label="Лист погодження"

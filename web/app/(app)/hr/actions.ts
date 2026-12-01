@@ -20,7 +20,7 @@ export async function prepareHrHandoff(applicationId: string, hrContactId: strin
   if (!auth.user) return { error: 'Сесія завершилася' };
   const { data: app } = await supabase
     .from('applications')
-    .select('id, candidate_id, vacancy_id, hr_docs_status, hr_approval_status')
+    .select('id, candidate_id, vacancy_id, hr_docs_status, hr_approval_status, hr_polygraph_status')
     .eq('id', applicationId)
     .maybeSingle();
   if (!app) return { error: 'Відгук не знайдено' };
@@ -46,13 +46,11 @@ export async function prepareHrHandoff(applicationId: string, hrContactId: strin
   const polygraph = list.find((e) => e.kind === 'polygraph');
 
   const offerDate = offer ? `${formatInterviewDate(offer.starts_at)}, ${formatTime(offer.starts_at)}` : '[дату оформлення не призначено]';
-  const polygraphText = !polygraph
-    ? 'не призначено'
-    : polygraph.status === 'done'
-      ? 'пройдено'
-      : polygraph.status === 'no_show'
-        ? 'кандидат не з’явився'
-        : `заплановано на ${formatInterviewDate(polygraph.starts_at)}, ${formatTime(polygraph.starts_at)}`;
+  const POLY: Record<string, string> = { passed: 'пройдено', not_needed: 'непотрібно', pending: 'очікую' };
+  const polygraphText =
+    app.hr_polygraph_status === 'pending' && polygraph && polygraph.status !== 'done' && polygraph.status !== 'no_show'
+      ? `очікую (заплановано на ${formatInterviewDate(polygraph.starts_at)}, ${formatTime(polygraph.starts_at)})`
+      : POLY[app.hr_polygraph_status] ?? 'очікую';
 
   const lines = [
     `Вітаю, ${hr.name}!`,
@@ -77,9 +75,10 @@ export async function prepareHrHandoff(applicationId: string, hrContactId: strin
   };
 }
 
-export async function setHrStatus(applicationId: string, field: 'hr_docs_status' | 'hr_approval_status', value: string): Promise<FormState> {
+export async function setHrStatus(applicationId: string, field: 'hr_docs_status' | 'hr_approval_status' | 'hr_polygraph_status', value: string): Promise<FormState> {
   if (!uuidSchema.safeParse(applicationId).success) return { error: 'Невірний відгук' };
-  const allowed = field === 'hr_docs_status' ? ['pending', 'passed'] : field === 'hr_approval_status' ? ['pending', 'signed'] : [];
+  const allowed =
+    field === 'hr_docs_status' ? ['pending', 'passed'] : field === 'hr_approval_status' ? ['pending', 'signed'] : field === 'hr_polygraph_status' ? ['pending', 'passed', 'not_needed'] : [];
   if (!allowed.includes(value)) return { error: 'Невірний статус' };
   const supabase = await createClient();
   const { data, error } = await supabase.from('applications').update({ [field]: value }).eq('id', applicationId).select('id');

@@ -65,7 +65,7 @@ export default async function DashboardPage() {
     const { data: apps } = stageIds.length
       ? await sb
           .from('applications')
-          .select('id, candidate_id, vacancy_id, hr_docs_status, hr_approval_status, candidates(full_name, phone), vacancies(title, recruiter_id, hiring_manager_id, legal_entity_id)')
+          .select('id, candidate_id, vacancy_id, hr_docs_status, hr_approval_status, hr_polygraph_status, candidates(full_name, phone), vacancies(title, recruiter_id, hiring_manager_id, legal_entity_id)')
           .in('stage_id', stageIds)
           .order('stage_changed_at', { ascending: false })
           .limit(100)
@@ -76,6 +76,7 @@ export default async function DashboardPage() {
       candidate_id: string;
       hr_docs_status: 'pending' | 'passed';
       hr_approval_status: 'pending' | 'signed';
+      hr_polygraph_status: 'pending' | 'passed' | 'not_needed';
       candidates: { full_name: string; phone: string | null } | { full_name: string; phone: string | null }[] | null;
       vacancies: V | V[] | null;
     };
@@ -111,11 +112,12 @@ export default async function DashboardPage() {
         lastHandoff: h ? `${formatDate(h.sent_at, true)} → ${h.hr_email}` : null,
         docs: a.hr_docs_status,
         approval: a.hr_approval_status,
-        polygraph: (() => {
+        polygraph: a.hr_polygraph_status,
+        polygraphNote: (() => {
           const pg = polyOf.get(a.id);
-          if (!pg) return 'не призначено';
-          if (pg.status === 'done') return 'пройдено';
-          if (pg.status === 'no_show') return 'кандидат не з’явився';
+          if (!pg || a.hr_polygraph_status !== 'pending') return null;
+          if (pg.status === 'done') return 'у календарі: відбувся';
+          if (pg.status === 'no_show') return 'у календарі: не з’явився';
           return `заплановано на ${formatInterviewDate(pg.starts_at)}, ${formatTime(pg.starts_at)}`;
         })(),
         canEdit: (() => {
