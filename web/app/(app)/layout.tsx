@@ -10,6 +10,7 @@ import { getWorkspaces } from '@/lib/workspace-server';
 import { switchHref } from '@/lib/workspace';
 import { JobBoardAutoSync } from '@/components/job-board-autosync';
 import { BackButton } from '@/components/back-button';
+import { Avatar } from '@/components/avatar';
 import { CommandPalette, QuickSearchButton } from '@/components/command-palette';
 import { NotificationBell } from '@/components/notification-bell';
 
@@ -44,7 +45,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </span>
           <QuickSearchButton />
           <NotificationBell />
-          <Link href="/profile" className="rounded-xl bg-white px-3.5 py-2 text-sm font-medium text-ink shadow-card hover:bg-panel">
+          <Link href="/profile" className="inline-flex items-center gap-2 rounded-xl bg-white py-1.5 pl-1.5 pr-3.5 text-sm font-medium text-ink shadow-card hover:bg-panel">
+            <Avatar id={session.userId} name={session.profile.full_name} version={session.profile.avatar_path ? session.profile.avatar_updated_at : null} size={28} />
             {session.profile.full_name}
           </Link>
           <SignOutButton />

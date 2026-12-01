@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { Avatar } from '@/components/avatar';
 import { requirePermission } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { translateError } from '@/lib/errors';
@@ -26,14 +27,6 @@ function Delta({ now, before, inverse = false }: { now: number; before: number |
   );
 }
 
-function initials(name: string) {
-  return name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((p) => p[0] ?? '')
-    .join('')
-    .toUpperCase();
-}
 
 export default async function RecruitersPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   await requirePermission('analytics.read');
@@ -74,6 +67,9 @@ export default async function RecruitersPage({ searchParams }: { searchParams: P
     const id = first(first(row.applications)?.vacancies ?? null)?.recruiter_id;
     if (id) weekBy.set(id, (weekBy.get(id) ?? 0) + 1);
   }
+  const ids = (a?.recruiters ?? []).map((r) => r.id);
+  const { data: av } = ids.length ? await supabase.from('profiles').select('id, avatar_path, avatar_updated_at').in('id', ids) : { data: [] };
+  const avatarOf = new Map(((av ?? []) as { id: string; avatar_path: string | null; avatar_updated_at: string | null }[]).map((x) => [x.id, x.avatar_path ? x.avatar_updated_at : null]));
   const recruiters: R[] = (a?.recruiters ?? []).slice().sort((x, y) => y.hires - x.hires || y.interviews - x.interviews || x.name.localeCompare(y.name, 'uk'));
   const maxActive = Math.max(1, ...recruiters.map((r) => activeBy.get(r.id) ?? 0));
   const presetLink = (p: string) => `/recruiters?preset=${p}`;
@@ -124,9 +120,7 @@ export default async function RecruitersPage({ searchParams }: { searchParams: P
             return (
               <Card key={r.id}>
                 <div className="flex items-start gap-3">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent-soft text-sm font-semibold text-accent-strong" aria-hidden>
-                    {initials(r.name)}
-                  </span>
+                  <Avatar id={r.id} name={r.name} version={avatarOf.get(r.id) ?? null} size={44} />
                   <div className="min-w-0 flex-1">
                     <h2 className="truncate text-lg font-bold tracking-tight">{r.name}</h2>
                     <div className="mt-2 grid grid-cols-3 gap-2 text-center text-xs">

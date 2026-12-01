@@ -11,6 +11,8 @@ export type Profile = {
   phone: string | null;
   is_active: boolean;
   mfa_required: boolean;
+  avatar_updated_at: string | null;
+  avatar_path: string | null;
 };
 
 export type SessionContext = {
@@ -32,7 +34,7 @@ export const requireSession = cache(async (): Promise<SessionContext> => {
   // Профіль бачать лише активні користувачі (RLS), тож заблокований отримає null
   const { data: profile } = await supabase
     .from('profiles')
-    .select('id, full_name, email, phone, is_active, mfa_required')
+    .select('id, full_name, email, phone, is_active, mfa_required, avatar_path, avatar_updated_at')
     .eq('id', user.id)
     .maybeSingle<Profile>();
   if (!profile || !profile.is_active) redirect('/blocked');

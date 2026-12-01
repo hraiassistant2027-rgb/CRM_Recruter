@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { Avatar } from '@/components/avatar';
 import { Plus } from 'lucide-react';
 import { requirePermission } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
@@ -34,7 +35,7 @@ export default async function VacanciesPage({ searchParams }: { searchParams: Pr
     supabase.rpc('vacancy_stage_counts'),
     supabase.from('pipeline_stages').select('id, kind'),
     supabase.from('departments').select('id, name'),
-    supabase.from('profiles').select('id, full_name'),
+    supabase.from('profiles').select('id, full_name, avatar_path, avatar_updated_at'),
     supabase.from('legal_entities').select('id, color'),
   ]);
   const entityColor = new Map(((entities ?? []) as { id: string; color: string }[]).map((e) => [e.id, e.color]));
@@ -42,6 +43,9 @@ export default async function VacanciesPage({ searchParams }: { searchParams: Pr
   const kindOf = new Map(((stages ?? []) as { id: string; kind: string }[]).map((s) => [s.id, s.kind]));
   const deptName = new Map(((departments ?? []) as { id: string; name: string }[]).map((d) => [d.id, d.name]));
   const userName = new Map(((users ?? []) as { id: string; full_name: string }[]).map((u) => [u.id, u.full_name]));
+  const userAvatar = new Map(
+    ((users ?? []) as { id: string; avatar_path: string | null; avatar_updated_at: string | null }[]).map((u) => [u.id, u.avatar_path ? u.avatar_updated_at : null]),
+  );
   const stats = new Map<string, { active: number; hired: number }>();
   for (const row of (counts ?? []) as { vacancy_id: string; stage_id: string; cnt: number }[]) {
     const s = stats.get(row.vacancy_id) ?? { active: 0, hired: 0 };
@@ -141,7 +145,16 @@ export default async function VacanciesPage({ searchParams }: { searchParams: Pr
                     <td className="px-3 py-3 text-xs">{formatDate(v.opened_at)}</td>
                     <td className="px-3 py-3">{(v.department_id && deptName.get(v.department_id)) || '—'}</td>
                     <td className="px-3 py-3">{customer}</td>
-                    <td className="px-3 py-3">{(v.recruiter_id && userName.get(v.recruiter_id)) || '—'}</td>
+                    <td className="px-3 py-3">
+                      {v.recruiter_id && userName.get(v.recruiter_id) ? (
+                        <span className="flex items-center gap-2">
+                          <Avatar id={v.recruiter_id} name={userName.get(v.recruiter_id)!} version={userAvatar.get(v.recruiter_id)} size={26} />
+                          {userName.get(v.recruiter_id)}
+                        </span>
+                      ) : (
+                        '—'
+                      )}
+                    </td>
                     <td className="px-3 py-3 text-center font-semibold tabular-nums">{s.active}</td>
                   </tr>
                 );

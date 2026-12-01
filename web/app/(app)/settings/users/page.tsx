@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { AvatarUpload } from '@/components/avatar-upload';
 import { requirePermission } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { can } from '@/lib/permissions';
@@ -33,12 +34,16 @@ export default async function UsersPage() {
   const canRoles = can(session.permissions, 'roles.manage');
   const supabase = await createClient();
 
-  const [{ data: users, error }, { data: roles }, { data: members }, { list: workspaces }] = await Promise.all([
+  const [{ data: users, error }, { data: roles }, { data: members }, { list: workspaces }, { data: avatars }] = await Promise.all([
     supabase.rpc('admin_list_users'),
     supabase.from('roles').select('code, name, description').order('name'),
     supabase.from('workspace_members').select('user_id, workspace_id'),
     getWorkspaces(),
+    supabase.from('profiles').select('id, avatar_path, avatar_updated_at'),
   ]);
+  const avatarOf = new Map(
+    ((avatars ?? []) as { id: string; avatar_path: string | null; avatar_updated_at: string | null }[]).map((a) => [a.id, a.avatar_path ? a.avatar_updated_at : null]),
+  );
   const memberOf = new Map<string, string[]>();
   for (const m of (members ?? []) as { user_id: string; workspace_id: string }[]) {
     memberOf.set(m.user_id, [...(memberOf.get(m.user_id) ?? []), m.workspace_id]);
@@ -68,7 +73,8 @@ export default async function UsersPage() {
         {userRows.map((u) => (
           <Card key={u.id} className={u.is_active ? '' : 'opacity-70'}>
             <div className="flex flex-wrap items-start justify-between gap-4">
-              <div className="min-w-0">
+              <AvatarUpload userId={u.id} name={u.full_name} version={avatarOf.get(u.id) ?? null} size={64} canEdit />
+              <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <h3 className="font-medium">{u.full_name}</h3>
                   {u.id === session.userId && <Badge>це ви</Badge>}

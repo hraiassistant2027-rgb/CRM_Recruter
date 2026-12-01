@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { requireSession } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { Badge, Card, PageHeader } from '@/components/ui';
+import { AvatarUpload } from '@/components/avatar-upload';
 import { PasswordForm, ProfileForm } from './profile-forms';
 import { Alert } from '@/components/ui';
 import { DisconnectGoogleButton } from '@/components/google-connection';
@@ -45,6 +46,10 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <h2 className="mb-4 text-lg font-bold tracking-tight">Особисті дані</h2>
+          <div className="mb-5 flex items-center gap-4">
+            <AvatarUpload userId={session.userId} name={session.profile.full_name} version={session.profile.avatar_path ? session.profile.avatar_updated_at : null} size={96} canEdit />
+            <p className="text-sm text-ink-soft">Ваше фото видно колегам у списку користувачів, у шапці CRM і там, де вказано відповідального рекрутера.</p>
+          </div>
           <ProfileForm fullName={session.profile.full_name} phone={session.profile.phone} />
         </Card>
         <div className="space-y-6">

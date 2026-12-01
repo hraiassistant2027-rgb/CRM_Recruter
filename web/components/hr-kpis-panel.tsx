@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useState, useTransition, type ReactNode } from 'react';
 import { loadHrKpis } from '@/app/(app)/dashboard-actions';
 import type { HrKpis } from '@/components/hr-kpis-types';
+import { Avatar } from '@/components/avatar';
 
 const FIELD =
   'rounded-xl border border-field-line bg-field px-3 py-1.5 text-sm focus:border-accent-strong focus:bg-white focus:outline-none focus:ring-4 focus:ring-accent/15';
@@ -172,8 +173,13 @@ export function HrKpisPanel({ ws, initial, today, compact }: { ws: string; initi
                   </tr>
                 )}
                 {d.recruiters.map((r) => (
-                  <tr key={r.name}>
-                    <td className="px-3 py-2 font-medium">{r.name}</td>
+                  <tr key={r.id ?? r.name}>
+                    <td className="px-3 py-2 font-medium">
+                      <span className="flex items-center gap-2">
+                        {r.id && <Avatar id={r.id} name={r.name} version={r.avatar} size={26} />}
+                        {r.name}
+                      </span>
+                    </td>
                     <td className="px-3 py-2 text-center tabular-nums">{r.vacancies}</td>
                     <td className="px-3 py-2 text-center tabular-nums">{r.active}</td>
                     <td className="px-3 py-2 text-center font-semibold tabular-nums">{r.hires}</td>
