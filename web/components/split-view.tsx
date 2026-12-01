@@ -6,17 +6,23 @@ export type SplitRow = { key: string; left: ReactNode; right: ReactNode };
 // Дашборд KAN Talent і HomeHub поруч. Модулі йдуть рядами: модуль KAN і відповідний модуль HomeHub
 // стоять в одному рядку і мають однакову висоту (менший розтягується під більший).
 // Перемикач лише ховає/показує HomeHub — без переходу на іншу сторінку.
-export function SplitView({ rows, showRight }: { rows: SplitRow[]; showRight: boolean }) {
+export function SplitView({ rows, showRight, intro }: { rows: SplitRow[]; showRight: boolean; intro?: ReactNode }) {
   const [both, setBoth] = useState(true);
   const cell = 'flex min-w-0 flex-col [&>*]:flex-1';
   if (!showRight) {
-    return <div className="space-y-5">{rows.map((r) => r.left && <div key={r.key}>{r.left}</div>)}</div>;
+    return (
+      <div className="space-y-5">
+        {intro}
+        {rows.map((r) => r.left && <div key={r.key}>{r.left}</div>)}
+      </div>
+    );
   }
   const btn = (active: boolean) =>
     `rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${active ? 'bg-accent text-on-accent' : 'text-ink-soft hover:bg-panel'}`;
   return (
     <div>
-      <div className="-mt-2 mb-4 flex justify-end">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        {intro}
         <div className="inline-flex gap-1 rounded-2xl bg-white p-1 shadow-card" role="group" aria-label="Вигляд дашборда">
           <button type="button" aria-pressed={!both} onClick={() => setBoth(false)} className={btn(!both)}>
             Лише KAN Talent

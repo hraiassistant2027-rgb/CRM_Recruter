@@ -11,6 +11,7 @@ import { switchHref } from '@/lib/workspace';
 import { JobBoardAutoSync } from '@/components/job-board-autosync';
 import { BackButton } from '@/components/back-button';
 import { Avatar } from '@/components/avatar';
+import { WorkspaceChip } from '@/components/workspace-chip';
 import { CommandPalette, QuickSearchButton } from '@/components/command-palette';
 import { NotificationBell } from '@/components/notification-bell';
 
@@ -39,10 +40,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-16 items-center justify-end gap-2 px-4 pt-2 lg:px-8">
           <BackButton />
-          <span className="mr-auto hidden items-center gap-2 rounded-full bg-white px-3.5 py-1.5 text-xs font-semibold text-accent-strong shadow-card sm:inline-flex">
-            <span className="h-2 w-2 rounded-full bg-accent" aria-hidden />
-            {ws.name}
-          </span>
+          <WorkspaceChip name={ws.name} />
           <QuickSearchButton />
           <NotificationBell />
           <Link href="/profile" className="inline-flex items-center gap-2 rounded-xl bg-white py-1.5 pl-1.5 pr-3.5 text-sm font-medium text-ink shadow-card hover:bg-panel">

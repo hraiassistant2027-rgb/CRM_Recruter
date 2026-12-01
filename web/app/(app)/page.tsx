@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { requireSession } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { can } from '@/lib/permissions';
-import { Alert, Badge, Card, PageHeader } from '@/components/ui';
+import { Alert, Badge, Card } from '@/components/ui';
 import { firstNameOf } from '@/lib/email';
 import { loadAgenda } from '@/lib/interviews-load';
 import { KIND_LABELS } from '@/lib/interviews';
@@ -14,6 +14,7 @@ import { formatDate } from '@/lib/candidates';
 import { WorkspaceStats } from '@/components/workspace-stats';
 import { DashboardOverview } from '@/components/dashboard-overview';
 import { HrKpisSection } from '@/components/hr-kpis';
+import { WorkspaceBadge } from '@/components/workspace-chip';
 import type { ItRow } from '@/components/it-prep';
 import { OnboardingPanels } from '@/components/onboarding-panels';
 import { SplitView } from '@/components/split-view';
@@ -24,7 +25,7 @@ export const metadata: Metadata = { title: 'Dashboard' };
 
 function WorkspaceHeading({ name, icon, note }: { name: string; icon: string; note?: string }) {
   return (
-    <div className="flex items-center gap-3 px-2 pt-1">
+    <div className="flex items-center gap-3 px-2">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={icon} alt="" aria-hidden="true" className="h-9 w-9 rounded-xl bg-white object-contain p-0.5 shadow-card" />
       <div>
@@ -169,10 +170,6 @@ export default async function DashboardPage() {
 
   return (
     <>
-      <PageHeader
-        title={`Вітаємо, ${firstNameOf(session.profile.full_name)}!`}
-        description="Короткий огляд рекрутингу"
-      />
       {storage && storage.ratio >= 0.8 && (
         <div className="mb-4">
           <Alert>
@@ -183,6 +180,15 @@ export default async function DashboardPage() {
       )}
       <SplitView
         showRight={Boolean(homehub)}
+        intro={
+          <div className="flex flex-wrap items-center gap-x-8 gap-y-3">
+            <WorkspaceBadge name={current?.name ?? 'KAN Talent'} large />
+            <div>
+              <h1 className="text-[28px] font-bold leading-tight tracking-tight text-ink">Вітаємо, {firstNameOf(session.profile.full_name)}!</h1>
+              <p className="mt-0.5 text-sm text-ink-soft">Короткий огляд рекрутингу</p>
+            </div>
+          </div>
+        }
         rows={[
           {
             key: 'heading',
