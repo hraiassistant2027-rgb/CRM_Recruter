@@ -1,7 +1,7 @@
 'use client';
 import { usePathname, useSearchParams } from 'next/navigation';
 
-const MINI: Record<string, string> = { kan: '/banners/kan-header-slim.webp', homehub: '/banners/homehub-header.webp?v=3' };
+const MINI: Record<string, string> = { kan: '/banners/kan-header-slim.webp', homehub: '/banners/homehub-lid.webp' };
 
 // Позначка поточного простору в шапці. На дашборді вона стоїть поруч із привітанням — тут лише відступ.
 // На «Моєму столі» велика шапка простору «згортається» в маленький ярлик-банер.
@@ -20,7 +20,7 @@ export function WorkspaceChip({ name, greeting, code = 'kan', homehub = false }:
           <WorkspaceBadge name={name} large className="shrink-0" />
         ) : (
           // eslint-disable-next-line @next/next/no-img-element
-          <img key="desk" src={MINI[code] ?? MINI.kan} alt={name} title={name} className="banner-mini h-12 w-auto shrink-0 select-none" draggable={false} />
+          <img key="desk" src={MINI[code] ?? MINI.kan} alt={name} title={name} className="banner-mini h-12 w-auto shrink-0 select-none rounded-xl" draggable={false} />
         )}
         <div className="min-w-0">
           <h1 className="truncate text-[26px] font-bold leading-tight tracking-tight text-ink">{greeting}</h1>

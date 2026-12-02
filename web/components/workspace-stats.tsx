@@ -96,8 +96,10 @@ export async function WorkspaceStats({
   return (
     <div className="flex flex-col">
       {banner && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={banner.src} alt={banner.alt} width={banner.w} height={banner.h} className={`block h-auto w-full select-none ${banner.attached ? '' : 'mb-3'}`} draggable={false} />
+        <div className={banner.attached ? 'overflow-hidden rounded-t-[28px] border border-b-0 border-[#d0ac85]' : 'mb-3'}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={banner.src} alt={banner.alt} width={banner.w} height={banner.h} className="block h-auto w-full select-none" draggable={false} />
+        </div>
       )}
       <section
         className={
