@@ -131,9 +131,9 @@ export async function WorkspaceStats({
               </p>
             )}
             {s.path === '/candidates' && sourceStats.length > 0 && (
-              <ul className={`grid min-h-0 flex-1 auto-cols-[minmax(8.5rem,1fr)] grid-flow-col grid-rows-5 content-start gap-x-4 gap-y-1.5 overflow-x-auto ${compact ? 'mt-4 text-xs' : 'mt-5 text-sm'}`}>
-                {sourceStats.map((src) => (
-                  <li key={src.name} className="flex min-w-0 items-center gap-2">
+              <ul className={`grid min-h-0 flex-1 auto-cols-[minmax(0,1fr)] grid-flow-col grid-rows-4 content-start gap-x-5 gap-y-1.5 overflow-hidden ${compact ? 'mt-4 text-xs' : 'mt-5 text-sm'}`}>
+                {(sourceStats.length > 12 ? [...sourceStats.slice(0, 11), { name: `ще ${sourceStats.length - 11}…`, color: 'var(--chart-unknown)', count: sourceStats.slice(11).reduce((t, x) => t + x.count, 0) }] : sourceStats).map((src) => (
+                  <li key={src.name} className="flex min-w-0 items-center gap-2" title={`${src.name}: ${src.count}`}>
                     <span className="inline-block h-3 w-3 shrink-0 rounded-full border-2 bg-transparent" style={{ borderColor: src.color }} aria-hidden />
                     <span className="flex-1 truncate">{src.name}</span>
                     <span className="font-semibold tabular-nums">{src.count}</span>
@@ -142,8 +142,8 @@ export async function WorkspaceStats({
               </ul>
             )}
             {s.path === '/vacancies' && vacancyList.length > 0 && (
-              <ul className={`grid min-h-0 flex-1 auto-cols-[minmax(8.5rem,1fr)] grid-flow-col grid-rows-5 content-start gap-x-4 gap-y-1.5 overflow-x-auto ${compact ? 'mt-4 text-xs' : 'mt-5 text-sm'}`}>
-                {vacancyList.map((v) => (
+              <ul className={`grid min-h-0 flex-1 auto-cols-[minmax(0,1fr)] grid-flow-col grid-rows-4 content-start gap-x-5 gap-y-1.5 overflow-hidden ${compact ? 'mt-4 text-xs' : 'mt-5 text-sm'}`}>
+                {vacancyList.slice(0, 12).map((v) => (
                   <li key={v.id} className="flex min-w-0 items-center gap-2">
                     <span className="inline-block h-3 w-3 shrink-0 rounded-full border-2 bg-transparent" style={{ borderColor: v.color }} aria-hidden />
                     <span className="flex-1 truncate" title={v.title}>{v.title}</span>

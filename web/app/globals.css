@@ -593,3 +593,163 @@ html[data-ui='faina'] [data-theme='homehub'] .glass.shadow-card {
 html[data-ui='faina'] [data-theme='homehub'] .stats-title svg {
   color: #4f8f78;
 }
+
+/* ───────── «Живий» інтерфейс: появи, підсвітки і рух при наведенні ───────── */
+@keyframes kt-page-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes kt-rise {
+  from { opacity: 0; transform: translateY(14px) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes kt-pop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.18) rotate(-6deg); }
+  100% { transform: scale(1.08) rotate(0); }
+}
+@keyframes kt-shine {
+  from { background-position: -160% 0; }
+  to { background-position: 260% 0; }
+}
+
+/* Перехід між сторінками: вміст плавно з’являється знизу */
+.page-in {
+  animation: kt-page-in 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+/* Модулі сторінки виринають по черзі */
+.page-in > *,
+.page-in > * > .space-y-5 > *,
+.page-in .grid > .shadow-card {
+  animation: kt-rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.page-in > *:nth-child(2) { animation-delay: 0.05s; }
+.page-in > *:nth-child(3) { animation-delay: 0.1s; }
+.page-in > *:nth-child(4) { animation-delay: 0.15s; }
+.page-in > *:nth-child(n + 5) { animation-delay: 0.2s; }
+
+/* Картки-посилання, плитки і модулі: підіймаються і світяться при наведенні */
+a.shadow-card,
+a.rounded-3xl,
+a.rounded-2xl,
+.shadow-card:has(> a),
+section.shadow-card,
+article.shadow-card {
+  transition:
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.22s ease,
+    filter 0.22s ease,
+    background-color 0.2s ease;
+}
+a.shadow-card:hover,
+a.rounded-3xl:hover,
+a.rounded-2xl:hover {
+  transform: translateY(-3px);
+  filter: brightness(1.03) saturate(1.05);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--color-accent) 45%, transparent),
+    0 16px 34px -18px color-mix(in srgb, var(--color-accent) 70%, rgb(0 0 0 / 0.4));
+}
+/* Модулі з діалогами всередині не зсуваємо (transform зламав би позицію вікон) — лише підсвітка */
+section.shadow-card:hover,
+article.shadow-card:hover {
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--color-accent) 30%, var(--color-line)),
+    0 18px 40px -26px color-mix(in srgb, var(--color-accent) 60%, rgb(0 0 0 / 0.35));
+}
+/* Іконки в плитках «оживають» при наведенні на плитку */
+.group:hover .stat-icon,
+a:hover > span > .lucide:first-child,
+.group:hover [aria-hidden] > .lucide {
+  animation: kt-pop 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Кнопки: м’яке підсвічування, натискання — легке «втиснення» */
+button,
+[role='button'],
+a.bg-accent,
+select {
+  transition:
+    transform 0.15s ease,
+    filter 0.18s ease,
+    box-shadow 0.2s ease,
+    background-color 0.18s ease,
+    color 0.18s ease;
+}
+button:not(:disabled):hover,
+a.bg-accent:hover {
+  filter: brightness(1.06);
+}
+button:not(:disabled):active,
+a.bg-accent:active {
+  transform: scale(0.97);
+}
+.bg-accent:is(button, a):not(:disabled):hover {
+  box-shadow: 0 8px 22px -10px var(--color-accent);
+  transform: translateY(-1px);
+}
+/* Золотий «відблиск», що пробігає по основних кнопках при наведенні */
+.bg-accent:is(button, a):not(:disabled) {
+  background-image: linear-gradient(110deg, transparent 35%, rgb(255 255 255 / 0.28) 50%, transparent 65%);
+  background-size: 250% 100%;
+  background-position: -160% 0;
+  background-repeat: no-repeat;
+}
+.bg-accent:is(button, a):not(:disabled):hover {
+  animation: kt-shine 0.9s ease;
+}
+
+/* Пункти меню: зсув і підсвітка */
+.sidebar-card nav a {
+  transition:
+    transform 0.18s ease,
+    background-color 0.18s ease,
+    color 0.18s ease;
+}
+.sidebar-card nav a:not(.nav-active):hover {
+  transform: translateX(3px);
+}
+.sidebar-card nav a:hover .lucide {
+  animation: kt-pop 0.4s ease both;
+}
+
+/* Рядки таблиць підсвічуються */
+tbody tr {
+  transition: background-color 0.15s ease;
+}
+tbody tr:hover {
+  background-color: color-mix(in srgb, var(--color-accent) 7%, transparent);
+}
+
+/* Поля вводу: підсвітка рамки при фокусі */
+input,
+textarea,
+select {
+  transition:
+    border-color 0.18s ease,
+    box-shadow 0.18s ease;
+}
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 30%, transparent);
+}
+
+/* Лічильники-бейджі (сповіщення) ледь пульсують */
+@keyframes kt-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgb(196 38 66 / 0.45); }
+  50% { box-shadow: 0 0 0 6px rgb(196 38 66 / 0); }
+}
+.bg-danger.rounded-full {
+  animation: kt-pulse 2.2s ease-in-out infinite;
+}
+
+/* Для тих, хто вимкнув анімації в системі, — без руху */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
