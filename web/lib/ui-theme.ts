@@ -6,6 +6,7 @@ export const UI_THEMES = [
   { code: 'night', name: 'Нічне сяйво', note: 'темна, синій і фіолетовий неон', swatch: ['#0a0f2e', '#151b48', '#7c5cff'] },
   { code: 'sun', name: 'Сонячна', note: 'світла, білий і жовтий', swatch: ['#f4f4f2', '#ffffff', '#f6c400'] },
   { code: 'sand', name: 'Пісочна', note: 'світла: беж і золото; KAN — темно-синій, HomeHub — зелений', swatch: ['#f3ece1', '#23402f', '#e8b84a'] },
+  { code: 'faina', name: 'KAN Преміум', note: 'крем, темно-синє меню, золото; HomeHub — смарагд', swatch: ['#f9f4ec', '#1c2840', '#e0bc7c'] },
   { code: 'emerald', name: 'Смарагд', note: 'темна, бірюзовий', swatch: ['#05191c', '#0b2427', '#14c2ad'] },
 ] as const;
 export type UiTheme = (typeof UI_THEMES)[number]['code'];

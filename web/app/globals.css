@@ -411,3 +411,163 @@ html[data-ui='sand'] .ws-name-homehub {
 .ws-heading img[src*='homehub'] {
   background: #ffffff;
 }
+
+/* ───────── 6. KAN Преміум (макет «Faina Town»): кремовий фон, темно-синє меню на всю висоту,
+   кремові модулі з тонкими пісочними контурами, золоті кнопки. У HomeHub синє → смарагдове. ───────── */
+html[data-ui='faina'],
+html[data-ui='faina'] [data-theme] {
+  --color-accent: #e0bc7c;
+  --color-accent-strong: #2c4262;
+  --color-accent-soft: #f1e4cf;
+  --color-on-accent: #1c2840;
+  --color-ink: #121a2e;
+  --color-ink-soft: #5f6270;
+  --color-surface: #f9f4ec;
+  --color-panel: #faf5ee;
+  --color-line: #eadbc7;
+  --color-field: #f4ece4;
+  --color-field-line: #e2cfba;
+  --color-white: #f6efe7;
+  --color-ok: #1a7a2c;
+  --color-ok-soft: #e3f0e2;
+  --color-danger: #c42642;
+  --color-danger-soft: #f8e1e2;
+  --color-warn: #a86d12;
+  --color-warn-soft: #f8ead0;
+  --shadow-card: 0 0 0 1px #eadbc7, 0 10px 26px -18px rgb(110 80 40 / 0.35);
+  --gradient-soft: linear-gradient(180deg, #f3e6d2 0%, #f8efe3 100%);
+  --chart-1: #708cb0;
+  --chart-2: #c49c60;
+  --chart-3: #90a4c0;
+  --chart-4: #d8c094;
+  --chart-5: #eccc9c;
+  --chart-6: #e4c08c;
+  --chart-7: #2c4262;
+  --chart-8: #e8d8c4;
+  --chart-pass: #708cb0;
+  --chart-out: #e4c08c;
+  --chart-apply: #708cb0;
+  --chart-search: #d8c094;
+  --chart-unknown: #e8d8c4;
+}
+html[data-ui='faina'] .app-shell {
+  background: #f9f4ec;
+}
+/* Плитки всередині модулів: світліший крем + тонкий пісочний контур */
+html[data-ui='faina'] .bg-white:not(.sidebar-card):not(.sidebar-card *) {
+  box-shadow: inset 0 0 0 1px #e3cfb6, 0 6px 16px -14px rgb(110 80 40 / 0.45);
+}
+html[data-ui='faina'] .bg-panel.shadow-card,
+html[data-ui='faina'] .glass.shadow-card {
+  box-shadow: 0 0 0 1px #eadbc7, 0 12px 30px -22px rgb(110 80 40 / 0.4);
+}
+html[data-ui='faina'] h1,
+html[data-ui='faina'] h2,
+html[data-ui='faina'] h3 {
+  color: #121a2e;
+}
+
+/* Бічне меню: темно-синя смуга на всю висоту, без відступів */
+html[data-ui='faina'] .sidebar-shell {
+  padding: 0;
+}
+html[data-ui='faina'] .sidebar-card {
+  --color-ink: #f4f5f7;
+  --color-ink-soft: #c9cfdb;
+  --color-line: rgb(255 255 255 / 0.1);
+  --color-panel: rgb(255 255 255 / 0.07);
+  --color-white: #24324d;
+  border-radius: 0;
+  box-shadow: none;
+  color: #f4f5f7;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 170'%3E%3Cpath d='M0 92 L58 70 L58 170 L0 170Z' fill='%23e8d3ae' fill-opacity='.85'/%3E%3Cpath d='M58 70 L104 86 L104 170 L58 170Z' fill='%23c9b48f' fill-opacity='.8'/%3E%3Cpath d='M70 112 L124 96 L124 170 L70 170Z' fill='%237f93b3' fill-opacity='.75'/%3E%3Cpath d='M124 96 L160 108 L160 170 L124 170Z' fill='%235b6f90' fill-opacity='.8'/%3E%3Cpath d='M0 132 L40 122 L40 170 L0 170Z' fill='%23f3e7d2'/%3E%3Cpath d='M138 134 L190 120 L190 170 L138 170Z' fill='%23aebcd3' fill-opacity='.55'/%3E%3C/svg%3E") left bottom / 100% auto no-repeat,
+    #1c2840;
+}
+html[data-ui='faina'] .sidebar-card > div:first-child {
+  border-color: transparent;
+}
+html[data-ui='faina'] .sidebar-card [role='menu'] {
+  --color-ink: #121a2e;
+  --color-ink-soft: #5f6270;
+  --color-panel: #f4ece4;
+  --color-white: #faf5ee;
+  color: #121a2e;
+}
+html[data-ui='faina'] .sidebar-card nav a {
+  font-size: 15px;
+  color: #f4f5f7;
+}
+html[data-ui='faina'] .nav-active,
+html[data-ui='faina'] .sidebar-card nav a.nav-active {
+  background: #ecd0a0;
+  color: #1c2840;
+  font-weight: 700;
+  box-shadow: 0 6px 16px -10px rgb(0 0 0 / 0.5);
+}
+html[data-ui='faina'] .sidebar-card img[src$='/logo-icon.png'] {
+  filter: brightness(0) invert(1);
+  background: transparent;
+}
+html[data-ui='faina'] .sidebar-card [role='menu'] img[src$='/logo-icon.png'] {
+  filter: none;
+  background: #ffffff;
+}
+html[data-ui='faina'] .ws-name-kan {
+  color: #2c4262;
+}
+html[data-ui='faina'] .ws-name-homehub {
+  color: #1f5a47;
+}
+.sidebar-promo {
+  display: none;
+}
+html[data-ui='faina'] .sidebar-promo {
+  display: block;
+}
+
+/* Заголовки модулів «Рекрутинг сьогодні»: ліворуч, темні; бейдж «в роботі» — золотий */
+html[data-ui='faina'] .stats-title {
+  justify-content: flex-start;
+  padding-left: 0.75rem;
+  color: #121a2e;
+  font-weight: 700;
+}
+html[data-ui='faina'] .stats-title svg {
+  color: #c49c60;
+}
+html[data-ui='faina'] .badge-work {
+  background: #efc77d;
+  color: #1c2840;
+  border-radius: 9999px;
+}
+/* Іконки плиток — суцільні темно-сині, без кружечка */
+html[data-ui='faina'] .stat-icon {
+  background: transparent;
+  color: #3f5876;
+  width: auto;
+}
+html[data-ui='faina'] .stat-icon svg {
+  width: 26px;
+  height: 26px;
+  stroke-width: 2.4;
+}
+
+/* HomeHub у темі «KAN Преміум»: усе синє → зелено-смарагдове */
+html[data-ui='faina'] [data-theme='homehub'] {
+  --color-accent-strong: #1f5a47;
+  --chart-1: #4f8f78;
+  --chart-3: #8cbca8;
+  --chart-7: #1f5a47;
+  --chart-pass: #4f8f78;
+  --chart-apply: #4f8f78;
+}
+html[data-ui='faina'] [data-theme='homehub'] .sidebar-card {
+  --color-white: #1c4a3c;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 170'%3E%3Cpath d='M0 92 L58 70 L58 170 L0 170Z' fill='%23e8d3ae' fill-opacity='.85'/%3E%3Cpath d='M58 70 L104 86 L104 170 L58 170Z' fill='%23c9b48f' fill-opacity='.8'/%3E%3Cpath d='M70 112 L124 96 L124 170 L70 170Z' fill='%236fa58f' fill-opacity='.75'/%3E%3Cpath d='M124 96 L160 108 L160 170 L124 170Z' fill='%234a8571' fill-opacity='.8'/%3E%3Cpath d='M0 132 L40 122 L40 170 L0 170Z' fill='%23f3e7d2'/%3E%3Cpath d='M138 134 L190 120 L190 170 L138 170Z' fill='%23a9cfbf' fill-opacity='.55'/%3E%3C/svg%3E") left bottom / 100% auto no-repeat,
+    #0f3b30;
+}
+html[data-ui='faina'] [data-theme='homehub'] .stat-icon {
+  color: #2f6b55;
+}

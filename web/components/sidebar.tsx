@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState } from 'react';
-import { Check, ChevronsLeft, ChevronsRight, ChevronsUpDown, Menu, X } from 'lucide-react';
+import { ArrowRight, Check, ChevronsLeft, ChevronsRight, ChevronsUpDown, Menu, X } from 'lucide-react';
 import { MenuIcon } from '@/components/icons';
 import type { MenuLink } from '@/lib/permissions';
 import { switchHref, type WorkspaceCode } from '@/lib/workspace';
@@ -63,6 +63,27 @@ function WorkspaceLogo({ workspace, workspaces, mini = false }: { workspace: Ws;
   );
 }
 
+// Промо-картка проєкту внизу меню (видно лише в темі «KAN Преміум»)
+function SidebarPromo({ code }: { code: WorkspaceCode }) {
+  const hh = code === 'homehub';
+  return (
+    <Link
+      href="/vacancies"
+      className="sidebar-promo relative mb-24 mt-4 overflow-hidden rounded-2xl ring-2 ring-[#ecd0a0]/80"
+      aria-label={hh ? 'Вакансії HomeHub' : 'Вакансії KAN'}
+    >
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={hh ? '/banners/homehub-promo.webp' : '/banners/kan-promo.webp'} alt="" className="h-28 w-full object-cover" />
+      <span className={`block px-3 pb-3 pt-2 text-[13px] font-semibold leading-snug text-[#fff] ${hh ? 'bg-[#163f33]' : 'bg-[#22304d]'}`}>
+        {hh ? 'Створюй затишок у домівках разом з HomeHub' : 'Створюй нові символи Києва разом з KAN'}
+        <span className="mt-2 ml-auto grid h-8 w-8 place-items-center rounded-full bg-[#e0bc7c] text-[#1c2840]" aria-hidden>
+          <ArrowRight className="h-4 w-4" />
+        </span>
+      </span>
+    </Link>
+  );
+}
+
 function isActive(pathname: string, href: string) {
   return href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(`${href}/`);
 }
@@ -116,7 +137,7 @@ export function Sidebar({ items, workspace, workspaces, collapsed: initial = fal
   return (
     <>
       {/* Ноутбук: постійне бокове меню */}
-      <aside className={`sticky top-0 hidden h-screen shrink-0 flex-col p-3 transition-[width] duration-200 lg:flex ${mini ? 'w-[5.25rem]' : 'w-64'}`}>
+      <aside className={`sidebar-shell sticky top-0 hidden h-screen shrink-0 flex-col p-3 transition-[width] duration-200 lg:flex ${mini ? 'w-[5.25rem]' : 'w-64'}`}>
         <div className={`sidebar-card flex h-full flex-col rounded-3xl bg-white shadow-card ${mini ? 'px-2 py-3' : 'p-3'}`}>
           <div className="mb-5 border-b border-line pb-4">
             <WorkspaceLogo workspace={workspace} workspaces={workspaces} mini={mini} />
@@ -124,6 +145,7 @@ export function Sidebar({ items, workspace, workspaces, collapsed: initial = fal
           <div className={`min-h-0 flex-1 ${mini ? '' : 'overflow-y-auto'}`}>
             <Nav items={items} mini={mini} />
           </div>
+          {!mini && <SidebarPromo code={workspace.code} />}
           <button
             type="button"
             onClick={toggle}
