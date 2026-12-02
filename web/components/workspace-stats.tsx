@@ -96,7 +96,7 @@ export async function WorkspaceStats({
   return (
     <div className="flex flex-col">
       {banner && (
-        <div className={banner.attached ? 'overflow-hidden rounded-t-[28px] border border-b-0 border-[#d0ac85]' : 'mb-3'}>
+        <div className={banner.attached ? 'relative z-10 -mb-7' : 'mb-3'}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={banner.src} alt={banner.alt} width={banner.w} height={banner.h} className="block h-auto w-full select-none" draggable={false} />
         </div>
@@ -104,7 +104,7 @@ export async function WorkspaceStats({
       <section
         className={
           banner?.attached
-            ? 'flex-1 rounded-b-[28px] border border-t-0 border-[#d0ac85] bg-panel p-2 shadow-[0_14px_30px_-22px_rgb(110_80_40/0.45)]'
+            ? 'flex-1 rounded-[28px] bg-panel p-2 pt-9 shadow-card'
             : 'flex-1 rounded-[28px] bg-panel p-2 shadow-card'
         }
       >

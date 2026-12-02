@@ -19,9 +19,9 @@ export const metadata: Metadata = { title: 'Dashboard' };
 
 // Шапка простору — верхня частина модуля «Рекрутинг сьогодні» (фото проєкту, логотип і назва вже на зображенні)
 const HEADERS: Record<string, { src: string; alt: string; w: number; h: number; attached?: boolean }> = {
-  // Вузькі шапки-«кришки» модулів: KAN — темно-синя, HomeHub — зелена
-  kan: { src: '/banners/kan-lid.webp', alt: 'KAN Talent', w: 1208, h: 106, attached: true },
-  homehub: { src: '/banners/homehub-lid.webp', alt: 'HomeHub', w: 1208, h: 106, attached: true },
+  // Вузькі шапки-плашки з будинками, що виступають над рамкою; лежать «кришкою» на модулі
+  kan: { src: '/banners/kan-lid.webp?v=2', alt: 'KAN Talent', w: 1249, h: 175, attached: true },
+  homehub: { src: '/banners/homehub-lid.webp?v=2', alt: 'HomeHub', w: 1249, h: 172, attached: true },
 };
 
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
