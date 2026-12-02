@@ -65,9 +65,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         rows={[
           {
             key: 'heading',
-            // У режимі «KAN + HomeHub» велика шапка згортається в ярлик у верхньому рядку (поруч із привітанням)
-            left: both ? null : <WorkspaceHeading code={curCode} />,
-            right: null,
+            left: <WorkspaceHeading code={curCode} />,
+            right: homehub && both ? <WorkspaceHeading code="homehub" /> : null,
           },
           {
             key: 'stats',

@@ -4,21 +4,23 @@ import { usePathname, useSearchParams } from 'next/navigation';
 const MINI: Record<string, string> = { kan: '/banners/kan-header.webp?v=2', homehub: '/banners/homehub-header.webp?v=2' };
 
 // Позначка поточного простору в шапці. На дашборді вона стоїть поруч із привітанням — тут лише відступ.
-// Коли велика шапка простору не показується («Мій стіл», «KAN + HomeHub»), вона «згортається» в маленький ярлик-банер.
+// На «Моєму столі» велика шапка простору «згортається» в маленький ярлик-банер.
 export function WorkspaceChip({ name, greeting, code = 'kan', homehub = false }: { name: string; greeting: string; code?: string; homehub?: boolean }) {
   const pathname = usePathname();
   const params = useSearchParams();
   // Дашборд: простір і привітання в одному рядку з пошуком і профілем
   if (pathname === '/') {
     const v = params.get('view');
-    const bigBanner = v !== 'desk' && (v === 'kan' || !homehub);
+    // Згортається лише на «Моєму столі»; на дашборді (KAN або KAN + HomeHub) великі шапки над кожним простором
+    const bigBanner = v !== 'desk';
+    void homehub;
     return (
       <div className="mr-auto flex min-w-0 items-center gap-5">
         {bigBanner ? (
           <WorkspaceBadge name={name} large className="shrink-0" />
         ) : (
           // eslint-disable-next-line @next/next/no-img-element
-          <img key={v ?? 'both'} src={MINI[code] ?? MINI.kan} alt={name} title={name} className="banner-mini h-12 w-auto shrink-0 select-none" draggable={false} />
+          <img key="desk" src={MINI[code] ?? MINI.kan} alt={name} title={name} className="banner-mini h-12 w-auto shrink-0 select-none" draggable={false} />
         )}
         <div className="min-w-0">
           <h1 className="truncate text-[26px] font-bold leading-tight tracking-tight text-ink">{greeting}</h1>
