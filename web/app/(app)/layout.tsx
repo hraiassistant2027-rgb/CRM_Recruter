@@ -16,6 +16,8 @@ import { firstNameOf } from '@/lib/email';
 import { CommandPalette, QuickSearchButton } from '@/components/command-palette';
 import { NotificationBell } from '@/components/notification-bell';
 import { ThemePicker } from '@/components/theme-picker';
+import { HeaderDashboardSwitch } from '@/components/dashboard-switch';
+import { Suspense } from 'react';
 import { UI_COOKIE, uiThemeOf } from '@/lib/ui-theme';
 
 export const dynamic = 'force-dynamic';
@@ -43,9 +45,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <CommandPalette />
       <Sidebar items={menu} workspace={ws} workspaces={list} collapsed={navMini} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex min-h-16 items-center justify-end gap-2 px-4 pt-3 lg:px-8">
+        <header className="flex min-h-16 flex-wrap items-center justify-end gap-2 px-4 pt-3 lg:px-8">
           <BackButton />
           <WorkspaceChip name={ws.name} greeting={`Вітаємо, ${firstNameOf(session.profile.full_name)}!`} />
+          <Suspense fallback={null}>
+            <HeaderDashboardSwitch homehub={ws.code === 'kan' && list.some((w) => w.code === 'homehub')} label={ws.name} />
+          </Suspense>
           <QuickSearchButton />
           <NotificationBell />
           <ThemePicker initial={ui} />

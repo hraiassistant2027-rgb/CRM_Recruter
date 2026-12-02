@@ -231,7 +231,7 @@ function Agenda({ items }: { items: Desk['agenda'] }) {
 }
 
 // Робочий стіл рекрутера: усе по моїх вакансіях, кандидатах і воронці
-export async function RecruiterDesk({ controls, extra }: { controls: React.ReactNode; extra?: React.ReactNode }) {
+export async function RecruiterDesk({ extra }: { extra?: React.ReactNode }) {
   const supabase = await createClient();
   const { data, error } = await supabase.rpc('recruiter_desk');
   const d = data as Desk | null;
@@ -243,7 +243,6 @@ export async function RecruiterDesk({ controls, extra }: { controls: React.React
           <h1 className="text-[28px] font-bold leading-tight tracking-tight">Мій робочий стіл</h1>
           <p className="text-sm text-ink-soft">Ось як виглядає ваша ситуація з рекрутингом сьогодні</p>
         </div>
-        {controls}
       </div>
       {!d ? (
         <p className="rounded-3xl bg-white p-6 text-sm text-danger shadow-card">Не вдалося завантажити робочий стіл{error ? `: ${error.message}` : ''}</p>

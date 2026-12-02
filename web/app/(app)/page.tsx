@@ -10,7 +10,7 @@ import { WorkspaceStats } from '@/components/workspace-stats';
 import { DashboardOverview } from '@/components/dashboard-overview';
 import { HrKpisSection } from '@/components/hr-kpis';
 import { SplitView } from '@/components/split-view';
-import { DashboardSwitch, type DashboardView } from '@/components/dashboard-switch';
+import type { DashboardView } from '@/components/dashboard-switch';
 import { RecruiterDesk } from '@/components/recruiter-desk';
 import { getWorkspaces } from '@/lib/workspace-server';
 import type { WorkspaceCode } from '@/lib/workspace';
@@ -45,8 +45,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   // У KAN Talent адміністратор може показати під основним дашборд HomeHub
   const homehub = curCode === 'kan' ? workspaces.find((w) => w.code === 'homehub') : undefined;
   const view: DashboardView = viewParam === 'desk' ? 'desk' : viewParam === 'kan' || !homehub ? 'kan' : 'both';
-  const controls = <DashboardSwitch view={view} homehub={Boolean(homehub)} label={current?.name ?? 'KAN Talent'} />;
-  if (view === 'desk') return <RecruiterDesk controls={controls} extra={<DeskWork userId={session.userId} permissions={p} />} />;
+  if (view === 'desk') return <RecruiterDesk extra={<DeskWork userId={session.userId} permissions={p} />} />;
   const both = view === 'both';
   // Аналітичні графіки дашборда (за весь період; воронка, відмови і джерела — по всіх вакансіях або одній)
   const canCharts = can(p, 'analytics.read') || can(p, 'applications.read');
@@ -63,7 +62,6 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       )}
       <SplitView
         both={both}
-        controls={controls}
         rows={[
           {
             key: 'heading',

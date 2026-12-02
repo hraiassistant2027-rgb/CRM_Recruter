@@ -1,4 +1,6 @@
+'use client';
 import Link from 'next/link';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { LayoutDashboard, UserRound } from 'lucide-react';
 
 export type DashboardView = 'desk' | 'kan' | 'both';
@@ -21,5 +23,19 @@ export function DashboardSwitch({ view, homehub, label = 'KAN Talent' }: { view:
         </Link>
       )}
     </nav>
+  );
+}
+
+// Перемикач у шапці сайту — по центру, в одному рядку з привітанням і сповіщеннями (лише на головній)
+export function HeaderDashboardSwitch({ homehub, label }: { homehub: boolean; label: string }) {
+  const pathname = usePathname();
+  const params = useSearchParams();
+  if (pathname !== '/') return null;
+  const v = params.get('view');
+  const view: DashboardView = v === 'desk' ? 'desk' : v === 'kan' || !homehub ? 'kan' : 'both';
+  return (
+    <div className="mx-auto flex justify-center max-xl:order-last max-xl:w-full">
+      <DashboardSwitch view={view} homehub={homehub} label={label} />
+    </div>
   );
 }
