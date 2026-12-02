@@ -131,7 +131,7 @@ export function HrKpisPanel({ ws, initial, today, compact }: { ws: string; initi
             hint="Скільки людей уже найнято у відкриті зараз вакансії від загальної кількості потрібних місць"
           />
           <Tile label="Time to hire" icon={Clock} value={days(d.time_to_hire)} note="від відгуку до виходу на роботу, в середньому" hint="Середня кількість днів від додавання кандидата у вакансію до найму (найми за період)" />
-          <Tile label="Time to fill" icon={CalendarRange} value={days(d.time_to_fill)} note="від відкриття до закриття вакансії" hint="Середня тривалість закритих за період вакансій" />
+          <Tile label="Time to fill" icon={CalendarRange} value={days(d.time_to_fill)} note="від відкриття вакансії до виходу кандидата на роботу" hint="Середня кількість днів від відкриття вакансії до виходу кандидата (колонка «Працевлаштований») за період" />
           <Tile
             label="Прийняття оферу"
             icon={Handshake}

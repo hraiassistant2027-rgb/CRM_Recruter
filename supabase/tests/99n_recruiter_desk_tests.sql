@@ -41,6 +41,7 @@ select tst.login('00000000-0000-0000-0000-0000000000a1', 'aal2');
 select set_config('request.headers', '{"x-workspace":"kan"}', false);
 select tst.ok((public.hr_kpis(current_date - 30, current_date) ->> 'closed_vacancies')::int >= 1, 'вихід на роботу («Працевлаштований») = закрита вакансія');
 select tst.ok((public.hr_kpis(current_date - 30, current_date) -> 'offers' ->> 'accepted')::int >= 1, 'працевлаштований — офер прийнято');
+select tst.ok(public.hr_kpis(current_date - 30, current_date) ->> 'time_to_fill' is not null, 'Time to fill рахується від відкриття вакансії до виходу на роботу');
 select set_config('request.headers', '', false);
 reset role;
 \echo '=== Тести робочого столу пройдено ==='
