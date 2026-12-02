@@ -17,21 +17,11 @@ import type { WorkspaceCode } from '@/lib/workspace';
 
 export const metadata: Metadata = { title: 'Dashboard' };
 
-// Шапка простору на дашборді — готовий банер (фото проєкту, логотип і назва вже на зображенні)
+// Шапка простору — верхня частина модуля «Рекрутинг сьогодні» (фото проєкту, логотип і назва вже на зображенні)
 const HEADERS: Record<string, { src: string; alt: string; w: number; h: number }> = {
-  kan: { src: '/banners/kan-header.webp?v=2', alt: 'KAN Talent', w: 1500, h: 343 },
-  homehub: { src: '/banners/homehub-header.webp?v=2', alt: 'HomeHub', w: 1500, h: 363 },
+  kan: { src: '/banners/kan-header.webp?v=3', alt: 'KAN Talent', w: 1058, h: 241 },
+  homehub: { src: '/banners/homehub-header.webp?v=3', alt: 'HomeHub', w: 1059, h: 242 },
 };
-
-function WorkspaceHeading({ code }: { code: string }) {
-  const h = HEADERS[code] ?? HEADERS.kan;
-  return (
-    <div className="flex items-end">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={h.src} alt={h.alt} width={h.w} height={h.h} className="block h-auto w-full select-none" draggable={false} />
-    </div>
-  );
-}
 
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const session = await requireSession();
@@ -64,14 +54,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         both={both}
         rows={[
           {
-            key: 'heading',
-            left: <WorkspaceHeading code={curCode} />,
-            right: homehub && both ? <WorkspaceHeading code="homehub" /> : null,
-          },
-          {
             key: 'stats',
-            left: <WorkspaceStats ws={curCode} current={curCode} permissions={p} compact={both} />,
-            right: homehub && both ? <WorkspaceStats ws="homehub" current={curCode} permissions={p} compact /> : null,
+            left: <WorkspaceStats ws={curCode} current={curCode} permissions={p} compact={both} banner={HEADERS[curCode] ?? HEADERS.kan} />,
+            right: homehub && both ? <WorkspaceStats ws="homehub" current={curCode} permissions={p} compact banner={HEADERS.homehub} /> : null,
           },
           ...(canCharts
             ? [
