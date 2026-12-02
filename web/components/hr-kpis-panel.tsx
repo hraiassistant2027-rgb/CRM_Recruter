@@ -46,12 +46,13 @@ function Tile({ label, value, note, tone = 'plain', hint, icon, ring }: { label:
   );
 }
 
-type Preset = 'month' | 'prev' | 'quarter' | 'custom';
+type Preset = 'month' | 'prev' | 'quarter' | 'all' | 'custom';
 function presetRange(p: Exclude<Preset, 'custom'>, today: string): [string, string] {
   const [y, m] = today.split('-').map(Number);
   const iso = (yy: number, mm: number, dd: number) => new Date(Date.UTC(yy, mm - 1, dd)).toISOString().slice(0, 10);
   if (p === 'month') return [iso(y, m, 1), today];
   if (p === 'prev') return [iso(y, m - 1, 1), iso(y, m, 0)];
+  if (p === 'all') return ['2020-01-01', today];
   return [iso(y, m - 2, 1), today];
 }
 
@@ -98,6 +99,7 @@ export function HrKpisPanel({ ws, initial, today, compact }: { ws: string; initi
           <option value="month">цей місяць</option>
           <option value="prev">минулий місяць</option>
           <option value="quarter">останні 3 місяці</option>
+          <option value="all">весь період</option>
           <option value="custom">свій період…</option>
         </select>
         {preset === 'custom' && (
