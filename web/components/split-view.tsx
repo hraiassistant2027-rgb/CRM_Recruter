@@ -12,7 +12,7 @@ export function SplitView({ rows, both, controls }: { rows: SplitRow[]; both: bo
       {controls && <div className="mb-3 flex flex-wrap items-center justify-end gap-3">{controls}</div>}
       {both ? (
         <div className="grid gap-5 lg:grid-cols-2 2xl:gap-x-6">
-          {rows.map((r) => (
+          {rows.filter((r) => r.left || r.right).map((r) => (
             <div key={r.key} className="contents">
               <div className={`${cell} max-lg:order-1`}>{r.left}</div>
               <div data-theme="homehub" className={`${cell} max-lg:order-2`}>
