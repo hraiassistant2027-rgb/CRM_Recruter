@@ -519,12 +519,6 @@ html[data-ui='faina'] .ws-name-kan {
 html[data-ui='faina'] .ws-name-homehub {
   color: #1f5a47;
 }
-.sidebar-promo {
-  display: none;
-}
-html[data-ui='faina'] .sidebar-promo {
-  display: block;
-}
 
 /* Заголовки модулів «Рекрутинг сьогодні»: ліворуч, темні; бейдж «в роботі» — золотий */
 html[data-ui='faina'] .stats-title {
