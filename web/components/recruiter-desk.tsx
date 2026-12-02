@@ -231,7 +231,7 @@ function Agenda({ items }: { items: Desk['agenda'] }) {
 }
 
 // Робочий стіл рекрутера: усе по моїх вакансіях, кандидатах і воронці
-export async function RecruiterDesk({ controls }: { controls: React.ReactNode }) {
+export async function RecruiterDesk({ controls, extra }: { controls: React.ReactNode; extra?: React.ReactNode }) {
   const supabase = await createClient();
   const { data, error } = await supabase.rpc('recruiter_desk');
   const d = data as Desk | null;
@@ -371,6 +371,7 @@ export async function RecruiterDesk({ controls }: { controls: React.ReactNode })
               </span>
             </Link>
           </div>
+          {extra}
         </>
       )}
     </div>
