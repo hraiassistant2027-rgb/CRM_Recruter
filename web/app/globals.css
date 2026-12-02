@@ -480,9 +480,7 @@ html[data-ui='faina'] .sidebar-card {
   border-radius: 0;
   box-shadow: none;
   color: #f4f5f7;
-  background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 170'%3E%3Cpath d='M0 92 L58 70 L58 170 L0 170Z' fill='%23e8d3ae' fill-opacity='.85'/%3E%3Cpath d='M58 70 L104 86 L104 170 L58 170Z' fill='%23c9b48f' fill-opacity='.8'/%3E%3Cpath d='M70 112 L124 96 L124 170 L70 170Z' fill='%237f93b3' fill-opacity='.75'/%3E%3Cpath d='M124 96 L160 108 L160 170 L124 170Z' fill='%235b6f90' fill-opacity='.8'/%3E%3Cpath d='M0 132 L40 122 L40 170 L0 170Z' fill='%23f3e7d2'/%3E%3Cpath d='M138 134 L190 120 L190 170 L138 170Z' fill='%23aebcd3' fill-opacity='.55'/%3E%3C/svg%3E") left bottom / 100% auto no-repeat,
-    #1c2840;
+  background: #1c2840;
 }
 html[data-ui='faina'] .sidebar-card > div:first-child {
   border-color: transparent;
@@ -558,9 +556,7 @@ html[data-ui='faina'] [data-theme='homehub'] {
 }
 html[data-ui='faina'] [data-theme='homehub'] .sidebar-card {
   --color-white: #1c4a3c;
-  background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 170'%3E%3Cpath d='M0 92 L58 70 L58 170 L0 170Z' fill='%23e8d3ae' fill-opacity='.85'/%3E%3Cpath d='M58 70 L104 86 L104 170 L58 170Z' fill='%23c9b48f' fill-opacity='.8'/%3E%3Cpath d='M70 112 L124 96 L124 170 L70 170Z' fill='%236fa58f' fill-opacity='.75'/%3E%3Cpath d='M124 96 L160 108 L160 170 L124 170Z' fill='%234a8571' fill-opacity='.8'/%3E%3Cpath d='M0 132 L40 122 L40 170 L0 170Z' fill='%23f3e7d2'/%3E%3Cpath d='M138 134 L190 120 L190 170 L138 170Z' fill='%23a9cfbf' fill-opacity='.55'/%3E%3C/svg%3E") left bottom / 100% auto no-repeat,
-    #0f3b30;
+  background: #0f3b30;
 }
 html[data-ui='faina'] [data-theme='homehub'] .stat-icon {
   color: #2f6b55;
