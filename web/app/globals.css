@@ -757,3 +757,78 @@ select:focus-visible {
   transform: scale(1.06);
   transition: transform 0.2s ease;
 }
+
+/* ───────── Ефекти на всіх розділах (як у модулях дашборду) ───────── */
+/* Картки і блоки будь-якої сторінки виринають при відкритті */
+.page-in .shadow-card,
+.page-in .rounded-3xl.bg-white,
+.page-in table {
+  animation: kt-rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.page-in .grid > :nth-child(2) { animation-delay: 0.04s; }
+.page-in .grid > :nth-child(3) { animation-delay: 0.08s; }
+.page-in .grid > :nth-child(4) { animation-delay: 0.12s; }
+.page-in .grid > :nth-child(n + 5) { animation-delay: 0.16s; }
+/* Усі блоки-картки: підсвітка контуру кольором теми при наведенні (без зсуву — щоб не ламати вікна всередині) */
+div.shadow-card,
+div.glass.rounded-3xl {
+  transition:
+    box-shadow 0.22s ease,
+    background-color 0.2s ease;
+}
+div.shadow-card:hover,
+div.glass.rounded-3xl:hover {
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--color-accent) 35%, var(--color-line)),
+    0 18px 40px -26px color-mix(in srgb, var(--color-accent) 60%, rgb(0 0 0 / 0.35));
+}
+/* Маленькі плитки в сітках (показники, налаштування, картки студентів): легкий підйом */
+.grid > .rounded-2xl,
+.grid > .rounded-xl.bg-white,
+.grid > .rounded-2xl.bg-white {
+  transition:
+    transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.2s ease,
+    filter 0.2s ease;
+}
+.grid > .rounded-2xl:not(:has(dialog, [role='dialog'], .fixed)):hover,
+.grid > .rounded-xl.bg-white:not(:has(dialog, [role='dialog'], .fixed)):hover {
+  transform: translateY(-2px);
+  filter: brightness(1.02);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--color-accent) 40%, transparent),
+    0 12px 26px -16px color-mix(in srgb, var(--color-accent) 60%, rgb(0 0 0 / 0.3));
+}
+/* Посилання-рядки у списках: підсвітка і легкий зсув */
+li > a,
+ul > li.rounded-xl,
+ul > li.rounded-2xl {
+  transition:
+    background-color 0.18s ease,
+    transform 0.18s ease;
+}
+li > a:hover {
+  transform: translateX(2px);
+}
+/* Вкладки й перемикачі: активний стан «пливе» */
+nav a,
+[role='tab'] {
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+/* Значки статусів і лічильники трохи збільшуються при наведенні на рядок */
+tr:hover .rounded-full,
+li:hover > .rounded-full {
+  transition: transform 0.2s ease;
+}
+tr:hover td > .rounded-full:first-child {
+  transform: scale(1.06);
+}
+/* Іконки в заголовках карток «оживають» при наведенні на картку */
+div.shadow-card:hover h2 .lucide,
+section.shadow-card:hover h2 .lucide,
+div.shadow-card:hover h3 .lucide {
+  animation: kt-pop 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}

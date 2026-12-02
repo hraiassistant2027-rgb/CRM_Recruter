@@ -30,7 +30,7 @@ export async function WorkspaceStats({
   title?: string;
   compact?: boolean;
   // Шапка простору — стає верхньою частиною цього модуля
-  banner?: { src: string; alt: string; w: number; h: number };
+  banner?: { src: string; alt: string; w: number; h: number; attached?: boolean };
 }) {
   const sb = await createClient({ workspace: ws });
   const p = permissions;
@@ -97,11 +97,11 @@ export async function WorkspaceStats({
     <div className="flex flex-col">
       {banner && (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={banner.src} alt={banner.alt} width={banner.w} height={banner.h} className="block h-auto w-full select-none" draggable={false} />
+        <img src={banner.src} alt={banner.alt} width={banner.w} height={banner.h} className={`block h-auto w-full select-none ${banner.attached ? '' : 'mb-3'}`} draggable={false} />
       )}
       <section
         className={
-          banner
+          banner?.attached
             ? 'flex-1 rounded-b-[28px] border border-t-0 border-[#d0ac85] bg-panel p-2 shadow-[0_14px_30px_-22px_rgb(110_80_40/0.45)]'
             : 'flex-1 rounded-[28px] bg-panel p-2 shadow-card'
         }

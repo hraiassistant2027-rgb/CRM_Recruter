@@ -1,7 +1,7 @@
 'use client';
 import { usePathname, useSearchParams } from 'next/navigation';
 
-const MINI: Record<string, string> = { kan: '/banners/kan-header.webp?v=2', homehub: '/banners/homehub-header.webp?v=2' };
+const MINI: Record<string, string> = { kan: '/banners/kan-header-slim.webp', homehub: '/banners/homehub-header.webp?v=3' };
 
 // Позначка поточного простору в шапці. На дашборді вона стоїть поруч із привітанням — тут лише відступ.
 // На «Моєму столі» велика шапка простору «згортається» в маленький ярлик-банер.
