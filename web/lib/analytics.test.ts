@@ -21,6 +21,11 @@ describe('аналітика: фільтри', () => {
     expect(f.preset).toBe('90');
     expect(rpcArgs(f).p_recruiter).toBe(null);
   });
+  it('фільтр за категорією: лише робочі або офісні', () => {
+    expect(rpcArgs(readAnalyticsFilters({ category: 'worker' }, '2026-11-25')).p_category).toBe('worker');
+    expect(rpcArgs(readAnalyticsFilters({ category: 'office' }, '2026-11-25')).p_category).toBe('office');
+    expect(rpcArgs(readAnalyticsFilters({ category: 'boss' }, '2026-11-25')).p_category).toBe(null);
+  });
   it('відсотки і підписи періодів', () => {
     expect(pct(1, 4)).toBe('25%');
     expect(pct(1, 30)).toBe('3.3%');

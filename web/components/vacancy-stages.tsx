@@ -1,11 +1,25 @@
 'use client';
 import { useState, useTransition } from 'react';
 import { setVacancyStage } from '@/app/(app)/vacancies/actions';
+import { setCategoryStage } from '@/app/(app)/settings/pipeline/actions';
 
 type S = { id: string; name: string; color: string; kind: string };
 
-// Набір етапів воронки для цієї вакансії: зайві етапи можна вимкнути (зберігається одразу)
-export function VacancyStages({ vacancyId, stages, hidden, open = false }: { vacancyId: string; stages: S[]; hidden: string[]; open?: boolean }) {
+// Набір етапів воронки для цієї вакансії: зайві етапи можна вимкнути (зберігається одразу).
+// З category замість вакансії — шаблон етапів категорії (для нових вакансій робочих / офісних).
+export function VacancyStages({
+  vacancyId,
+  category,
+  stages,
+  hidden,
+  open = false,
+}: {
+  vacancyId?: string;
+  category?: 'worker' | 'office';
+  stages: S[];
+  hidden: string[];
+  open?: boolean;
+}) {
   const [off, setOff] = useState(new Set(hidden));
   const [error, setError] = useState<string | null>(null);
   const [busy, start] = useTransition();
@@ -14,10 +28,13 @@ export function VacancyStages({ vacancyId, stages, hidden, open = false }: { vac
   return (
     <details open={open} className="mb-3 rounded-2xl bg-white p-4 shadow-card">
       <summary className="cursor-pointer select-none text-sm font-semibold">
-        Етапи цієї вакансії <span className="font-normal text-ink-soft">({stages.length - off.size} з {stages.length}) — налаштувати</span>
+        {category ? 'Етапи нових вакансій цієї категорії' : 'Етапи цієї вакансії'} <span className="font-normal text-ink-soft">({stages.length - off.size} з {stages.length}) — налаштувати</span>
       </summary>
       <p className="mt-2 text-xs text-ink-soft">
-        Зніміть галочку з етапів, які не потрібні для цієї посади. Перший етап, офер, вихід на роботу і відмови — обов’язкові.
+        {category
+          ? 'Зніміть галочку з етапів, які не потрібні цій категорії. Шаблон застосовується до нових вакансій і при зміні категорії вакансії; уже відкриті вакансії не змінюються. '
+          : 'Зніміть галочку з етапів, які не потрібні для цієї посади. '}
+        Перший етап, офер, вихід на роботу і відмови — обов’язкові.
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
         {stages.map((s) => {
@@ -42,7 +59,7 @@ export function VacancyStages({ vacancyId, stages, hidden, open = false }: { vac
                     return n;
                   });
                   start(async () => {
-                    const r = await setVacancyStage(vacancyId, s.id, enabled);
+                    const r = category ? await setCategoryStage(category, s.id, enabled) : await setVacancyStage(vacancyId ?? '', s.id, enabled);
                     if (r.error) {
                       setError(r.error);
                       setOff((prev) => {

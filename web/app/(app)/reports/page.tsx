@@ -7,7 +7,7 @@ import { Card, PageHeader, Select } from '@/components/ui';
 import { EntityColorPicker } from '@/components/entity-color-picker';
 import { ReportTabs } from './tabs';
 import { formatDate } from '@/lib/candidates';
-import { CLASS_INFO } from '@/lib/vacancies';
+import { CATEGORY_LABELS, CLASS_INFO } from '@/lib/vacancies';
 import { loadVacancyReport, readFilters } from '@/lib/vacancy-report-load';
 import { plural, summarize, type ReportRow } from '@/lib/vacancy-report';
 
@@ -135,6 +135,15 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
               <option value="">Усі</option>
               {Object.entries(CLASS_INFO).map(([k, info]) => (
                 <option key={k} value={k}>{k} — {info.label}</option>
+              ))}
+            </Select>
+          </label>
+          <label className="block">
+            <span className="mb-1.5 block text-xs font-medium text-ink-soft">Категорія</span>
+            <Select name="category" defaultValue={f.category}>
+              <option value="">Усі</option>
+              {Object.entries(CATEGORY_LABELS).map(([k, label]) => (
+                <option key={k} value={k}>{label}</option>
               ))}
             </Select>
           </label>

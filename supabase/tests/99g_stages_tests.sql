@@ -23,7 +23,7 @@ insert into public.vacancy_hidden_stages (vacancy_id, stage_id)
 select v.id, s.id from public.vacancies v, public.pipeline_stages s
  where v.id = (select id from public.vacancies where workspace_id = 'a1000000-0000-0000-0000-000000000001' limit 1)
    and s.pipeline_id = v.pipeline_id and s.code = 'polygraph';
-select tst.ok((select count(*) from public.vacancy_hidden_stages) = 1, 'для вакансії вимкнено етап «Поліграф»');
+select tst.ok((select count(*) from public.vacancy_hidden_stages h join public.pipeline_stages s on s.id = h.stage_id and s.code = 'polygraph') = 1, 'для вакансії вимкнено етап «Поліграф»');
 select tst.blocked($$insert into public.vacancy_hidden_stages (vacancy_id, stage_id)
   select v.id, s.id from public.vacancies v, public.pipeline_stages s
    where v.id = (select id from public.vacancies where workspace_id = 'a1000000-0000-0000-0000-000000000001' limit 1)

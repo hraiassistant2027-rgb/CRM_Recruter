@@ -10,6 +10,7 @@ export type ReportFilters = {
   project: string;
   recruiter: string;
   cls: string;
+  category: string;
   from: string;
   to: string;
 };
@@ -29,6 +30,7 @@ export function readFilters(sp: Record<string, string | string[] | undefined>): 
     project: UUID.test(one('project')) ? one('project') : '',
     recruiter: UUID.test(one('recruiter')) ? one('recruiter') : '',
     cls: ['A', 'B', 'C', 'D'].includes(one('cls')) ? one('cls') : '',
+    category: one('category') === 'worker' || one('category') === 'office' ? one('category') : '',
     from: DATE.test(one('from')) ? one('from') : '',
     to: DATE.test(one('to')) ? one('to') : '',
   };
@@ -43,6 +45,7 @@ export async function loadVacancyReport(supabase: Supa, f: ReportFilters) {
   if (f.project) q = q.eq('project_id', f.project);
   if (f.recruiter) q = q.eq('recruiter_id', f.recruiter);
   if (f.cls) q = q.eq('difficulty_class', f.cls);
+  if (f.category) q = q.eq('category', f.category);
   if (f.from) q = q.gte('opened_at', f.from);
   if (f.to) q = q.lte('opened_at', f.to);
 

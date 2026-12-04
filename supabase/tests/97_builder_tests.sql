@@ -3,6 +3,8 @@
 set client_min_messages = notice;
 
 \echo '--- 28. Конструктор: власні поля і ролі'
+-- Стартові поля для робочих спеціальностей не заважають перевіркам порядку
+delete from public.fields where code like 'w\_%';
 set role authenticated;
 select tst.login('00000000-0000-0000-0000-0000000000a1');
 select tst.ok(public.builder_save_field(null, 'candidates', 'Посвідчення водія', 'select', true, '["B", "C", "C", " B ", "CE"]', 'Категорія', true) is not null,
