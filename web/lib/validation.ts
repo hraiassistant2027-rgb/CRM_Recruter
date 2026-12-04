@@ -206,6 +206,7 @@ export const vacancySchema = z
     salary_currency: z.enum(['UAH', 'USD', 'EUR'], { message: 'Оберіть валюту' }),
     priority: z.enum(VACANCY_PRIORITIES, { message: 'Оберіть пріоритет' }),
     status: z.enum(VACANCY_STATUSES, { message: 'Оберіть статус' }),
+    category: z.enum(['worker', 'office'], { message: 'Оберіть категорію: робоча чи офісна' }),
     opened_at: z
       .string()
       .trim()

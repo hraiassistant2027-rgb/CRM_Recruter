@@ -7,7 +7,7 @@ import { translateError } from '@/lib/errors';
 import { Alert, Card, PageHeader, Select } from '@/components/ui';
 import { EntityColorPicker } from '@/components/entity-color-picker';
 import { DynamicsChart, FunnelBars } from '@/components/analytics-charts';
-import { CLASS_INFO } from '@/lib/vacancies';
+import { CATEGORY_LABELS, CLASS_INFO } from '@/lib/vacancies';
 import { formatDate } from '@/lib/candidates';
 import { PRESETS, pct, readAnalyticsFilters, rpcArgs, type Analytics } from '@/lib/analytics';
 import { ReportTabs } from '../tabs';
@@ -44,6 +44,12 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
       ([, v]) => v !== '',
     ) as [string, string][],
   ).toString();
+  const categoryLink = (c: string) => {
+    const q = new URLSearchParams(qs);
+    if (c) q.set('category', c);
+    else q.delete('category');
+    return `/reports/analytics?${q.toString()}`;
+  };
   const presetLink = (p: string) => {
     const q = new URLSearchParams(qs);
     q.set('preset', p);
@@ -58,6 +64,18 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
       <PageHeader title="Аналітика рекрутингу" description={`Період: ${formatDate(f.from)} — ${formatDate(f.to)}`} />
 
       <Card className="mb-4">
+        <div className="mb-3 flex flex-wrap items-center gap-1.5 border-b border-line pb-3">
+          <span className="mr-1 text-sm font-semibold">Категорія:</span>
+          {[['', 'Усі (загальна)'], ...Object.entries(CATEGORY_LABELS)].map(([key, label]) => (
+            <Link
+              key={key || 'all'}
+              href={categoryLink(key)}
+              className={`rounded-lg border px-3 py-1.5 text-sm ${f.category === key ? 'border-accent-strong bg-accent font-medium text-on-accent' : 'border-line bg-white hover:bg-surface'}`}
+            >
+              {label}
+            </Link>
+          ))}
+        </div>
         <div className="mb-3 flex flex-wrap gap-1.5">
           {Object.entries(PRESETS).map(([key, p]) => (
             <Link
@@ -70,6 +88,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
           ))}
         </div>
         <form method="get" className="flex flex-wrap items-end gap-3">
+          {f.category && <input type="hidden" name="category" value={f.category} />}
           <label className="block">
             <span className="mb-1.5 block text-xs font-medium text-ink-soft">З</span>
             <input type="date" name="from" defaultValue={f.from} className="rounded-xl border border-field-line bg-field px-3.5 py-2.5 text-sm focus:bg-white" />
@@ -118,7 +137,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
         <Alert>{error ? translateError(error) : 'Не вдалося побудувати аналітику'}</Alert>
       ) : (
         <>
-          <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
+          <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-8">
             <Kpi label="Нових кандидатів" value={a.kpi.new_candidates} />
             <Kpi label="Нових відгуків" value={a.kpi.applications} />
             <Kpi label="Співбесід проведено" value={a.kpi.interviews} />
@@ -126,6 +145,12 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
             <Kpi label="Вакансій відкрито" value={a.kpi.vacancies_opened} />
             <Kpi label="Закрито вакансій" tone="text-ok" value={a.kpi.vacancies_closed} hint={a.kpi.avg_close_days != null ? `середній строк ${a.kpi.avg_close_days} дн.` : undefined} />
             <Kpi label="Зараз у роботі" value={a.kpi.open_now} hint={a.kpi.overdue_now ? `прострочено: ${a.kpi.overdue_now}` : 'без прострочених'} tone={a.kpi.overdue_now ? 'text-danger' : undefined} />
+            <Kpi
+              label="Не вийшли на роботу"
+              value={a.kpi.no_show ?? 0}
+              hint="мали офер, але відмовились"
+              tone={a.kpi.no_show ? 'text-danger' : undefined}
+            />
           </div>
 
           <Card className="mb-4">

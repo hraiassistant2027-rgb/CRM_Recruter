@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase/server';
 import { uuidSchema } from '@/lib/validation';
 import { translateError } from '@/lib/errors';
 import type { FormState } from '@/lib/form-state';
+import { isCategory } from '@/lib/vacancies';
 
 const CONTACT = ['call', 'phone', 'manager', 'repeat', 'polygraph', 'offer', 'start'];
 
@@ -83,4 +84,16 @@ export async function deleteStage(id: string): Promise<FormState> {
   if (error) return { error: translateError(error) };
   refresh();
   return { ok: data === 'archived' ? 'Етап прибрано (історія кандидатів на ньому збережена)' : 'Етап видалено' };
+}
+
+// Шаблон етапів категорії (робочі / офісні): які етапи вимкнені в нових вакансіях цієї категорії
+export async function setCategoryStage(category: string, stageId: string, enabled: boolean): Promise<FormState> {
+  if (!isCategory(category) || !uuidSchema.safeParse(stageId).success) return { error: 'Невірні дані' };
+  const supabase = await createClient();
+  const { error } = enabled
+    ? await supabase.from('category_hidden_stages').delete().eq('category', category).eq('stage_id', stageId)
+    : await supabase.from('category_hidden_stages').upsert({ category, stage_id: stageId }, { onConflict: 'category,stage_id', ignoreDuplicates: true });
+  if (error) return { error: translateError(error) };
+  revalidatePath('/settings/pipeline');
+  return { ok: 'Збережено' };
 }

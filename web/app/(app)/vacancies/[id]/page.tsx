@@ -9,10 +9,11 @@ import { createClient } from '@/lib/supabase/server';
 import { can, canOn } from '@/lib/permissions';
 import { uuidSchema } from '@/lib/validation';
 import { formatDate } from '@/lib/candidates';
-import { PRIORITY_LABELS, VACANCY_COLUMNS, VACANCY_STATUS_LABELS, VACANCY_STATUS_TONE, salaryRange, type VacancyRow } from '@/lib/vacancies';
+import { CATEGORY_LABELS, PRIORITY_LABELS, VACANCY_COLUMNS, VACANCY_STATUS_LABELS, VACANCY_STATUS_TONE, salaryRange, type VacancyRow } from '@/lib/vacancies';
 import { Alert, Badge, Card, PageHeader } from '@/components/ui';
 import { CustomFieldValues } from '@/components/custom-field-inputs';
 import { loadFields } from '@/lib/custom-fields-load';
+import { fieldsForCategory } from '@/lib/custom-fields';
 import { PipelineBoard } from '@/components/pipeline-board';
 import { VacancyStages } from '@/components/vacancy-stages';
 import { VacancySuggestions } from '@/components/vacancy-suggestions';
@@ -49,7 +50,7 @@ export default async function VacancyPage({
     v.site_id ? supabase.from('sites').select('name, address').eq('id', v.site_id).maybeSingle() : Promise.resolve({ data: null }),
     v.department_id ? supabase.from('departments').select('name').eq('id', v.department_id).maybeSingle() : Promise.resolve({ data: null }),
     supabase.from('profiles').select('id, full_name'),
-    loadFields(supabase, 'vacancies'),
+    loadFields(supabase, 'vacancies').then((f) => fieldsForCategory(f, v.category)),
   ]);
   const { data: gAccount } = await supabase.from('email_accounts').select('status').eq('user_id', session.userId).maybeSingle();
   const googleReady = gAccount?.status === 'active';
@@ -115,6 +116,7 @@ export default async function VacancyPage({
         <Card>
           <div className="mb-3 flex flex-wrap gap-2">
             <Badge tone={VACANCY_STATUS_TONE[v.status]}>{VACANCY_STATUS_LABELS[v.status]}</Badge>
+            <Badge>{CATEGORY_LABELS[v.category] ?? v.category}</Badge>
             <Badge tone={v.priority === 'high' ? 'warn' : 'neutral'}>Пріоритет: {PRIORITY_LABELS[v.priority] ?? v.priority}</Badge>
           </div>
           <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
@@ -181,7 +183,7 @@ export default async function VacancyPage({
           <div id="new-candidate" className="scroll-mt-4">
             <h2 className="text-lg font-bold tracking-tight">Новий кандидат у вакансію «{v.title}»</h2>
             <p className="mb-4 text-sm text-ink-soft">Оберіть файл резюме — дані заповняться автоматично. Після збереження кандидат з'явиться на етапі «Новий кандидат».</p>
-            <CandidateForm sources={(sources ?? []) as { id: string; name: string }[]} vacancyId={v.id} cancelHref={`/vacancies/${id}`} />
+            <CandidateForm sources={(sources ?? []) as { id: string; name: string }[]} vacancyId={v.id} defaultCategory={v.category} cancelHref={`/vacancies/${id}`} />
           </div>
         </Card>
       )}

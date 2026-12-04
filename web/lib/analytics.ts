@@ -1,14 +1,14 @@
 // Аналітика рекрутингу (етап 7): фільтри і типи результату analytics_report()
 import { addDays, kyivToday } from './vacancy-report';
 
-export type AnalyticsFilters = { from: string; to: string; recruiter: string; entity: string; project: string; cls: string; preset: string };
+export type AnalyticsFilters = { from: string; to: string; recruiter: string; entity: string; project: string; cls: string; category: string; preset: string };
 
 export type Analytics = {
   bucket: 'week' | 'month';
   kpi: {
     new_candidates: number; applications: number; interviews: number; offers: number; hires: number;
     avg_days_to_hire: number | null; vacancies_opened: number; vacancies_closed: number; avg_close_days: number | null;
-    open_now: number; overdue_now: number;
+    open_now: number; overdue_now: number; no_show?: number;
   };
   funnel: { name: string; color: string; kind: string; count: number }[];
   rejections: { name: string; side: 'company' | 'candidate'; count: number }[];
@@ -52,6 +52,7 @@ export function readAnalyticsFilters(sp: Record<string, string | string[] | unde
     entity: UUID.test(one('entity')) ? one('entity') : '',
     project: UUID.test(one('project')) ? one('project') : '',
     cls: ['A', 'B', 'C', 'D'].includes(one('cls')) ? one('cls') : '',
+    category: one('category') === 'worker' || one('category') === 'office' ? one('category') : '',
   };
 }
 
@@ -63,6 +64,7 @@ export function rpcArgs(f: AnalyticsFilters) {
     p_entity: f.entity || null,
     p_project: f.project || null,
     p_class: f.cls || null,
+    p_category: f.category || null,
   };
 }
 

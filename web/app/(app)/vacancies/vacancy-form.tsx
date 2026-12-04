@@ -5,8 +5,8 @@ import { saveVacancy, type VacancyFormState } from './actions';
 import { Alert, Button, Field, Input, Select } from '@/components/ui';
 import { EntityColorPicker } from '@/components/entity-color-picker';
 import { CustomFieldInputs } from '@/components/custom-field-inputs';
-import type { FieldDef } from '@/lib/custom-fields';
-import { CLASS_INFO, PRIORITY_LABELS, REQUEST_TYPE_LABELS, VACANCY_STATUS_LABELS, WORK_PLACE_LABELS, type VacancyRow } from '@/lib/vacancies';
+import { fieldsForCategory, type FieldDef } from '@/lib/custom-fields';
+import { CATEGORY_LABELS, CLASS_INFO, PRIORITY_LABELS, REQUEST_TYPE_LABELS, VACANCY_STATUS_LABELS, WORK_PLACE_LABELS, type VacancyRow } from '@/lib/vacancies';
 
 type Option = { id: string; name: string };
 
@@ -36,6 +36,7 @@ export function VacancyForm({
   const [pending, startTransition] = useTransition();
   const fe = state.fieldErrors ?? {};
   const v = vacancy;
+  const [category, setCategory] = useState<string>(v?.category ?? '');
   const [plannedDays, setPlannedDays] = useState(v?.planned_close_days != null ? String(v.planned_close_days) : '');
 
   return (
@@ -57,6 +58,31 @@ export function VacancyForm({
             <Input id="title" name="title" defaultValue={v?.title} placeholder="Прораб на монолітні роботи" />
           </Field>
         </div>
+        <fieldset className="md:col-span-2">
+          <legend className="mb-1.5 block text-sm font-medium">Категорія *</legend>
+          <div className="flex flex-wrap gap-2">
+            {Object.entries(CATEGORY_LABELS).map(([value, label]) => (
+              <label
+                key={value}
+                className={`flex cursor-pointer items-center gap-2 rounded-xl border px-4 py-2.5 text-sm ${category === value ? 'border-accent-strong bg-accent/10 font-semibold' : 'border-field-line bg-field'}`}
+              >
+                <input
+                  type="radio"
+                  name="category"
+                  value={value}
+                  checked={category === value}
+                  onChange={() => setCategory(value)}
+                  className="h-4 w-4 accent-[var(--color-accent-strong)]"
+                />
+                {label}
+              </label>
+            ))}
+          </div>
+          <p className="mt-1 text-xs text-ink-soft">
+            Від категорії залежать етапи воронки (у нової вакансії — за шаблоном категорії) і окрема аналітика.
+          </p>
+          {fe.category && <p className="mt-1 text-xs text-danger">{fe.category}</p>}
+        </fieldset>
         <Field label="Об'єкт" htmlFor="site_id" error={fe.site_id} hint={sites.length ? undefined : 'Список об\'єктів ведеться в Налаштування → Довідники'}>
           <Select id="site_id" name="site_id" defaultValue={v?.site_id ?? ''}>
             <option value="">— не вказано —</option>
@@ -214,7 +240,7 @@ export function VacancyForm({
         </div>
       </section>
 
-      <CustomFieldInputs fields={customFields} values={v?.custom} errors={fe} />
+      <CustomFieldInputs fields={fieldsForCategory(customFields, category)} values={v?.custom} errors={fe} />
 
       <div className="flex flex-wrap gap-3">
         <Button type="submit" disabled={pending}>

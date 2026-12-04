@@ -1,7 +1,8 @@
 'use server';
 import { enrichCandidate, describeEnrich } from '@/lib/resume-enrich';
 import { parseResumeStructure } from '@/lib/resume-structure';
-import { CUSTOM_MARKER, readCustomValues, type CustomValues } from '@/lib/custom-fields';
+import { CUSTOM_MARKER, fieldsForCategory, readCustomValues, type CustomValues } from '@/lib/custom-fields';
+import { isCategory } from '@/lib/vacancies';
 import { loadFields } from '@/lib/custom-fields-load';
 import { createHash, randomUUID } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
@@ -46,9 +47,17 @@ function readCandidate(formData: FormData) {
 }
 
 // Власні поля картки (конструктор): перевірка і злиття зі збереженими значеннями
+// Категорія кандидата (робочий / офісний) — лише якщо поле є у формі; порожнє значення = не визначено
+function readCategory(formData: FormData): { category?: 'worker' | 'office' | null } {
+  if (!formData.has('category')) return {};
+  const v = formData.get('category');
+  return { category: isCategory(v) ? v : null };
+}
+
 async function readCustom(supabase: Awaited<ReturnType<typeof createClient>>, formData: FormData, existing: CustomValues | null) {
   if (formData.get(CUSTOM_MARKER) !== '1') return { values: null, errors: null };
-  const defs = await loadFields(supabase, 'candidates');
+  const cat = readCategory(formData).category;
+  const defs = fieldsForCategory(await loadFields(supabase, 'candidates'), cat);
   const r = readCustomValues(formData, defs, existing);
   if (!r) return { values: null, errors: null };
   return { values: r.values, errors: Object.keys(r.errors).length ? r.errors : null };
@@ -258,7 +267,7 @@ export async function createCandidate(_prev: CandidateFormState, formData: FormD
 
   const { data: created, error } = await supabase
     .from('candidates')
-    .insert({ ...toRow(parsed.data), ...(custom.values ? { custom: custom.values } : {}) })
+    .insert({ ...toRow(parsed.data), ...readCategory(formData), ...(custom.values ? { custom: custom.values } : {}) })
     .select('id')
     .single();
   if (error) return { error: translateError(error) };
@@ -316,7 +325,7 @@ export async function updateCandidate(_prev: CandidateFormState, formData: FormD
 
   const { data, error } = await supabase
     .from('candidates')
-    .update({ ...toRow(parsed.data), ...(custom.values ? { custom: custom.values } : {}) })
+    .update({ ...toRow(parsed.data), ...readCategory(formData), ...(custom.values ? { custom: custom.values } : {}) })
     .eq('id', id.data)
     .select('id');
   if (error) return { error: translateError(error) };
