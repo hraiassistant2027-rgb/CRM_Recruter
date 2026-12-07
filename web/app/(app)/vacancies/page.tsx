@@ -8,6 +8,9 @@ import { can } from '@/lib/permissions';
 import { Badge, Card, PageHeader, Select } from '@/components/ui';
 import { formatDate } from '@/lib/candidates';
 import {
+  CATEGORY_LABELS,
+  CATEGORY_SHORT,
+  isCategory,
   PRIORITY_LABELS,
   VACANCY_COLUMNS,
   VACANCY_STATUS_LABELS,
@@ -23,12 +26,15 @@ export default async function VacanciesPage({ searchParams }: { searchParams: Pr
   const statusParam = Array.isArray(sp.status) ? sp.status[0] : sp.status;
   const status = statusParam && (statusParam === 'all' || statusParam in VACANCY_STATUS_LABELS) ? statusParam : 'active';
   const mine = (Array.isArray(sp.mine) ? sp.mine[0] : sp.mine) === '1';
+  const categoryParam = Array.isArray(sp.category) ? sp.category[0] : sp.category;
+  const category = isCategory(categoryParam) ? categoryParam : '';
 
   const supabase = await createClient();
   let query = supabase.from('vacancies').select(VACANCY_COLUMNS).order('opened_at', { ascending: false }).limit(500);
   if (status === 'active') query = query.in('status', ['open', 'on_hold', 'draft']);
   else if (status !== 'all') query = query.eq('status', status);
   if (mine) query = query.eq('recruiter_id', session.userId);
+  if (category) query = query.eq('category', category);
 
   const [{ data }, { data: counts }, { data: stages }, { data: departments }, { data: users }, { data: entities }] = await Promise.all([
     query,
@@ -82,6 +88,17 @@ export default async function VacanciesPage({ searchParams }: { searchParams: Pr
               <option value="all">Усі</option>
             </Select>
           </label>
+          <label className="block">
+            <span className="mb-1.5 block text-sm font-medium">Категорія</span>
+            <Select name="category" defaultValue={category}>
+              <option value="">Усі категорії</option>
+              {Object.entries(CATEGORY_LABELS).map(([v, l]) => (
+                <option key={v} value={v}>
+                  {l}
+                </option>
+              ))}
+            </Select>
+          </label>
           <label className="flex items-center gap-2 pb-2 text-sm">
             <input type="checkbox" name="mine" value="1" defaultChecked={mine} className="accent-[var(--color-accent-strong)]" />
             Лише мої
@@ -130,6 +147,7 @@ export default async function VacanciesPage({ searchParams }: { searchParams: Pr
                       </div>
                       <div className="mt-1 flex flex-wrap gap-1 pl-[18px]">
                         <Badge tone={VACANCY_STATUS_TONE[v.status]}>{VACANCY_STATUS_LABELS[v.status]}</Badge>
+                        <Badge>{CATEGORY_SHORT[v.category] ?? v.category}</Badge>
                       </div>
                     </td>
                     <td className="px-3 py-3 text-center">

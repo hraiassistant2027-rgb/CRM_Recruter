@@ -8,6 +8,7 @@ import { createClient } from '@/lib/supabase/server';
 import { can } from '@/lib/permissions';
 import { Alert, Badge, Card, Input, PageHeader, Select } from '@/components/ui';
 import { MATCH_LABELS, formatDate } from '@/lib/candidates';
+import { CATEGORY_LABELS, isCategory } from '@/lib/vacancies';
 import { getWorkspaces } from '@/lib/workspace-server';
 import { isWorkspaceCode, switchHref, type WorkspaceCode } from '@/lib/workspace';
 import { NavLink } from '@/components/nav-link';
@@ -32,7 +33,7 @@ type SearchRow = {
   total_count: number;
 };
 
-type Params = { q?: string; city?: string; source?: string; mine?: string; review?: string; trash?: string; page?: string };
+type Params = { q?: string; city?: string; source?: string; mine?: string; review?: string; trash?: string; page?: string; category?: string };
 
 function one(v: string | string[] | undefined): string | undefined {
   return Array.isArray(v) ? v[0] : v;
@@ -52,11 +53,13 @@ export default async function CandidatesPage({ searchParams }: { searchParams: P
     review: one(sp.review),
     trash: one(sp.trash),
     page: one(sp.page),
+    category: one(sp.category),
   };
   const canTrash = can(session.permissions, 'candidates.restore');
   const trash = canTrash && params.trash === '1';
   const page = Math.max(1, Math.min(10000, Number(params.page) || 1));
   const source = params.source && /^[0-9a-f-]{36}$/i.test(params.source) ? params.source : null;
+  const category = isCategory(params.category) ? params.category : null;
   const review = params.review === 'unreviewed' || params.review === 'reviewed' ? params.review : null;
 
   // Бази для пошуку: поточний простір або кілька (перемикачі «KAN» / «HomeHub» — для тих, хто має доступ до обох)
@@ -76,6 +79,7 @@ export default async function CandidatesPage({ searchParams }: { searchParams: P
       p_source_id: source,
       p_owner_id: params.mine === '1' ? session.userId : null,
       p_review_status: review,
+      p_category: category,
       p_deleted: trash,
       p_limit: PAGE_SIZE,
       p_offset: (page - 1) * PAGE_SIZE,
@@ -100,7 +104,7 @@ export default async function CandidatesPage({ searchParams }: { searchParams: P
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const sourceName = new Map((sources ?? []).map((s: { id: string; name: string }) => [s.id, s.name]));
   const ownerName = new Map((owners ?? []).map((o: { id: string; full_name: string }) => [o.id, o.full_name]));
-  const filtered = Boolean(params.q || params.city || source || params.mine === '1' || review);
+  const filtered = Boolean(params.q || params.city || source || params.mine === '1' || review || category);
 
   const pageHref = (p: number) => {
     const qs = new URLSearchParams();
@@ -168,6 +172,17 @@ export default async function CandidatesPage({ searchParams }: { searchParams: P
               <option value="">Усі</option>
               <option value="unreviewed">Не перевірені (з імпорту)</option>
               <option value="reviewed">Перевірені</option>
+            </Select>
+          </label>
+          <label className="block">
+            <span className="mb-1.5 block text-sm font-medium">Категорія</span>
+            <Select name="category" defaultValue={category ?? ''}>
+              <option value="">Усі</option>
+              {Object.entries(CATEGORY_LABELS).map(([v, l]) => (
+                <option key={v} value={v}>
+                  {l}
+                </option>
+              ))}
             </Select>
           </label>
           <div className="flex items-center gap-3">

@@ -16,6 +16,7 @@ import { Alert, Badge, Card, PageHeader } from '@/components/ui';
 import { CustomFieldValues } from '@/components/custom-field-inputs';
 import { RefillFromResume } from './refill-button';
 import { loadFields } from '@/lib/custom-fields-load';
+import { fieldsForCategory } from '@/lib/custom-fields';
 import {
   CANDIDATE_COLUMNS,
   LEGAL_BASIS_LABELS,
@@ -39,7 +40,7 @@ import { AddToVacancyForm } from './add-to-vacancy';
 import { ApplicationStage } from '@/components/application-stage';
 import type { Reason } from '@/components/pipeline-board';
 import type { Site } from '@/components/location-picker';
-import type { Stage } from '@/lib/vacancies';
+import { CATEGORY_LABELS, type Stage } from '@/lib/vacancies';
 import { EmailComposer } from '@/components/email-composer';
 import { InterviewActions, ScheduleInterview } from '@/components/interviews';
 import { INTERVIEW_COLUMNS, KIND_LABELS, RESPONSE_LABELS, STATUS_LABELS, type InterviewRow } from '@/lib/interviews';
@@ -94,7 +95,7 @@ export default async function CandidatePage({
     supabase.from('candidate_education').select('id, institution, degree, speciality, year_end').eq('candidate_id', id).order('sort_order'),
     supabase.from('profiles').select('id, full_name'),
     c.source_id ? supabase.from('sources').select('name').eq('id', c.source_id).maybeSingle() : Promise.resolve({ data: null }),
-    loadFields(supabase, 'candidates'),
+    loadFields(supabase, 'candidates').then((f) => fieldsForCategory(f, c.category)),
   ]);
   const names = new Map(((profiles.data ?? []) as { id: string; full_name: string }[]).map((p) => [p.id, p.full_name]));
 
@@ -329,6 +330,7 @@ export default async function CandidatePage({
                 )}
               </Row>
               <Row label="Місто">{c.city ?? '—'}</Row>
+              <Row label="Категорія">{c.category ? CATEGORY_LABELS[c.category] : '—'}</Row>
               <Row label="Досвід">{formatExperience(c.total_experience_months)}</Row>
               <Row label="Бажана зарплата">{formatSalary(c.desired_salary, c.salary_currency)}</Row>
               <Row label="Готовий вийти">{formatDate(c.available_from)}</Row>

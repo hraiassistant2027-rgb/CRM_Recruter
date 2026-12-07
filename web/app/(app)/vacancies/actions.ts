@@ -10,14 +10,14 @@ import { createGoogleEvent } from '@/lib/calendar-events';
 import { kyivToDate } from '@/lib/time';
 import type { FormState } from '@/lib/form-state';
 import { CLASS_INFO } from '@/lib/vacancies';
-import { CUSTOM_MARKER, readCustomValues, type CustomValues } from '@/lib/custom-fields';
+import { CUSTOM_MARKER, fieldsForCategory, readCustomValues, type CustomValues } from '@/lib/custom-fields';
 import { loadFields } from '@/lib/custom-fields-load';
 
 export type VacancyFormState = FormState & { fieldErrors?: Record<string, string> };
 
 const VACANCY_FIELDS = [
   'title', 'site_id', 'department_id', 'hiring_manager_name', 'hiring_manager_id', 'recruiter_id', 'headcount',
-  'salary_min', 'salary_max', 'salary_currency', 'priority', 'status', 'opened_at', 'requirements',
+  'salary_min', 'salary_max', 'salary_currency', 'priority', 'status', 'category', 'opened_at', 'requirements',
   'legal_entity_id', 'project_id', 'work_place', 'request_type', 'difficulty_class', 'planned_close_days', 'request_adjusted_at', 'report_note',
 ] as const;
 
@@ -51,7 +51,7 @@ export async function saveVacancy(_prev: VacancyFormState, formData: FormData): 
       const { data: cur } = await supabase.from('vacancies').select('custom').eq('id', existingId).maybeSingle();
       existing = (cur?.custom as CustomValues | null) ?? null;
     }
-    const r = readCustomValues(formData, await loadFields(supabase, 'vacancies'), existing);
+    const r = readCustomValues(formData, fieldsForCategory(await loadFields(supabase, 'vacancies'), v.category), existing);
     if (r && Object.keys(r.errors).length) return { error: 'Перевірте виділені поля', fieldErrors: r.errors };
     customValues = r?.values ?? null;
   }

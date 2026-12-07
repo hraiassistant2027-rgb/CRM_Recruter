@@ -7,7 +7,8 @@ import { addApplication } from '../vacancies/actions';
 import { FIELD_LABELS, type ResumeFields } from '@/lib/resume-parse';
 import { Alert, Button, Field, Input, Select } from '@/components/ui';
 import { CustomFieldInputs } from '@/components/custom-field-inputs';
-import type { FieldDef } from '@/lib/custom-fields';
+import { fieldsForCategory, type FieldDef } from '@/lib/custom-fields';
+import { CATEGORY_LABELS } from '@/lib/vacancies';
 import { LEGAL_BASIS_LABELS, MATCH_LABELS, type CandidateRow } from '@/lib/candidates';
 
 type Source = { id: string; name: string };
@@ -21,8 +22,10 @@ export function CandidateForm({
   vacancyId,
   cancelHref,
   customFields = [],
+  defaultCategory,
 }: {
   customFields?: FieldDef[];
+  defaultCategory?: 'worker' | 'office';
   sources: Source[];
   candidate?: CandidateRow;
   vacancyId?: string;
@@ -30,6 +33,7 @@ export function CandidateForm({
 }) {
   const router = useRouter();
   const [dupMessage, setDupMessage] = useState<string | null>(null);
+  const [category, setCategory] = useState<string>(candidate?.category ?? defaultCategory ?? '');
   const isEdit = Boolean(candidate);
   const [state, action] = useActionState<CandidateFormState, FormData>(isEdit ? updateCandidate : createCandidate, {});
   const confirmRef = useRef<HTMLInputElement>(null);
@@ -215,6 +219,16 @@ export function CandidateForm({
         <Field label="Поточна або бажана посада" htmlFor="current_position" error={fe.current_position}>
           <Input id="current_position" name="current_position" defaultValue={c?.current_position ?? ''} />
         </Field>
+        <Field label="Категорія" htmlFor="category" error={fe.category} hint="Від неї залежать додаткові поля картки й аналітика">
+          <Select id="category" name="category" value={category} onChange={(e) => setCategory(e.target.value)}>
+            <option value="">— визначиться з першої вакансії —</option>
+            {Object.entries(CATEGORY_LABELS).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </Select>
+        </Field>
         <Field label="Джерело *" htmlFor="source_id" error={fe.source_id}>
           <Select id="source_id" name="source_id" defaultValue={c?.source_id ?? ''} required>
             <option value="">— оберіть джерело —</option>
@@ -296,7 +310,7 @@ export function CandidateForm({
         </>
       )}
 
-      <CustomFieldInputs fields={customFields} values={candidate?.custom} errors={fe} />
+      <CustomFieldInputs fields={fieldsForCategory(customFields, category)} values={candidate?.custom} errors={fe} />
 
       <div className="flex flex-wrap gap-3">
         <Button type="submit" disabled={pending}>
