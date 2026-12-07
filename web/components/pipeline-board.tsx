@@ -250,6 +250,7 @@ export function PipelineBoard({
                             <Link href={`/candidates/${card.candidate_id}`} className="font-medium hover:underline">
                               {card.full_name}
                             </Link>
+                            {card.category === 'worker' && card.phone && <div className="text-xs font-medium text-ink-soft">{card.phone}</div>}
                             {(card.current_position || card.city) && (
                               <div className="mt-0.5 truncate text-xs text-ink-soft">{[card.current_position, card.city].filter(Boolean).join(' · ')}</div>
                             )}

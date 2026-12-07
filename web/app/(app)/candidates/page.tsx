@@ -13,6 +13,8 @@ import { getWorkspaces } from '@/lib/workspace-server';
 import { isWorkspaceCode, switchHref, type WorkspaceCode } from '@/lib/workspace';
 import { NavLink } from '@/components/nav-link';
 
+import { candidateTitle } from '@/lib/candidate-name';
+
 export const metadata: Metadata = { title: 'База кандидатів' };
 
 const PAGE_SIZE = 50;
@@ -96,9 +98,13 @@ export default async function CandidatesPage({ searchParams }: { searchParams: P
   // Власні поля, які адміністратор позначив «показувати в списку»
   const listFields = (await loadFields(supabase, 'candidates')).filter((f) => f.show_in_list).slice(0, 4);
   const customById = new Map<string, CustomValues>();
-  if (listFields.length && rows.length) {
-    const { data: cv } = await supabase.from('candidates').select('id, custom').in('id', rows.map((r) => r.id));
-    for (const row of (cv ?? []) as { id: string; custom: CustomValues | null }[]) customById.set(row.id, row.custom ?? {});
+  const categoryById = new Map<string, string | null>();
+  if (rows.length) {
+    const { data: cv } = await supabase.from('candidates').select('id, custom, category').in('id', rows.map((r) => r.id));
+    for (const row of (cv ?? []) as { id: string; custom: CustomValues | null; category: string | null }[]) {
+      customById.set(row.id, row.custom ?? {});
+      categoryById.set(row.id, row.category);
+    }
   }
   const total = rows[0]?.total_count ?? 0;
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -266,7 +272,7 @@ export default async function CandidatesPage({ searchParams }: { searchParams: P
                             className="font-medium hover:underline"
                             title={other ? `Відкриється в просторі ${w.name}` : undefined}
                           >
-                            {r.full_name}
+                            {candidateTitle(r.full_name, r.phone, categoryById.get(r.id))}
                           </NavLink>
                         </span>
                       );

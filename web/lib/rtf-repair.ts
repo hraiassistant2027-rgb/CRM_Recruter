@@ -5,9 +5,8 @@ import { extractResumeText, looksLikeFontTable } from '@/lib/resume-text';
 import { parseResumeText } from '@/lib/resume-parse';
 import { enrichCandidate } from '@/lib/resume-enrich';
 
-// ПІБ, яке старий розбір RTF узяв із таблиці шрифтів («Times New Roman», «Calibri Light CE»…)
-const FONT_NAME = /^(Times New Roman|Calibri|Calibri Light|Arial|Cambria|Cambria Math|Symbol|Wingdings|Courier New|Liberation Serif|Liberation Sans)( CE| Cyr| Greek| Tur| Baltic| \([A-Za-z]+\))?$/i;
-export const isFontName = (name: string | null | undefined) => !!name && FONT_NAME.test(name.trim());
+import { isFontName } from '@/lib/candidate-name';
+export { isFontName };
 
 // Резюме RTF, завантажені до виправлення розбору, мають у «тексті» перелік шрифтів, а картка —
 // ПІБ на кшталт «Times New Roman». Під час відкриття такого резюме текст читається заново,

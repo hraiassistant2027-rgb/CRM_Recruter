@@ -48,6 +48,7 @@ import { dateToKyiv, formatInterviewDate, formatTime } from '@/lib/time';
 import { SyncEmailsButton } from '@/components/email-thread';
 import { Mail, MailOpen } from 'lucide-react';
 import { isFontName, repairRtfResume } from '@/lib/rtf-repair';
+import { candidateTitle } from '@/lib/candidate-name';
 
 export const metadata: Metadata = { title: 'Картка кандидата' };
 
@@ -267,7 +268,7 @@ export default async function CandidatePage({
   return (
     <>
       <PageHeader
-        title={c.full_name}
+        title={candidateTitle(c.full_name, c.phone, c.category)}
         description={[c.current_position, c.city].filter(Boolean).join(' · ') || undefined}
         actions={
           <div className="flex flex-wrap items-start gap-2">
