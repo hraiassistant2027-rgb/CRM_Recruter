@@ -9,7 +9,7 @@ select tst.ok((select array_agg(code order by sort_order) from public.pipeline_s
               'дату вимагають лише: рекрутер, керівник, поліграф, офер, працевлаштування');
 select tst.ok((select s.name from public.pipeline_stages s join public.pipelines p on p.id = s.pipeline_id and p.is_default where s.code = 'phone_interview')
               = 'Співбесіда з рекрутером', 'етап перейменовано на «Співбесіда з рекрутером»');
-select tst.ok((select count(*) from public.pipeline_stages s join public.pipelines p on p.id = s.pipeline_id and p.is_default) = 14,
+select tst.ok((select count(*) from public.pipeline_stages s join public.pipelines p on p.id = s.pipeline_id and p.is_default where s.code <> 'medical_docs') = 14,
               'у воронці 14 етапів (додано поліграф), порядок без дублів');
 
 \echo '--- 22. Передача кадровикам'

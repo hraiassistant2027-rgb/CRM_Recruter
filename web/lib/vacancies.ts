@@ -1,5 +1,15 @@
 // Довідники і типи для вакансій та воронки
 
+// Категорії вакансій і кандидатів: окремі воронки, поля картки й аналітика
+export const VACANCY_CATEGORIES = ['worker', 'office'] as const;
+export type VacancyCategory = (typeof VACANCY_CATEGORIES)[number];
+export const CATEGORY_LABELS: Record<VacancyCategory, string> = {
+  worker: 'Робочі спеціальності',
+  office: 'Офісні',
+};
+export const CATEGORY_SHORT: Record<VacancyCategory, string> = { worker: 'Робоча', office: 'Офісна' };
+export const isCategory = (v: unknown): v is VacancyCategory => v === 'worker' || v === 'office';
+
 export const VACANCY_STATUS_LABELS: Record<string, string> = {
   draft: 'Чернетка',
   open: 'Відкрита',
@@ -53,6 +63,7 @@ export type VacancyRow = {
   priority: string;
   status: string;
   pipeline_id: string;
+  category: VacancyCategory;
   legal_entity_id: string | null;
   project_id: string | null;
   work_place: string | null;
@@ -67,7 +78,7 @@ export type VacancyRow = {
 };
 
 export const VACANCY_COLUMNS =
-  'id, title, site_id, department_id, hiring_manager_name, hiring_manager_id, recruiter_id, headcount, salary_min, salary_max, salary_currency, requirements, opened_at, closed_at, priority, status, pipeline_id, legal_entity_id, project_id, work_place, request_type, difficulty_class, planned_close_days, request_adjusted_at, report_note, custom, created_at, updated_at';
+  'id, title, site_id, department_id, hiring_manager_name, hiring_manager_id, recruiter_id, headcount, salary_min, salary_max, salary_currency, requirements, opened_at, closed_at, priority, status, pipeline_id, category, legal_entity_id, project_id, work_place, request_type, difficulty_class, planned_close_days, request_adjusted_at, report_note, custom, created_at, updated_at';
 
 export type BoardCard = {
   id: string;

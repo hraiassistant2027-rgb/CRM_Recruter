@@ -11,6 +11,7 @@ export type FieldDef = {
   show_in_list: boolean;
   sort_order: number;
   archived_at: string | null;
+  category?: 'worker' | 'office' | null;
 };
 
 export type CustomValue = string | number | boolean | string[] | null;
@@ -32,7 +33,13 @@ export const FIELD_TYPE_LABELS: Record<string, string> = {
 
 export const ENTITY_LABELS: Record<string, string> = { candidates: 'Картка кандидата', vacancies: 'Картка вакансії' };
 
-export const FIELD_COLUMNS = 'id, code, name, type, is_required, options, help_text, show_in_list, sort_order, archived_at';
+export const FIELD_COLUMNS = 'id, code, name, type, is_required, options, help_text, show_in_list, sort_order, archived_at, category';
+
+// Поля для категорії (робочі / офісні). Поле без категорії — для всіх; якщо категорія не відома — показуємо всі поля.
+export function fieldsForCategory<T extends { category?: string | null }>(defs: T[], category: string | null | undefined): T[] {
+  if (!category) return defs;
+  return defs.filter((f) => !f.category || f.category === category);
+}
 
 // Позначка у формі: власні поля відмальовано (без неї форма не чіпає custom — напр. швидке додавання кандидата)
 export const CUSTOM_MARKER = 'cf__present';

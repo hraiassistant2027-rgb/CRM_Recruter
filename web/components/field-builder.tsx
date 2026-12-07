@@ -5,6 +5,7 @@ import { ArrowDown, ArrowUp, Pencil } from 'lucide-react';
 import { archiveField, moveField, saveField } from '@/app/(app)/builder/actions';
 import { Alert, Button, Field, Input, Select } from '@/components/ui';
 import { FIELD_TYPE_LABELS, type FieldDef } from '@/lib/custom-fields';
+import { CATEGORY_LABELS } from '@/lib/vacancies';
 import type { FormState } from '@/lib/form-state';
 
 const textarea =
@@ -59,6 +60,16 @@ export function FieldForm({ entity, field, onDone }: { entity: string; field?: F
             </Field>
           </div>
         )}
+        <Field label="Для якої категорії" htmlFor={`cat-${field?.id ?? 'new'}`} hint="Поле показується лише в картках цієї категорії">
+          <Select id={`cat-${field?.id ?? 'new'}`} name="category" defaultValue={field?.category ?? ''}>
+            <option value="">Для всіх</option>
+            {Object.entries(CATEGORY_LABELS).map(([value, label]) => (
+              <option key={value} value={value}>
+                Лише {label.toLowerCase()}
+              </option>
+            ))}
+          </Select>
+        </Field>
         <div className="md:col-span-2">
           <Field label="Підказка під полем (необов'язково)" htmlFor={`help-${field?.id ?? 'new'}`}>
             <Input id={`help-${field?.id ?? 'new'}`} name="help_text" defaultValue={field?.help_text ?? ''} />
@@ -124,6 +135,7 @@ export function FieldRow({ field, entity, first, last }: { field: FieldDef; enti
             {FIELD_TYPE_LABELS[field.type] ?? field.type}
             {field.options.length > 0 && ` · ${field.options.join(', ')}`}
             {field.show_in_list && ' · колонка в списку'}
+            {field.category && ` · лише ${CATEGORY_LABELS[field.category].toLowerCase()}`}
           </div>
         </div>
         {!archived && (

@@ -6,6 +6,7 @@ import { translateError } from '@/lib/errors';
 import { uuidSchema } from '@/lib/validation';
 import { FIELD_TYPE_LABELS } from '@/lib/custom-fields';
 import type { FormState } from '@/lib/form-state';
+import { isCategory } from '@/lib/vacancies';
 
 function refresh() {
   revalidatePath('/builder');
@@ -26,7 +27,7 @@ export async function saveField(_prev: FormState, formData: FormData): Promise<F
     .map((o) => o.trim())
     .filter(Boolean);
   const supabase = await createClient();
-  const { error } = await supabase.rpc('builder_save_field', {
+  const { data: savedId, error } = await supabase.rpc('builder_save_field', {
     p_id: id?.success ? id.data : null,
     p_entity: entity,
     p_name: String(formData.get('name') ?? ''),
@@ -37,6 +38,14 @@ export async function saveField(_prev: FormState, formData: FormData): Promise<F
     p_show_in_list: formData.get('show_in_list') === 'on',
   });
   if (error) return { error: translateError(error) };
+  if (formData.has('category')) {
+    const cat = formData.get('category');
+    const { error: catError } = await supabase.rpc('builder_set_field_category', {
+      p_id: savedId as string,
+      p_category: isCategory(cat) ? cat : null,
+    });
+    if (catError) return { error: translateError(catError) };
+  }
   refresh();
   return { ok: id ? 'Поле збережено' : 'Поле додано' };
 }
