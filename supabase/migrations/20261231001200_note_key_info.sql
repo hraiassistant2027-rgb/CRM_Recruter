@@ -1,7 +1,7 @@
 -- Ключова інформація: будь-яку нотатку можна позначити зірочкою «Ключове».
 -- Такі нотатки показуються першими у швидкому перегляді й окремим блоком
 -- у «Резюме з нотатками».
-alter table public.notes add column is_key boolean not null default false;
+alter table public.notes add column if not exists is_key boolean not null default false;
 
 -- Редагувати нотатку може лише автор (RLS), а позначку «Ключове» ставить будь-хто,
 -- хто бачить кандидата: тому окрема функція, яка змінює лише цей прапорець.
