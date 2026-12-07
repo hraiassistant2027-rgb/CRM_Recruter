@@ -168,6 +168,10 @@ export function HrKpisPanel({ ws, initial, today, compact }: { ws: string; initi
           title="Вакансії під ризиком"
           empty="Усі вакансії в межах плану і з кандидатами в роботі."
           count={risks.length}
+          counters={[
+            { label: 'прострочені', value: d.overdue.length, tone: 'danger' },
+            { label: 'без кандидатів', value: d.no_candidates.length, tone: 'warn' },
+          ]}
           hint="Прострочена — відкрита довше за планову тривалість закриття. Без кандидатів — скільки днів у вакансії немає жодного кандидата в роботі (від останнього руху по кандидатах або від відкриття)"
         >
           {risks.slice(0, 30).map((v) => (
@@ -225,15 +229,42 @@ export function HrKpisPanel({ ws, initial, today, compact }: { ws: string; initi
   );
 }
 
-function RiskList({ title, count, empty, hint, children, icon: Icon }: { title: string; count: number; empty: string; hint: string; children: ReactNode; icon: LucideIcon }) {
+function RiskList({
+  title,
+  count,
+  empty,
+  hint,
+  children,
+  icon: Icon,
+  counters,
+}: {
+  title: string;
+  count: number;
+  empty: string;
+  hint: string;
+  children: ReactNode;
+  icon: LucideIcon;
+  counters?: { label: string; value: number; tone: 'danger' | 'warn' }[];
+}) {
   return (
     <div className="flex h-[12rem] flex-col rounded-2xl bg-white p-4" title={hint}>
-      <p className="mb-2 flex items-center gap-2 text-sm font-semibold">
+      <p className="mb-2 flex flex-wrap items-center gap-2 text-sm font-semibold">
         <span className={`grid h-7 w-7 place-items-center rounded-full ${count ? 'bg-danger-soft text-danger' : 'bg-accent-soft text-accent-strong'}`} aria-hidden>
           <Icon className="h-4 w-4" />
         </span>
         {title}
-        <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${count ? 'bg-danger-soft text-danger' : 'bg-ok-soft text-ok'}`}>{count}</span>
+        {counters ? (
+          counters.map((c) => (
+            <span
+              key={c.label}
+              className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${!c.value ? 'bg-ok-soft text-ok' : c.tone === 'danger' ? 'bg-danger-soft text-danger' : 'bg-warn-soft text-warn'}`}
+            >
+              {c.label}: {c.value}
+            </span>
+          ))
+        ) : (
+          <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${count ? 'bg-danger-soft text-danger' : 'bg-ok-soft text-ok'}`}>{count}</span>
+        )}
       </p>
       {count === 0 ? <p className="text-xs text-ink-soft">{empty}</p> : <ul className="min-h-0 flex-1 space-y-1 overflow-y-auto text-xs">{children}</ul>}
     </div>
