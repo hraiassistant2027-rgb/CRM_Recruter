@@ -7,7 +7,7 @@ import { translateError } from '@/lib/errors';
 import { inlineResume, type ResumeDoc, type ResumeView } from '@/lib/resume-view';
 import { ensureCandidatePhoto } from '@/lib/candidate-photo';
 
-export type QuickNote = { id: string; body: string; created_at: string; author: string | null };
+export type QuickNote = { id: string; body: string; created_at: string; author: string | null; is_key: boolean };
 export type QuickCandidate = {
   id: string;
   full_name: string;
@@ -34,10 +34,10 @@ export async function loadCandidateQuick(candidateId: string): Promise<{ data?: 
       .eq('candidate_id', candidateId)
       .is('deleted_at', null)
       .order('created_at', { ascending: false }),
-    supabase.from('notes').select('id, body, created_at, author_id').eq('candidate_id', candidateId).order('created_at', { ascending: false }).limit(50),
+    supabase.from('notes').select('id, body, created_at, author_id, is_key').eq('candidate_id', candidateId).order('created_at', { ascending: false }).limit(50),
   ]);
   if (!c) return { error: 'Кандидата не знайдено або немає доступу' };
-  const noteRows = (notes ?? []) as { id: string; body: string; created_at: string; author_id: string }[];
+  const noteRows = (notes ?? []) as { id: string; body: string; created_at: string; author_id: string; is_key: boolean | null }[];
   const authorIds = [...new Set(noteRows.map((n) => n.author_id))];
   const { data: authors } = authorIds.length ? await supabase.from('profiles').select('id, full_name').in('id', authorIds) : { data: [] };
   const nameOf = new Map(((authors ?? []) as { id: string; full_name: string }[]).map((a) => [a.id, a.full_name]));
@@ -48,12 +48,12 @@ export async function loadCandidateQuick(candidateId: string): Promise<{ data?: 
       resume: docList[0] ? await inlineResume(session.userId, docList[0]) : null,
       resumes: docList.length,
       photo: (await ensureCandidatePhoto(candidateId).catch(() => ({ version: null }))).version,
-      notes: noteRows.map((n) => ({ id: n.id, body: n.body, created_at: n.created_at, author: nameOf.get(n.author_id) ?? null })),
+      notes: noteRows.map((n) => ({ id: n.id, body: n.body, created_at: n.created_at, author: nameOf.get(n.author_id) ?? null, is_key: !!n.is_key })),
     },
   };
 }
 
-export async function addQuickNote(candidateId: string, applicationId: string | null, body: string): Promise<{ note?: QuickNote; error?: string }> {
+export async function addQuickNote(candidateId: string, applicationId: string | null, body: string, isKey = false): Promise<{ note?: QuickNote; error?: string }> {
   const session = await requireSession();
   if (!uuidSchema.safeParse(candidateId).success) return { error: 'Невірний кандидат' };
   if (applicationId && !uuidSchema.safeParse(applicationId).success) applicationId = null;
@@ -62,10 +62,20 @@ export async function addQuickNote(candidateId: string, applicationId: string | 
   const supabase = await createClient();
   const { data, error } = await supabase
     .from('notes')
-    .insert({ candidate_id: candidateId, application_id: applicationId, body: parsed.data.body })
-    .select('id, body, created_at')
+    .insert({ candidate_id: candidateId, application_id: applicationId, body: parsed.data.body, is_key: isKey === true })
+    .select('id, body, created_at, is_key')
     .single();
   if (error) return { error: translateError(error) };
   revalidatePath(`/candidates/${candidateId}`);
-  return { note: { ...(data as { id: string; body: string; created_at: string }), author: session.profile.full_name } };
+  return { note: { ...(data as { id: string; body: string; created_at: string; is_key: boolean }), author: session.profile.full_name } };
+}
+
+// Позначка «Ключова інформація» на нотатці (будь-чиїй — для кандидата, якого користувач бачить)
+export async function setNoteKey(noteId: string, isKey: boolean): Promise<{ error?: string }> {
+  await requireSession();
+  if (!uuidSchema.safeParse(noteId).success) return { error: 'Невірна нотатка' };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc('set_note_key', { p_note: noteId, p_key: isKey === true });
+  if (error) return { error: translateError(error) };
+  return {};
 }

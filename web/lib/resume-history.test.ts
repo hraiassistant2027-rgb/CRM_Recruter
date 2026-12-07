@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import JSZip from 'jszip';
 import { PDFDocument } from 'pdf-lib';
 import { extractText } from 'unpdf';
-import { withHistory, type HistoryEntry } from './resume-history';
+import { historySections, withHistory, type HistoryEntry } from './resume-history';
 
 const entries: HistoryEntry[] = [
   { at: '2026-12-07T09:04:00Z', kind: 'note', text: '📞 Не бере трубку\nПередзвонити завтра', author: 'Usata Hanna' },
@@ -73,5 +73,16 @@ describe('історія кандидата у завантаженому рез
 
   it('старий .doc не змінюється', async () => {
     expect(await withHistory(new Uint8Array([1, 2, 3]), 'doc', 'Тест', entries)).toBeNull();
+  });
+
+  it('ключові нотатки — окремим блоком на початку', async () => {
+    const withKey: HistoryEntry[] = [...entries, { at: '2026-12-01T08:00:00Z', kind: 'note', text: 'Має посвідчення стропальника', author: null, key: true }];
+    const secs = historySections(withKey);
+    expect(secs.map((s) => s.title)).toEqual(['Ключова інформація', 'Нотатки та зміни статусів']);
+    expect(secs[0].entries).toHaveLength(1);
+    const out = await withHistory(await samplePdf(), 'pdf', 'Тест', withKey);
+    const { text } = await extractText(new Uint8Array(out!.bytes), { mergePages: true });
+    expect(text.indexOf('Ключова інформація')).toBeLessThan(text.indexOf('Має посвідчення'));
+    expect(text.indexOf('Має посвідчення')).toBeLessThan(text.indexOf('Передзвонити завтра'));
   });
 });

@@ -12,6 +12,7 @@ import { loadCandidateHistory } from '@/lib/resume-history-load';
 // Назва файлу — за ПІБ кандидата з картки.
 // При завантаженні (?download=1) у кінець файлу дописується свіжа історія кандидата:
 // нотатки та зміни статусів. Файл у сховищі лишається без змін.
+// ?download=1&history=0 — «Оригінал резюме»: файл як є, без історії.
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!uuidSchema.safeParse(id).success) return new NextResponse('Not found', { status: 404 });
@@ -43,11 +44,12 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   }
 
   const download = request.nextUrl.searchParams.get('download') === '1';
+  const withNotes = download && request.nextUrl.searchParams.get('history') !== '0';
   // PDF-копія Word-документа для перегляду в оригінальному вигляді
   const preview = !download && request.nextUrl.searchParams.get('preview') === '1' && doc.preview_path;
   // Старий .doc змінити не можна — для завантаження з історією беремо його PDF-копію, якщо вона є
   const origExt = String(doc.original_name).split('.').pop()?.toLowerCase() ?? '';
-  const docAsPdf = download && candidateName !== null && origExt === 'doc' && !!doc.preview_path;
+  const docAsPdf = withNotes && candidateName !== null && origExt === 'doc' && !!doc.preview_path;
   const admin = createAdminClient();
   const { data: blob, error } = await admin.storage.from(doc.storage_bucket).download(preview || docAsPdf ? doc.preview_path! : doc.storage_path);
   if (error || !blob) return new NextResponse('Не вдалося відкрити файл', { status: 502 });
@@ -55,7 +57,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
   let file: Blob = blob;
   let edited: Uint8Array | null = null;
-  if (download && candidateName !== null && doc.candidate_id) {
+  if (withNotes && candidateName !== null && doc.candidate_id) {
     const history = await loadCandidateHistory(supabase, doc.candidate_id);
     const srcExt = docAsPdf ? 'pdf' : origExt;
     const out = history.length ? await withHistory(new Uint8Array(await blob.arrayBuffer()), srcExt, candidateName, history) : null;

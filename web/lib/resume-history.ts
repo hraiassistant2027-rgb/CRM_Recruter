@@ -13,7 +13,21 @@ export type HistoryEntry = {
   kind: 'note' | 'stage';
   text: string;
   author: string | null;
+  key?: boolean; // нотатка з позначкою «Ключова інформація»
 };
+
+export type HistorySection = { title: string; entries: HistoryEntry[] };
+
+// Ключові нотатки — окремим блоком на початку, далі решта історії (найновіші зверху)
+export function historySections(entries: HistoryEntry[]): HistorySection[] {
+  const sorted = sortEntries(entries);
+  const key = sorted.filter((e) => e.key);
+  const rest = sorted.filter((e) => !e.key);
+  const out: HistorySection[] = [];
+  if (key.length) out.push({ title: 'Ключова інформація', entries: key });
+  if (rest.length) out.push({ title: 'Нотатки та зміни статусів', entries: rest });
+  return out;
+}
 
 const WHEN = new Intl.DateTimeFormat('uk-UA', {
   day: '2-digit',
@@ -42,8 +56,9 @@ export function sortEntries(entries: HistoryEntry[]): HistoryEntry[] {
 
 export function historyPlainText(candidateName: string, entries: HistoryEntry[]): string {
   const lines = [`${HISTORY_TITLE}: ${candidateName}`, `Сформовано ${formatWhen(new Date().toISOString())}`, ''];
-  for (const e of sortEntries(entries)) {
-    lines.push(entryHeader(e), e.text.trim(), '');
+  for (const sec of historySections(entries)) {
+    lines.push(`— ${sec.title} —`, '');
+    for (const e of sec.entries) lines.push(entryHeader(e), e.text.trim(), '');
   }
   return lines.join('\n');
 }
@@ -86,8 +101,11 @@ export function appendToRtf(bytes: Uint8Array, candidateName: string, entries: H
   const end = src.lastIndexOf('}');
   if (end < 0) return null;
   let block = `\\par\\page\\pard\\plain{\\b\\fs28 ${rtfEscape(`${HISTORY_TITLE}: ${candidateName}`)}}\\par\\par `;
-  for (const e of sortEntries(entries)) {
-    block += `{\\b\\fs20 ${rtfEscape(entryHeader(e))}}\\par {\\fs22 ${rtfEscape(e.text.trim())}}\\par\\par `;
+  for (const sec of historySections(entries)) {
+    block += `{\\b\\fs24 ${rtfEscape(sec.title)}}\\par\\par `;
+    for (const e of sec.entries) {
+      block += `{\\b\\fs20 ${rtfEscape(entryHeader(e))}}\\par {\\fs22 ${rtfEscape(e.text.trim())}}\\par\\par `;
+    }
   }
   const out = src.slice(0, end) + block + src.slice(end);
   // RTF — 7-бітний текст, усі не-ASCII символи вище вже екрановані
@@ -126,9 +144,12 @@ export async function appendToDocx(bytes: Uint8Array, candidateName: string, ent
 
   let block = `<w:p><w:r><w:br w:type="page"/></w:r></w:p>`;
   block += `<w:p><w:pPr><w:spacing w:after="200"/></w:pPr>${docxRun(`${HISTORY_TITLE}: ${candidateName}`, { bold: true, size: 28 })}</w:p>`;
-  for (const e of sortEntries(entries)) {
-    block += `<w:p><w:pPr><w:spacing w:before="120" w:after="0"/></w:pPr>${docxRun(entryHeader(e), { bold: true, size: 18, color: '666666' })}</w:p>`;
-    block += `<w:p><w:pPr><w:spacing w:after="120"/></w:pPr>${docxRun(e.text.trim(), { size: 22 })}</w:p>`;
+  for (const sec of historySections(entries)) {
+    block += `<w:p><w:pPr><w:spacing w:before="240" w:after="80"/></w:pPr>${docxRun(sec.title, { bold: true, size: 24 })}</w:p>`;
+    for (const e of sec.entries) {
+      block += `<w:p><w:pPr><w:spacing w:before="120" w:after="0"/></w:pPr>${docxRun(entryHeader(e), { bold: true, size: 18, color: '666666' })}</w:p>`;
+      block += `<w:p><w:pPr><w:spacing w:after="120"/></w:pPr>${docxRun(e.text.trim(), { size: 22 })}</w:p>`;
+    }
   }
   zip.file('word/document.xml', xml.slice(0, insertAt) + block + xml.slice(insertAt));
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
@@ -203,10 +224,15 @@ async function writeHistoryPages(pdf: PDFDocument, candidateName: string, entrie
   line(`${HISTORY_TITLE}: ${candidateName}`, bold, 15);
   line(`Сформовано ${formatWhen(new Date().toISOString())}`, regular, 9, rgb(0.45, 0.45, 0.45));
   y -= 10;
-  for (const e of sortEntries(entries)) {
-    line(entryHeader(e), bold, 9, rgb(0.4, 0.4, 0.4));
-    line(e.text.trim(), regular, 11);
-    y -= 8;
+  for (const sec of historySections(entries)) {
+    y -= 6;
+    line(sec.title, bold, 12);
+    y -= 4;
+    for (const e of sec.entries) {
+      line(entryHeader(e), bold, 9, rgb(0.4, 0.4, 0.4));
+      line(e.text.trim(), regular, 11);
+      y -= 8;
+    }
   }
 }
 
