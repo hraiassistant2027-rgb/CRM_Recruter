@@ -52,7 +52,9 @@ export function VacancyForm({
       {v && <input type="hidden" name="id" value={v.id} />}
       {state.error && <Alert>{state.error}</Alert>}
 
-      <section className="grid gap-4 md:grid-cols-2">
+      {/* Основні дані і «Для звіту по вакансіях» — поруч на широкому екрані */}
+      <div className="grid items-start gap-6 xl:grid-cols-2">
+      <section className="grid content-start gap-4 md:grid-cols-2">
         <div className="md:col-span-2">
           <Field label="Назва вакансії *" htmlFor="title" error={fe.title}>
             <Input id="title" name="title" defaultValue={v?.title} placeholder="Прораб на монолітні роботи" />
@@ -176,8 +178,8 @@ export function VacancyForm({
           <h2 className="text-lg font-bold tracking-tight">Для звіту по вакансіях</h2>
           <p className="text-sm text-ink-soft">Ці поля потрапляють у розділ «Звіти та аналітика».</p>
         </div>
-        <div className="grid gap-4 md:grid-cols-3">
-          <div className="md:col-span-3">
+        <div className="grid gap-4 md:grid-cols-2">
+          <div className="md:col-span-2">
             <span className="mb-1.5 block text-sm font-medium">Юридична особа (колір)</span>
             {legalEntities.length ? (
               <EntityColorPicker name="legal_entity_id" entities={legalEntities} defaultValue={v?.legal_entity_id ?? ''} emptyLabel="Не вказано" />
@@ -239,6 +241,7 @@ export function VacancyForm({
           </div>
         </div>
       </section>
+      </div>
 
       <CustomFieldInputs fields={fieldsForCategory(customFields, category)} values={v?.custom} errors={fe} />
 
