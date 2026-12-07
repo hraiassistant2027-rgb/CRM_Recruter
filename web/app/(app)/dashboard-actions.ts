@@ -41,14 +41,14 @@ export async function autoSyncJobBoards(): Promise<{ imported: number }> {
 }
 
 // Ключові показники HR за період (лише цей блок дашборда)
-export async function loadHrKpis(ws: string, from: string, to: string): Promise<{ data?: HrKpis; error?: string }> {
+export async function loadHrKpis(ws: string, from: string, to: string, category = ''): Promise<{ data?: HrKpis; error?: string }> {
   const session = await requireSession();
   if (!(can(session.permissions, 'analytics.read') || can(session.permissions, 'applications.read'))) return { error: 'Немає доступу' };
   if (!isWorkspaceCode(ws)) return { error: 'Невідомий простір' };
   if (!from || !to || !isDate(from) || !isDate(to)) return { error: 'Вкажіть період' };
   if (from > to) return { error: 'Дата «з» пізніше за дату «по»' };
   const sb = await createClient({ workspace: ws });
-  const { data, error } = await sb.rpc('hr_kpis', { p_from: from, p_to: to });
+  const { data, error } = await sb.rpc('hr_kpis', { p_from: from, p_to: to, p_category: category === 'worker' || category === 'office' ? category : null });
   if (error || !data) return { error: 'Не вдалося оновити показники' };
   return { data: data as HrKpis };
 }

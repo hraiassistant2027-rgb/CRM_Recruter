@@ -63,10 +63,12 @@ export function HrKpisPanel({ ws, initial, today, compact }: { ws: string; initi
   const [d, setData] = useState(initial);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  // Категорія: усі / робочі спеціальності / офісні
+  const [category, setCategory] = useState('');
 
-  const reload = (f: string, t: string) =>
+  const reload = (f: string, t: string, cat = category) =>
     start(async () => {
-      const r = await loadHrKpis(ws, f, t);
+      const r = await loadHrKpis(ws, f, t, cat);
       if (r.data) {
         setData(r.data);
         setError(null);
@@ -90,6 +92,23 @@ export function HrKpisPanel({ ws, initial, today, compact }: { ws: string; initi
         <h2 className="mr-auto flex items-center gap-2 text-lg font-bold tracking-tight">
           <BarChart3 className="h-5 w-5 text-accent-strong" aria-hidden /> Ключові показники HR
         </h2>
+        <div className="flex rounded-xl border border-field-line bg-field p-0.5 text-sm" role="group" aria-label="Категорія вакансій">
+          {[['', 'Усі'], ['worker', 'Робочі'], ['office', 'Офісні']].map(([key, label]) => (
+            <button
+              key={key || 'all'}
+              type="button"
+              disabled={pending}
+              aria-pressed={category === key}
+              onClick={() => {
+                setCategory(key);
+                reload(from, to, key);
+              }}
+              className={`rounded-lg px-3 py-1 ${category === key ? 'bg-accent font-semibold text-on-accent' : 'text-ink-soft hover:text-ink'}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
         <select
           value={preset}
           disabled={pending}
