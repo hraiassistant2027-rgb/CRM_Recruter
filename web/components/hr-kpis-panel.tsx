@@ -4,7 +4,7 @@ import { useState, useTransition, type ReactNode } from 'react';
 import { loadHrKpis } from '@/app/(app)/dashboard-actions';
 import type { HrKpis } from '@/components/hr-kpis-types';
 import { Avatar } from '@/components/avatar';
-import { BarChart3, CalendarRange, CheckCircle2, Clock, Handshake, Hourglass, SearchX, TriangleAlert, UserX, type LucideIcon } from 'lucide-react';
+import { BarChart3, CalendarRange, CheckCircle2, Clock, Handshake, Hourglass, UserX, type LucideIcon } from 'lucide-react';
 
 const FIELD =
   'rounded-xl border border-field-line bg-field px-3 py-1.5 text-sm focus:border-accent-strong focus:bg-white focus:outline-none focus:ring-4 focus:ring-accent/15';
@@ -73,6 +73,15 @@ export function HrKpisPanel({ ws, initial, today, compact }: { ws: string; initi
       } else setError(r.error ?? 'Не вдалося оновити');
     });
 
+  // Одна вакансія — один рядок: на скільки днів прострочена і скільки днів без кандидатів
+  const riskMap = new Map<string, { id: string; title: string; over: number | null; idle: number | null }>();
+  for (const v of d.overdue) riskMap.set(v.id, { id: v.id, title: v.title, over: v.days - v.plan, idle: null });
+  for (const v of d.no_candidates) {
+    const r = riskMap.get(v.id) ?? { id: v.id, title: v.title, over: null, idle: null };
+    r.idle = v.days;
+    riskMap.set(v.id, r);
+  }
+  const risks = [...riskMap.values()].sort((x, y) => Math.max(y.over ?? 0, y.idle ?? 0) - Math.max(x.over ?? 0, x.idle ?? 0));
   const closedOffers = d.offers.accepted + d.offers.declined;
 
   return (
@@ -153,35 +162,24 @@ export function HrKpisPanel({ ws, initial, today, compact }: { ws: string; initi
           Потік за період: нових кандидатів у базі — <b className="text-ink">{d.new_candidates}</b>, додано у вакансії — <b className="text-ink">{d.new_applications}</b>.
         </p>
 
-        {/* Ризики */}
-        <div className={`grid gap-2 ${compact ? '' : 'lg:grid-cols-3'}`}>
-          <RiskList icon={Hourglass} title="Прострочені вакансії" empty="Усі вакансії в межах плану." count={d.overdue.length} hint="Відкриті довше, ніж запланований термін закриття (поле «Планова тривалість закриття, днів» у вакансії)">
-            {d.overdue.slice(0, 20).map((v) => (
-              <li key={v.id} className="flex justify-between gap-2">
-                <Link href={`/vacancies/${v.id}`} className="truncate hover:underline">{v.title}</Link>
-                <span className="shrink-0 tabular-nums text-danger">+{v.days - v.plan} дн.</span>
-              </li>
-            ))}
-          </RiskList>
-          <RiskList icon={SearchX} title="Вакансії без кандидатів" empty="У кожній відкритій вакансії є кандидати." count={d.no_candidates.length} hint="Відкриті вакансії, де зараз немає жодного кандидата в роботі">
-            {d.no_candidates.slice(0, 20).map((v) => (
-              <li key={v.id} className="flex justify-between gap-2">
-                <Link href={`/vacancies/${v.id}`} className="truncate hover:underline">{v.title}</Link>
-                <span className="shrink-0 tabular-nums text-ink-soft">{v.days} дн.</span>
-              </li>
-            ))}
-          </RiskList>
-          <RiskList icon={TriangleAlert} title="Кандидати «зависли» на етапі" empty="Ніхто не перевищує норму днів на етапі." count={d.stuck_total} hint="Кандидати, які на поточному етапі довше за норму днів (Налаштування → Етапи воронки)">
-            {d.stuck.map((s) => (
-              <li key={`${s.candidate_id}-${s.vacancy_id}`} className="flex justify-between gap-2">
-                <Link href={`/candidates/${s.candidate_id}`} className="truncate hover:underline" title={`${s.vacancy} · ${s.stage}`}>
-                  {s.name} <span className="text-ink-soft">· {s.stage}</span>
-                </Link>
-                <span className="shrink-0 tabular-nums text-danger">+{s.over} дн.</span>
-              </li>
-            ))}
-          </RiskList>
-        </div>
+        {/* Ризики: вакансії, що прострочені або стоять без кандидатів (кандидати, що «зависли», — на робочому столі рекрутера) */}
+        <RiskList
+          icon={Hourglass}
+          title="Вакансії під ризиком"
+          empty="Усі вакансії в межах плану і з кандидатами в роботі."
+          count={risks.length}
+          hint="Прострочена — відкрита довше за планову тривалість закриття. Без кандидатів — скільки днів у вакансії немає жодного кандидата в роботі (від останнього руху по кандидатах або від відкриття)"
+        >
+          {risks.slice(0, 30).map((v) => (
+            <li key={v.id} className="flex items-center justify-between gap-2">
+              <Link href={`/vacancies/${v.id}`} className="truncate hover:underline">{v.title}</Link>
+              <span className="flex shrink-0 gap-1.5 tabular-nums">
+                {v.over != null && <span className="rounded-full bg-danger-soft px-2 py-0.5 font-semibold text-danger">прострочена на {v.over} дн.</span>}
+                {v.idle != null && <span className="rounded-full bg-warn-soft px-2 py-0.5 font-semibold text-warn">без кандидатів {v.idle} дн.</span>}
+              </span>
+            </li>
+          ))}
+        </RiskList>
 
         {/* Рекрутери */}
         {(

@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { CalendarCheck } from 'lucide-react';
+import { CalendarCheck, TriangleAlert } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
 import { can, type Permissions } from '@/lib/permissions';
 import { Badge, Card } from '@/components/ui';
@@ -138,11 +138,90 @@ export async function DeskWork({ userId, permissions: p }: { userId: string; per
     gmailReady = (account as { status: string } | null)?.status === 'active';
   }
 
+  // Мої кандидати, що «зависли» на етапі довше за норму днів (Налаштування → Етапи воронки)
+  let stuck: { id: string; candidateId: string; name: string; vacancy: string; stage: string; over: number }[] = [];
+  if (can(p, 'applications.read')) {
+    const sb = await createClient();
+    const { data: myVac } = await sb.from('vacancies').select('id').eq('recruiter_id', userId).is('deleted_at', null).in('status', ['open', 'on_hold']);
+    const vacIds = ((myVac ?? []) as { id: string }[]).map((v) => v.id);
+    const { data: rows } = await sb
+      .from('applications')
+      .select('id, candidate_id, stage_changed_at, candidates(full_name), vacancies(title), pipeline_stages(name, kind, sla_days)')
+      .is('closed_at', null)
+      .is('deleted_at', null)
+      .or(vacIds.length ? `recruiter_id.eq.${userId},vacancy_id.in.(${vacIds.join(',')})` : `recruiter_id.eq.${userId}`)
+      .order('stage_changed_at')
+      .limit(500);
+    const first = <T,>(v: T | T[] | null): T | null => (Array.isArray(v) ? v[0] ?? null : v);
+    type R = {
+      id: string;
+      candidate_id: string;
+      stage_changed_at: string;
+      candidates: { full_name: string } | { full_name: string }[] | null;
+      vacancies: { title: string } | { title: string }[] | null;
+      pipeline_stages: { name: string; kind: string; sla_days: number | null } | { name: string; kind: string; sla_days: number | null }[] | null;
+    };
+    const now = Date.now();
+    stuck = ((rows ?? []) as unknown as R[])
+      .map((r) => {
+        const st = first(r.pipeline_stages);
+        const days = Math.floor((now - Date.parse(r.stage_changed_at)) / 86400000);
+        return {
+          id: r.id,
+          candidateId: r.candidate_id,
+          name: first(r.candidates)?.full_name ?? 'Кандидат',
+          vacancy: first(r.vacancies)?.title ?? '',
+          stage: st?.name ?? '',
+          over: st && st.sla_days && ['open', 'offer'].includes(st.kind) ? days - st.sla_days : -1,
+        };
+      })
+      .filter((r) => r.over > 0)
+      .sort((x, y) => y.over - x.over);
+  }
+
 
   return (
     <div className="space-y-5">
       {can(p, 'applications.read') && (
         <OnboardingPanels hrRows={handoffRows} itRows={itRows} contacts={hrContacts} itEmails={itEmails} canSend={can(p, 'email.send')} gmailReady={gmailReady} />
+      )}
+      {can(p, 'applications.read') && (
+        <Card>
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <h2 className="flex items-center gap-2 text-lg font-bold tracking-tight">
+              <span className={`grid h-8 w-8 place-items-center rounded-full ${stuck.length ? 'bg-danger-soft text-danger' : 'bg-accent-soft text-accent-strong'}`} aria-hidden>
+                <TriangleAlert className="h-4 w-4" />
+              </span>
+              Мої кандидати «зависли» на етапі
+              <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${stuck.length ? 'bg-danger-soft text-danger' : 'bg-ok-soft text-ok'}`}>{stuck.length}</span>
+            </h2>
+            <Link href="/pipeline" className="text-sm underline">
+              Воронка →
+            </Link>
+          </div>
+          {stuck.length === 0 ? (
+            <p className="text-sm text-ink-soft">Ніхто не перевищує норму днів на етапі.</p>
+          ) : (
+            <ul className="max-h-72 divide-y divide-line overflow-y-auto">
+              {stuck.map((s) => (
+                <li key={s.id} className="flex items-center justify-between gap-3 py-2 text-sm">
+                  <span className="min-w-0 truncate">
+                    <Link href={`/candidates/${s.candidateId}`} className="font-medium hover:underline">
+                      {s.name}
+                    </Link>
+                    <span className="text-xs text-ink-soft">
+                      {' '}
+                      · {s.stage} · {s.vacancy}
+                    </span>
+                  </span>
+                  <span className="shrink-0 tabular-nums text-danger" title="Понад норму днів на етапі">
+                    +{s.over} дн.
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
       )}
       {can(p, 'applications.read') && (
         <Card>
