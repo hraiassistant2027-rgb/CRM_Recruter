@@ -47,6 +47,7 @@ import { INTERVIEW_COLUMNS, KIND_LABELS, RESPONSE_LABELS, STATUS_LABELS, type In
 import { dateToKyiv, formatInterviewDate, formatTime } from '@/lib/time';
 import { SyncEmailsButton } from '@/components/email-thread';
 import { Mail, MailOpen } from 'lucide-react';
+import { isFontName, repairRtfResume } from '@/lib/rtf-repair';
 
 export const metadata: Metadata = { title: 'Картка кандидата' };
 
@@ -84,8 +85,23 @@ export default async function CandidatePage({
   if (!uuidSchema.safeParse(id).success) notFound();
 
   const supabase = await createClient();
-  const { data: c } = await supabase.from('candidates').select(CANDIDATE_COLUMNS).eq('id', id).maybeSingle<CandidateRow>();
+  let { data: c } = await supabase.from('candidates').select(CANDIDATE_COLUMNS).eq('id', id).maybeSingle<CandidateRow>();
   if (!c) notFound();
+  // Старе RTF-резюме дало ПІБ «Times New Roman» — читаємо файл заново і виправляємо картку
+  if (isFontName(c.full_name)) {
+    const { data: rtfDocs } = await supabase
+      .from('documents')
+      .select('id, storage_bucket, storage_path, original_name, extracted_text')
+      .eq('candidate_id', id)
+      .is('deleted_at', null)
+      .ilike('original_name', '%.rtf')
+      .order('created_at', { ascending: false });
+    for (const d of (rtfDocs ?? []) as { id: string; storage_bucket: string; storage_path: string; original_name: string; extracted_text: string | null }[]) {
+      await repairRtfResume(d).catch(() => null);
+    }
+    const { data: fresh } = await supabase.from('candidates').select(CANDIDATE_COLUMNS).eq('id', id).maybeSingle<CandidateRow>();
+    if (fresh) c = fresh;
+  }
 
   const [docs, consents, notes, experience, education, profiles, source, customFields] = await Promise.all([
     supabase.from('documents').select('id, storage_bucket, storage_path, preview_path, source_ref, original_name, size_bytes, parse_status, created_at, uploaded_by').eq('candidate_id', id).is('deleted_at', null).order('created_at', { ascending: false }),
