@@ -84,6 +84,8 @@ export type BoardCard = {
   id: string;
   candidate_id: string;
   full_name: string;
+  phone: string | null;
+  category: string | null;
   current_position: string | null;
   city: string | null;
   stage_id: string;

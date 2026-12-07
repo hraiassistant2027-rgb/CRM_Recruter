@@ -6,19 +6,8 @@ import 'server-only';
 
 const MAX_TEXT = 200_000;
 
-function rtfToText(rtf: string): string {
-  return rtf
-    .replace(/\\par[d]?/g, '\n')
-    .replace(/\\'([0-9a-f]{2})/gi, (_m, hex) => {
-      const code = parseInt(hex, 16);
-      // Типове кодування українських RTF — Windows-1251
-      return new TextDecoder('windows-1251').decode(new Uint8Array([code]));
-    })
-    .replace(/\\u(-?\d+)\??/g, (_m, n) => String.fromCharCode(Number(n) < 0 ? Number(n) + 65536 : Number(n)))
-    .replace(/\{\\\*[^{}]*\}/g, '')
-    .replace(/\\[a-z]+-?\d* ?/gi, '')
-    .replace(/[{}]/g, '');
-}
+import { rtfToText } from '@/lib/rtf';
+export { looksLikeFontTable } from '@/lib/rtf';
 
 // Текст PDF зі збереженням рядків: ім'я, телефон, місто зазвичай стоять окремими рядками,
 // і без розривів їх неможливо відрізнити від решти тексту

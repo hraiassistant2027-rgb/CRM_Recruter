@@ -4,6 +4,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { docxToSafeHtml, extractResumeText } from '@/lib/resume-text';
 import { convertForUser } from '@/lib/google-convert';
 import { ensurePreview } from '@/lib/preview';
+import { repairRtfResume } from '@/lib/rtf-repair';
 
 type Supa = Awaited<ReturnType<typeof createClient>>;
 export type ResumeDoc = { id: string; storage_bucket: string; storage_path: string; preview_path: string | null; source_ref: string | null; original_name: string };
@@ -55,6 +56,9 @@ export async function inlineResume(userId: string, doc: ResumeDoc & { extracted_
   const ext = doc.original_name.split('.').pop()?.toLowerCase() ?? '';
   try {
     if (['jpg', 'jpeg', 'png'].includes(ext)) return { kind: 'img', src: `/api/documents/${doc.id}`, ...base };
+    // Старий розбір RTF зберіг таблицю шрифтів замість тексту — читаємо файл заново
+    const repaired = await repairRtfResume(doc).catch(() => null);
+    if (repaired) return { kind: 'html', html: textToHtml(repaired), ...base };
     if (ext !== 'docx' && doc.extracted_text && doc.extracted_text.trim().length > 30) return { kind: 'html', html: textToHtml(doc.extracted_text), ...base };
     const { data: blob } = await createAdminClient().storage.from(doc.storage_bucket).download(doc.storage_path);
     if (!blob) return { kind: 'none', ext, ...base };

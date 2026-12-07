@@ -16,7 +16,7 @@ export async function loadBoard(supabase: Supa, vacancyId: string, pipelineId: s
       .order('sort_order'),
     supabase
       .from('applications')
-      .select('id, candidate_id, stage_id, stage_changed_at, rejection_reason_id, referred_by, candidates(full_name, current_position, city)')
+      .select('id, candidate_id, stage_id, stage_changed_at, rejection_reason_id, referred_by, candidates(full_name, current_position, city, phone, category)')
       .eq('vacancy_id', vacancyId)
       .order('stage_changed_at', { ascending: false }),
     supabase.from('rejection_reasons').select('id, name, side').eq('is_active', true).order('sort_order'),
@@ -45,6 +45,7 @@ export async function loadBoard(supabase: Supa, vacancyId: string, pipelineId: s
   const refName = new Map(((refs ?? []) as { id: string; full_name: string }[]).map((r) => [r.id, r.full_name]));
   const reasonName = new Map(((reasons ?? []) as { id: string; name: string }[]).map((r) => [r.id, r.name]));
 
+  type CandRow = { full_name: string; current_position: string | null; city: string | null; phone: string | null; category: string | null };
   type AppRow = {
     id: string;
     candidate_id: string;
@@ -52,7 +53,7 @@ export async function loadBoard(supabase: Supa, vacancyId: string, pipelineId: s
     stage_changed_at: string;
     rejection_reason_id: string | null;
     referred_by: string | null;
-    candidates: { full_name: string; current_position: string | null; city: string | null } | { full_name: string; current_position: string | null; city: string | null }[] | null;
+    candidates: CandRow | CandRow[] | null;
   };
   const cards: BoardCard[] = ((apps ?? []) as AppRow[]).map((a) => {
     const c = Array.isArray(a.candidates) ? a.candidates[0] : a.candidates;
@@ -60,6 +61,8 @@ export async function loadBoard(supabase: Supa, vacancyId: string, pipelineId: s
       id: a.id,
       candidate_id: a.candidate_id,
       full_name: c?.full_name ?? 'Кандидат (немає доступу)',
+      phone: c?.phone ?? null,
+      category: c?.category ?? null,
       current_position: c?.current_position ?? null,
       city: c?.city ?? null,
       stage_id: a.stage_id,

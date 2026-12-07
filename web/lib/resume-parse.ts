@@ -109,7 +109,7 @@ const CITIES: [RegExp, string][] = [
   [/(?<!\p{L})(маріуполь|мариуполь|mariupol)/iu, 'Маріуполь'],
 ];
 
-function titleCase(word: string): string {
+export function titleCase(word: string): string {
   return word
     .toLowerCase()
     .split('-')

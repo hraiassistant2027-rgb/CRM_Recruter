@@ -6,6 +6,7 @@ import { noteSchema, uuidSchema } from '@/lib/validation';
 import { translateError } from '@/lib/errors';
 import { inlineResume, type ResumeDoc, type ResumeView } from '@/lib/resume-view';
 import { ensureCandidatePhoto } from '@/lib/candidate-photo';
+import { isFontName } from '@/lib/rtf-repair';
 
 export type QuickNote = { id: string; body: string; created_at: string; author: string | null; is_key: boolean };
 export type QuickCandidate = {
@@ -42,10 +43,16 @@ export async function loadCandidateQuick(candidateId: string): Promise<{ data?: 
   const { data: authors } = authorIds.length ? await supabase.from('profiles').select('id, full_name').in('id', authorIds) : { data: [] };
   const nameOf = new Map(((authors ?? []) as { id: string; full_name: string }[]).map((a) => [a.id, a.full_name]));
   const docList = (docs ?? []) as (ResumeDoc & { extracted_text: string | null })[];
+  const resume = docList[0] ? await inlineResume(session.userId, docList[0]) : null;
+  // ПІБ могло щойно виправитись (старе RTF-резюме з «Times New Roman» замість імені)
+  if (isFontName((c as { full_name: string }).full_name)) {
+    const { data: fresh } = await supabase.from('candidates').select('full_name').eq('id', candidateId).maybeSingle();
+    if (fresh) (c as { full_name: string }).full_name = (fresh as { full_name: string }).full_name;
+  }
   return {
     data: {
       ...(c as Omit<QuickCandidate, 'resume' | 'resumes' | 'notes' | 'photo'>),
-      resume: docList[0] ? await inlineResume(session.userId, docList[0]) : null,
+      resume,
       resumes: docList.length,
       photo: (await ensureCandidatePhoto(candidateId).catch(() => ({ version: null }))).version,
       notes: noteRows.map((n) => ({ id: n.id, body: n.body, created_at: n.created_at, author: nameOf.get(n.author_id) ?? null, is_key: !!n.is_key })),
