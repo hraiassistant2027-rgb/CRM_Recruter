@@ -65,10 +65,10 @@ function PlanRing({ done, total }: { done: number; total: number }) {
   const r = 44;
   const c = 2 * Math.PI * r;
   return (
-    <div className="glass flex items-center gap-4 rounded-3xl bg-white p-5 shadow-card">
-      <svg viewBox="0 0 110 110" className="h-28 w-28 shrink-0 -rotate-90" role="img" aria-label={`Виконання плану ${pct}%`}>
-        <circle cx="55" cy="55" r={r} fill="none" stroke="var(--color-panel)" strokeWidth="12" />
-        <circle cx="55" cy="55" r={r} fill="none" stroke="var(--color-accent)" strokeWidth="12" strokeLinecap="round" strokeDasharray={`${(c * Math.min(pct, 100)) / 100} ${c}`} />
+    <div className="glass group flex items-center gap-4 rounded-3xl bg-white p-5 shadow-card">
+      <svg viewBox="0 0 110 110" className="desk-dial h-28 w-28 shrink-0 -rotate-90 rounded-full" role="img" aria-label={`Виконання плану ${pct}%`}>
+        <circle className="dial-track" cx="55" cy="55" r={r} fill="none" stroke="var(--color-panel)" strokeWidth="12" />
+        <circle className="dial-arc" cx="55" cy="55" r={r} fill="none" stroke="var(--color-accent)" strokeWidth="12" strokeLinecap="round" strokeDasharray={`${(c * Math.min(pct, 100)) / 100} ${c}`} />
       </svg>
       <div>
         <p className="text-4xl font-bold tabular-nums tracking-tight">{pct}%</p>
@@ -84,13 +84,13 @@ function PlanRing({ done, total }: { done: number; total: number }) {
 function Funnel({ steps }: { steps: Desk['funnel']['steps'] }) {
   const max = Math.max(1, ...steps.map((s) => s.count));
   return (
-    <ul className="space-y-3">
+    <ul className="desk-funnel space-y-3">
       {steps.map((s) => (
-        <li key={s.name} className="grid grid-cols-[8.5rem_1fr_3rem] items-center gap-3 text-sm" title={`${s.name}: ${s.count}`}>
+        <li key={s.name} className="funnel-row grid grid-cols-[8.5rem_1fr_3rem] items-center gap-3 text-sm" title={`${s.name}: ${s.count}`}>
           <span className="text-ink-soft">{s.name}</span>
-          <span className="h-7 overflow-hidden rounded-full bg-panel">
+          <span className="funnel-track h-7 overflow-hidden rounded-full bg-panel">
             <span
-              className="block h-full rounded-full"
+              className="funnel-bar block h-full rounded-full"
               style={{
                 width: `${Math.max(s.count ? 4 : 0, (s.count / max) * 100)}%`,
                 background: 'linear-gradient(90deg, var(--color-accent), color-mix(in oklab, var(--color-accent) 55%, white))',
@@ -166,7 +166,7 @@ function SourcesDonut({ data }: { data: Desk['sources'] }) {
   let acc = 0;
   return (
     <div className="flex flex-wrap items-center gap-6">
-      <svg viewBox="0 0 140 140" className="h-36 w-36 shrink-0 -rotate-90" role="img" aria-label="Джерела кандидатів">
+      <svg viewBox="0 0 140 140" className="desk-donut h-36 w-36 shrink-0 -rotate-90 rounded-full" role="img" aria-label="Джерела кандидатів">
         {items.map((d, i) => {
           const len = (d.count / total) * c;
           const gap = items.length > 1 ? 2 : 0;
@@ -179,7 +179,7 @@ function SourcesDonut({ data }: { data: Desk['sources'] }) {
           return el;
         })}
       </svg>
-      <ul className="min-w-40 flex-1 space-y-2 text-sm">
+      <ul className="donut-legend min-w-40 flex-1 space-y-2 text-sm">
         {items.map((d, i) => (
           <li key={d.name} className="flex items-center gap-2">
             <span className="h-3 w-3 shrink-0 rounded-full border-2 bg-transparent" style={{ borderColor: CHART[i] }} />
