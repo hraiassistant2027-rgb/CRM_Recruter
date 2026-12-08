@@ -43,7 +43,7 @@ export function proposeName(current: string, resumeText: string | null, fileName
 
   const broken = isFontName(current) || !usable(cur);
   if (broken) {
-    if (parsed && parsed !== current) return { name: parsed, reason: isFontName(current) ? 'замість назви шрифту — ПІБ з резюме' : 'ПІБ з резюме' };
+    if (parsed && parsed !== current) return { name: parsed, reason: isFontName(current) ? 'замість назви шрифту — ПІБ з резюме' : 'ПІБ з резюме або назви файлу' };
     return null;
   }
 
