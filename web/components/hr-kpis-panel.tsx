@@ -136,11 +136,10 @@ export function HrKpisPanel({ ws, initial, today, compact }: { ws: string; initi
             <input type="date" value={to} min={from} aria-label="По" className={FIELD} onChange={(e) => { setRange([from, e.target.value]); if (e.target.value) reload(from, e.target.value); }} />
           </>
         )}
-        {pending && <span className="text-xs text-ink-soft">оновлюємо…</span>}
         {error && <span className="text-xs text-danger">{error}</span>}
       </div>
 
-      <div className={`space-y-3 transition-opacity ${pending ? 'opacity-50' : ''}`}>
+      <div className="space-y-3">
         {/* Результат і швидкість */}
         <div className={`grid gap-2 ${compact ? 'grid-cols-2 xl:grid-cols-3' : 'grid-cols-2 md:grid-cols-3 xl:grid-cols-6'}`}>
           <Tile
