@@ -17,6 +17,13 @@ import type { WorkspaceCode } from '@/lib/workspace';
 
 export const metadata: Metadata = { title: 'Dashboard' };
 
+// Шапка простору — верхня частина модуля «Рекрутинг сьогодні» (фото проєкту, логотип і назва вже на зображенні)
+const HEADERS: Record<string, { src: string; alt: string; w: number; h: number; attached?: boolean }> = {
+  // Вузькі шапки-плашки з будинками, що виступають над рамкою; лежать «кришкою» на модулі
+  kan: { src: '/banners/kan-lid.webp?v=5', alt: 'KAN Talent', w: 1249, h: 215, attached: true },
+  homehub: { src: '/banners/homehub-lid.webp?v=5', alt: 'HomeHub', w: 1249, h: 215, attached: true },
+};
+
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const session = await requireSession();
   const viewParam = (await searchParams).view;
@@ -49,8 +56,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         rows={[
           {
             key: 'stats',
-            left: <WorkspaceStats ws={curCode} current={curCode} permissions={p} compact={both} />,
-            right: homehub && both ? <WorkspaceStats ws="homehub" current={curCode} permissions={p} compact /> : null,
+            left: <WorkspaceStats ws={curCode} current={curCode} permissions={p} compact={both} banner={HEADERS[curCode] ?? HEADERS.kan} />,
+            right: homehub && both ? <WorkspaceStats ws="homehub" current={curCode} permissions={p} compact banner={HEADERS.homehub} /> : null,
           },
           ...(canCharts
             ? [
