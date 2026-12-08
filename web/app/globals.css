@@ -1274,3 +1274,8 @@ html[data-ui='carbonblue'] [data-theme='homehub'] {
   --chart-pass: #2fb46c;
   --chart-apply: #2fb46c;
 }
+
+/* Календар у темних темах: ПІБ кандидата і посада на подіях — білі (колір задано в розмітці, тому !important) */
+html:is([data-ui='gold'], [data-ui='night'], [data-ui='emerald'], [data-ui='carbon'], [data-ui='carbonblue']) :is(.cal-candidate, .cal-position) {
+  color: #ffffff !important;
+}

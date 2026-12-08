@@ -210,8 +210,8 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
           </div>
         </div>
         <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs">
-          <span className="font-semibold" style={{ color: C.candidate }}>■ Кандидат</span>
-          <span className="font-medium" style={{ color: C.position }}>■ Посада</span>
+          <span className="cal-candidate font-semibold" style={{ color: C.candidate }}>■ Кандидат</span>
+          <span className="cal-position font-medium" style={{ color: C.position }}>■ Посада</span>
           <span className="font-medium" style={{ color: C.phone }}>■ Телефон кандидата</span>
           <span className="font-medium" style={{ color: C.recruiter }}>■ Рекрутер</span>
           <span className="text-ink-soft">Смуга зліва — тип контакту:</span>

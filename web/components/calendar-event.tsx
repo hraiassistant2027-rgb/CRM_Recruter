@@ -106,10 +106,10 @@ export function CalendarEvent({ e, box }: { e: CalendarEventData; box: { top: nu
       title={open ? undefined : `${e.candidateName} · ${e.position}${notes.length ? ` · нотаток: ${notes.length}` : ''}`}
     >
       <div className="px-1.5 py-1 pr-3">
-        <div className={open ? 'font-semibold' : 'truncate font-semibold'} style={{ color: C.candidate }}>
+        <div className={`cal-candidate ${open ? 'font-semibold' : 'truncate font-semibold'}`} style={{ color: C.candidate }}>
           {open ? e.candidateName : shortName(e.candidateName)}
         </div>
-        <div className={open ? 'font-medium' : 'truncate font-medium'} style={{ color: C.position }}>
+        <div className={`cal-position ${open ? 'font-medium' : 'truncate font-medium'}`} style={{ color: C.position }}>
           {e.position}
         </div>
 
