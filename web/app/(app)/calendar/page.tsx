@@ -10,6 +10,7 @@ import { DayListButton, type DayList } from '@/components/day-list';
 import { CalendarEvent, type CalendarNote } from '@/components/calendar-event';
 import { CalendarDay } from '@/components/calendar-day';
 import { TaskWeek } from '@/components/task-week';
+import { BrowserNotifyButton } from '@/components/task-reminders';
 import { TASK_COLUMNS, type Task } from '@/lib/tasks';
 
 export const metadata: Metadata = { title: 'Календар' };
@@ -189,7 +190,12 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
       <PageHeader
         title="Календар контактів і співбесід"
         description="Кожен дзвінок, співбесіда й зустріч щодо оффера — на своїй даті й годині"
-        actions={<ViewSwitch view="meetings" week={week} />}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <BrowserNotifyButton />
+            <ViewSwitch view="meetings" week={week} />
+          </div>
+        }
       />
       <Card className="mb-4">
         <div className="flex flex-wrap items-center justify-between gap-3 text-sm">

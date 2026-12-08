@@ -2,18 +2,10 @@
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { Bell, CalendarDays, Pencil, Trash2 } from 'lucide-react';
 import { deleteTask, setTaskDone } from '@/app/(app)/tasks/actions';
-import { TASKS_CHANGED, type Task } from '@/lib/tasks';
+import { TASKS_CHANGED, taskWhen, type Task } from '@/lib/tasks';
 import { TaskForm } from '@/components/task-form';
 
-const DAY = new Intl.DateTimeFormat('uk-UA', { weekday: 'short', day: 'numeric', month: 'long', timeZone: 'UTC' });
 const REMIND = new Intl.DateTimeFormat('uk-UA', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Europe/Kyiv' });
-const TIME = new Intl.DateTimeFormat('uk-UA', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Europe/Kyiv' });
-
-export function taskWhen(t: Pick<Task, 'due_date' | 'due_at'>): string | null {
-  if (!t.due_date) return null;
-  const day = DAY.format(new Date(`${t.due_date}T00:00:00Z`));
-  return t.due_at ? `${day}, ${TIME.format(new Date(t.due_at))}` : day;
-}
 
 // Один рядок списку задач: позначити виконаною, змінити, видалити
 export function TaskItem({ task, overdue = false, startEditing = false }: { task: Task; overdue?: boolean; startEditing?: boolean }) {
