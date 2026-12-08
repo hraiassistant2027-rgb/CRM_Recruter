@@ -8,6 +8,10 @@ export function candidateTitle(fullName: string, phone?: string | null, category
 
 // ПІБ, яке старий розбір RTF узяв із таблиці шрифтів
 const FONT_NAME = /^(Times New Roman|Calibri|Calibri Light|Arial|Cambria|Cambria Math|Symbol|Wingdings|Courier New|Liberation Serif|Liberation Sans)( CE| Cyr| Greek| Tur| Baltic| \([A-Za-z]+\))?$/i;
+// Заглушка «Без імені (назва файлу)», яку ставить пакетне завантаження, коли ПІБ не знайдено.
+// Увага: \b у JS-регулярках не працює з кирилицею, тому межу слова перевіряємо явно.
+export const isPlaceholderName = (name: string | null | undefined) => !!name && /^Без імені(?:\s|\(|$)/.test(name.trim());
+
 export const isFontName = (name: string | null | undefined) => !!name && FONT_NAME.test(name.trim());
 
 const LETTERS = /^[A-Za-zА-Яа-яІіЇїЄєҐґЁёЫыЭэЪъ][A-Za-zА-Яа-яІіЇїЄєҐґЁёЫыЭэЪъ'’ʼ`-]*$/;

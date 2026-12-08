@@ -5,7 +5,7 @@ import { extractResumeText, looksLikeFontTable } from '@/lib/resume-text';
 import { parseResumeText } from '@/lib/resume-parse';
 import { enrichCandidate } from '@/lib/resume-enrich';
 
-import { isFontName, proposeName } from '@/lib/candidate-name';
+import { isFontName, isPlaceholderName, proposeName } from '@/lib/candidate-name';
 export { isFontName };
 
 // Резюме RTF, завантажені до виправлення розбору, мають у «тексті» перелік шрифтів, а картка —
@@ -38,7 +38,7 @@ export async function repairRtfResume(doc: { id: string; storage_bucket: string;
 // резюме чи назви файлу (зокрема robota.ua) і одразу виправляємо назву. Записує від імені
 // користувача — без права редагувати картку нічого не змінюється.
 export async function fixPlaceholderName(candidateId: string, currentName: string): Promise<string | null> {
-  if (!/^Без імені\b/.test(currentName.trim())) return null;
+  if (!isPlaceholderName(currentName)) return null;
   const supabase = await createClient();
   const { data: doc } = await supabase
     .from('documents')
@@ -51,7 +51,7 @@ export async function fixPlaceholderName(candidateId: string, currentName: strin
   const d = doc as { original_name: string; extracted_text: string | null } | null;
   const fileFromName = currentName.match(/^Без імені \((.+)\)$/)?.[1] ?? null;
   const p = proposeName(currentName, looksLikeFontTable(d?.extracted_text) ? null : d?.extracted_text ?? null, d?.original_name ?? fileFromName);
-  if (!p || /^Без імені/.test(p.name)) return null;
+  if (!p || isPlaceholderName(p.name)) return null;
   const { data } = await supabase.from('candidates').update({ full_name: p.name }).eq('id', candidateId).select('id');
   return data?.length ? p.name : null;
 }

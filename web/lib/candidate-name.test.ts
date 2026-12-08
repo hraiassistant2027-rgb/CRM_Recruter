@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { candidateTitle, proposeName } from './candidate-name';
+import { candidateTitle, isPlaceholderName, proposeName } from './candidate-name';
 
 const RESUME = 'Обремський Богдан Володимирович\nмоб. тел. (093) 594 77 70\nДосвід роботи\nМуляр';
 
@@ -47,5 +47,14 @@ describe('ПІБ з назви файлу robota.ua', () => {
   it('«Без імені (файл)» → Прізвище Ім\'я', () => {
     expect(proposeName(`Без імені (${f})`, 'Інженер-кошторисник\nТелефон +380969193647\nang.melnyk@gmail.com\nДосвід роботи', f)?.name).toBe('Мельник Анжела');
     expect(proposeName(`Без імені (${f})`, null, f)?.name).toBe('Мельник Анжела');
+  });
+});
+
+describe('заглушка «Без імені»', () => {
+  it('розпізнається (кирилиця, без \\b)', () => {
+    expect(isPlaceholderName('Без імені (Інженер_кошторисник_Анжела_Мельник_id_25729848_robota_ua (1).pdf)')).toBe(true);
+    expect(isPlaceholderName('Без імені')).toBe(true);
+    expect(isPlaceholderName('Безіменний Петро')).toBe(false);
+    expect(isPlaceholderName('Мельник Анжела')).toBe(false);
   });
 });
