@@ -6,7 +6,7 @@ import { noteSchema, uuidSchema } from '@/lib/validation';
 import { translateError } from '@/lib/errors';
 import { inlineResume, type ResumeDoc, type ResumeView } from '@/lib/resume-view';
 import { ensureCandidatePhoto } from '@/lib/candidate-photo';
-import { isFontName } from '@/lib/rtf-repair';
+import { fixPlaceholderName, isFontName } from '@/lib/rtf-repair';
 
 export type QuickNote = { id: string; body: string; created_at: string; author: string | null; is_key: boolean };
 export type QuickCandidate = {
@@ -45,6 +45,8 @@ export async function loadCandidateQuick(candidateId: string): Promise<{ data?: 
   const docList = (docs ?? []) as (ResumeDoc & { extracted_text: string | null })[];
   const resume = docList[0] ? await inlineResume(session.userId, docList[0]) : null;
   // ПІБ могло щойно виправитись (старе RTF-резюме з «Times New Roman» замість імені)
+  const fixedName = await fixPlaceholderName(candidateId, (c as { full_name: string }).full_name).catch(() => null);
+  if (fixedName) (c as { full_name: string }).full_name = fixedName;
   if (isFontName((c as { full_name: string }).full_name)) {
     const { data: fresh } = await supabase.from('candidates').select('full_name').eq('id', candidateId).maybeSingle();
     if (fresh) (c as { full_name: string }).full_name = (fresh as { full_name: string }).full_name;
