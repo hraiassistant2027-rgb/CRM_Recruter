@@ -47,6 +47,7 @@ export const SYSTEM_ROUTES: Record<string, string> = {
   vacancies: '/vacancies',
   pipeline: '/pipeline',
   calendar: '/calendar',
+  tasks: '/tasks',
   inbox: '/inbox',
   recruiters: '/recruiters',
   reports: '/reports',
