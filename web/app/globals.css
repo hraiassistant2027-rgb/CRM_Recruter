@@ -832,3 +832,217 @@ section.shadow-card:hover h2 .lucide,
 div.shadow-card:hover h3 .lucide {
   animation: kt-pop 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
+
+/* ───────── 7. Неоморфізм: м'яка сіро-блакитна тема з об'ємними («випуклими») модулями,
+   втиснутими полями вводу і помаранчевим акцентом. Кольори джерел, юросіб, графіків
+   і зображення просторів (будиночки) не змінюються — лише оформлення. ───────── */
+html[data-ui='neo'],
+html[data-ui='neo'] [data-theme] {
+  --neo-bg: #e8edf4;
+  --neo-hi: #f3f6fa;
+  --neo-lo: #e1e6ee;
+  --neo-dark: rgb(163 177 198 / 0.62);
+  --neo-light: rgb(255 255 255 / 0.95);
+  --neo-raise: 5px 5px 12px var(--neo-dark), -5px -5px 12px var(--neo-light);
+  --neo-raise-lg: 9px 9px 22px var(--neo-dark), -9px -9px 22px var(--neo-light);
+  --neo-raise-hover: 12px 14px 28px var(--neo-dark), -10px -10px 24px var(--neo-light);
+  --neo-inset: inset 3px 3px 7px var(--neo-dark), inset -3px -3px 7px var(--neo-light);
+  --neo-convex: linear-gradient(145deg, var(--neo-hi) 0%, var(--neo-lo) 100%);
+  --neo-orange: linear-gradient(145deg, #ffb75c 0%, #f28c1e 100%);
+  --color-accent: #f6a03a;
+  --color-accent-strong: #3e4c66;
+  --color-accent-soft: #dfe5ee;
+  --color-on-accent: #2a2f3a;
+  --color-ink: #262e40;
+  --color-ink-soft: #667089;
+  --color-surface: var(--neo-bg);
+  --color-panel: var(--neo-bg);
+  --color-white: #eef2f7;
+  --color-line: #d4dbe6;
+  --color-field: #e4e9f1;
+  --color-field-line: transparent;
+  --shadow-card: var(--neo-raise-lg);
+  --gradient-soft: var(--neo-convex);
+}
+/* HomeHub у цій темі: ледь зеленуватий фон і зелений акцент, щоб простори відрізнялись */
+html[data-ui='neo'] [data-theme='homehub'] {
+  --neo-bg: #e7eeea;
+  --neo-hi: #f2f7f3;
+  --neo-lo: #dfe7e2;
+  --neo-dark: rgb(158 180 168 / 0.62);
+  --neo-orange: linear-gradient(145deg, #8fcfa6 0%, #4f9a72 100%);
+  --color-accent: #6bb58a;
+  --color-accent-strong: #355c47;
+  --color-accent-soft: #dbe6df;
+  --color-on-accent: #16261d;
+  --color-ink: #1f2b24;
+  --color-ink-soft: #62706a;
+  --color-white: #edf3ef;
+  --color-line: #d1ddd6;
+  --color-field: #e2eae5;
+}
+html[data-ui='neo'] .app-shell {
+  background: var(--neo-bg);
+}
+
+/* Модулі і плитки — опуклі: світлий відблиск зверху-зліва, м'яка тінь знизу-справа */
+html[data-ui='neo'] .bg-white,
+html[data-ui='neo'] .bg-panel,
+html[data-ui='neo'] .bg-soft {
+  background-color: var(--neo-bg);
+  background-image: var(--neo-convex);
+}
+html[data-ui='neo'] .shadow-card,
+html[data-ui='neo'] .shadow-lg,
+html[data-ui='neo'] .shadow-xl,
+html[data-ui='neo'] .shadow-2xl {
+  box-shadow: var(--neo-raise-lg);
+}
+html[data-ui='neo'] :is(.rounded-xl, .rounded-2xl, .rounded-3xl, .rounded-full):is(.bg-white, .bg-soft):not(.shadow-card, .shadow-lg, .shadow-xl, .shadow-2xl),
+html[data-ui='neo'] .grid > :is(.rounded-2xl, .rounded-3xl):is(.bg-panel, .bg-warn-soft) {
+  box-shadow: var(--neo-raise);
+}
+html[data-ui='neo'] .border-line {
+  border-color: rgb(255 255 255 / 0.55);
+}
+html[data-ui='neo'] :is(.rounded-xl, .rounded-2xl, .rounded-3xl).border.border-line:is(.bg-white, .bg-panel) {
+  border-color: transparent;
+}
+
+/* Поля вводу, списки і перемикачі — втиснуті */
+html[data-ui='neo'] input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file']),
+html[data-ui='neo'] textarea,
+html[data-ui='neo'] select,
+html[data-ui='neo'] .bg-field {
+  background-color: var(--color-field);
+  background-image: none;
+  border-color: transparent;
+  box-shadow: var(--neo-inset);
+}
+html[data-ui='neo'] input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file']):focus,
+html[data-ui='neo'] textarea:focus,
+html[data-ui='neo'] select:focus {
+  background-color: var(--neo-hi);
+  box-shadow: var(--neo-inset), 0 0 0 3px color-mix(in srgb, var(--color-accent) 35%, transparent);
+}
+html[data-ui='neo'] input:is([type='checkbox'], [type='radio']) {
+  accent-color: var(--color-accent);
+}
+html[data-ui='neo'] select {
+  appearance: auto;
+}
+
+/* Помаранчеві кнопки і «таблетки» — опуклі, з м'яким помаранчевим світінням */
+html[data-ui='neo'] .bg-accent {
+  background-color: #f6a03a;
+  background-image: var(--neo-orange);
+  background-size: auto;
+  color: var(--color-on-accent);
+  box-shadow: 4px 5px 12px color-mix(in srgb, var(--color-accent) 45%, transparent), -4px -4px 10px var(--neo-light), inset 0 1px 0 rgb(255 255 255 / 0.45);
+}
+html[data-ui='neo'] .bg-accent:is(button, a):not(:disabled):hover {
+  animation: none;
+  background-color: #f6a03a;
+  transform: translateY(-2px) scale(1.03);
+  box-shadow: 6px 9px 18px color-mix(in srgb, var(--color-accent) 55%, transparent), -5px -5px 12px var(--neo-light), inset 0 1px 0 rgb(255 255 255 / 0.5);
+}
+html[data-ui='neo'] .badge-work {
+  background-image: var(--neo-orange);
+  color: #ffffff;
+  border-radius: 9999px;
+  padding-inline: 0.75rem;
+  text-shadow: 0 1px 1px rgb(150 70 0 / 0.35);
+  box-shadow: 3px 3px 8px color-mix(in srgb, var(--color-accent) 45%, transparent), -3px -3px 8px var(--neo-light);
+}
+/* Звичайні кнопки з рамкою — опуклі без рамки */
+html[data-ui='neo'] button.border.bg-white,
+html[data-ui='neo'] a.border.bg-white {
+  border-color: transparent;
+  box-shadow: var(--neo-raise);
+}
+
+/* Заголовки модулів — темні, як у макеті */
+html[data-ui='neo'] .stats-title {
+  color: var(--color-ink);
+  font-weight: 700;
+}
+/* Іконки показників — в опуклих кружечках */
+html[data-ui='neo'] .stat-icon,
+html[data-ui='neo'] .grid > .rounded-2xl span.rounded-full.bg-accent-soft,
+html[data-ui='neo'] section h3 > span.rounded-full.bg-accent-soft {
+  background-image: var(--neo-convex);
+  box-shadow: 3px 3px 7px var(--neo-dark), -3px -3px 7px var(--neo-light);
+}
+
+/* Бічне меню — опукла панель; активний пункт — помаранчева «кнопка» */
+html[data-ui='neo'] .sidebar-card nav a:not(.nav-active):hover {
+  background-image: var(--neo-convex);
+  box-shadow: var(--neo-raise);
+  transform: translateX(3px) scale(1.02);
+}
+html[data-ui='neo'] .nav-active,
+html[data-ui='neo'] .sidebar-card nav a.nav-active {
+  background-image: var(--neo-orange);
+  color: var(--color-on-accent);
+  box-shadow: 4px 5px 12px color-mix(in srgb, var(--color-accent) 45%, transparent), -4px -4px 10px var(--neo-light);
+}
+html[data-ui='neo'] .nav-active svg {
+  color: inherit;
+}
+html[data-ui='neo'] .ws-name-kan {
+  color: #344a73;
+}
+html[data-ui='neo'] .ws-name-homehub {
+  color: #355c47;
+}
+
+/* Перемикач «Мій стіл / дашборд» — активна кнопка опукла, а не залита */
+html[data-ui='neo'] nav[aria-label='Вигляд головної сторінки'] {
+  box-shadow: var(--neo-inset);
+  background-image: none;
+  background-color: var(--color-field);
+}
+html[data-ui='neo'] nav[aria-label='Вигляд головної сторінки'] a.bg-accent {
+  background-image: var(--neo-convex);
+  color: var(--color-ink);
+  box-shadow: var(--neo-raise);
+}
+
+/* Розділи-переходи (картки-посилання, кнопки шапки): при наведенні підіймаються і трохи збільшуються,
+   при натисканні — «втискаються», як кнопка */
+html[data-ui='neo'] a:is(.shadow-card, .rounded-2xl, .rounded-3xl),
+html[data-ui='neo'] header :is(a, button):is(.bg-white, .shadow-card) {
+  transition:
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.22s ease,
+    background-color 0.2s ease;
+}
+html[data-ui='neo'] a:is(.shadow-card, .rounded-2xl, .rounded-3xl):hover {
+  transform: translateY(-4px) scale(1.015);
+  filter: none;
+  box-shadow: var(--neo-raise-hover);
+}
+html[data-ui='neo'] header :is(a, button):is(.bg-white, .shadow-card):not(:disabled):hover {
+  transform: translateY(-2px) scale(1.04);
+  filter: none;
+  box-shadow: var(--neo-raise-hover);
+}
+html[data-ui='neo'] a:is(.shadow-card, .rounded-2xl, .rounded-3xl):active,
+html[data-ui='neo'] header :is(a, button):is(.bg-white, .shadow-card):not(:disabled):active,
+html[data-ui='neo'] .sidebar-card nav a:active {
+  transform: scale(0.98);
+  box-shadow: var(--neo-inset);
+}
+/* Модулі без переходу не зсуваються — лише трохи глибша тінь */
+html[data-ui='neo'] :is(div, section, article).shadow-card:hover,
+html[data-ui='neo'] div.glass.rounded-3xl:hover {
+  box-shadow: var(--neo-raise-hover);
+}
+html[data-ui='neo'] .grid > :is(.rounded-2xl, .rounded-xl.bg-white):not(:has(dialog, [role='dialog'], .fixed)):hover {
+  filter: none;
+  box-shadow: var(--neo-raise-hover);
+}
+/* Рядки таблиць і списків */
+html[data-ui='neo'] tbody tr:hover {
+  background-color: rgb(255 255 255 / 0.45);
+}
