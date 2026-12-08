@@ -3,6 +3,7 @@ export const UI_COOKIE = 'kt_ui';
 export const UI_THEMES = [
   { code: 'classic', name: 'Класична', note: 'кольори просторів KAN і HomeHub', swatch: ['#f2f3f6', '#344a73', '#a59266'] },
   { code: 'neo', name: 'Неоморфізм', note: 'сіро-блакитна, об’ємні модулі, помаранчевий акцент', swatch: ['#e8edf4', '#f4f7fb', '#f6a03a'] },
+  { code: 'carbon', name: 'Графіт', note: 'темна неоморфна: графіт, опуклі кнопки, червоно-помаранчевий', swatch: ['#232528', '#2d3035', '#f0531c'] },
   { code: 'gold', name: 'Чорне золото', note: 'темна, чорний і жовтий', swatch: ['#0d0d0f', '#17171a', '#f5c518'] },
   { code: 'night', name: 'Нічне сяйво', note: 'темна, синій і фіолетовий неон', swatch: ['#0a0f2e', '#151b48', '#7c5cff'] },
   { code: 'sun', name: 'Сонячна', note: 'світла, білий і жовтий', swatch: ['#f4f4f2', '#ffffff', '#f6c400'] },

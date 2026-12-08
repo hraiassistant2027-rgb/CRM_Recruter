@@ -108,7 +108,8 @@ body {
 /* Спільне для темних тем */
 html[data-ui='gold'],
 html[data-ui='night'],
-html[data-ui='emerald'] {
+html[data-ui='emerald'],
+html[data-ui='carbon'] {
   color-scheme: dark;
 }
 html[data-ui='gold'],
@@ -116,7 +117,9 @@ html[data-ui='gold'] [data-theme],
 html[data-ui='night'],
 html[data-ui='night'] [data-theme],
 html[data-ui='emerald'],
-html[data-ui='emerald'] [data-theme] {
+html[data-ui='emerald'] [data-theme],
+html[data-ui='carbon'],
+html[data-ui='carbon'] [data-theme] {
   --color-warn: #fbbf24;
   --color-warn-soft: rgb(251 191 36 / 0.14);
   --color-danger: #f87171;
@@ -380,6 +383,7 @@ html[data-ui='sand'] [data-theme='homehub'] .nav-active {
 html[data-ui='gold'] img[src$='/logo-icon.png'],
 html[data-ui='night'] img[src$='/logo-icon.png'],
 html[data-ui='emerald'] img[src$='/logo-icon.png'],
+html[data-ui='carbon'] img[src$='/logo-icon.png'],
 html[data-ui='sand'] .sidebar-card img[src$='/logo-icon.png'],
 html[data-ui='sand'] .ws-heading img[src$='/logo-icon.png'],
 .ws-heading img[src$='/logo-icon.png'] {
@@ -836,8 +840,8 @@ div.shadow-card:hover h3 .lucide {
 /* ───────── 7. Неоморфізм: м'яка сіро-блакитна тема з об'ємними («випуклими») модулями,
    втиснутими полями вводу і помаранчевим акцентом. Кольори джерел, юросіб, графіків
    і зображення просторів (будиночки) не змінюються — лише оформлення. ───────── */
-html[data-ui='neo'],
-html[data-ui='neo'] [data-theme] {
+html:is([data-ui='neo'], [data-ui='carbon']),
+html:is([data-ui='neo'], [data-ui='carbon']) [data-theme] {
   --neo-bg: #e8edf4;
   --neo-hi: #f3f6fa;
   --neo-lo: #e1e6ee;
@@ -881,72 +885,72 @@ html[data-ui='neo'] [data-theme='homehub'] {
   --color-line: #d1ddd6;
   --color-field: #e2eae5;
 }
-html[data-ui='neo'] .app-shell {
+html:is([data-ui='neo'], [data-ui='carbon']) .app-shell {
   background: var(--neo-bg);
 }
 
 /* Модулі і плитки — опуклі: світлий відблиск зверху-зліва, м'яка тінь знизу-справа */
-html[data-ui='neo'] .bg-white,
-html[data-ui='neo'] .bg-panel,
-html[data-ui='neo'] .bg-soft {
+html:is([data-ui='neo'], [data-ui='carbon']) .bg-white,
+html:is([data-ui='neo'], [data-ui='carbon']) .bg-panel,
+html:is([data-ui='neo'], [data-ui='carbon']) .bg-soft {
   background-color: var(--neo-bg);
   background-image: var(--neo-convex);
 }
-html[data-ui='neo'] .shadow-card,
-html[data-ui='neo'] .shadow-lg,
-html[data-ui='neo'] .shadow-xl,
-html[data-ui='neo'] .shadow-2xl {
+html:is([data-ui='neo'], [data-ui='carbon']) .shadow-card,
+html:is([data-ui='neo'], [data-ui='carbon']) .shadow-lg,
+html:is([data-ui='neo'], [data-ui='carbon']) .shadow-xl,
+html:is([data-ui='neo'], [data-ui='carbon']) .shadow-2xl {
   box-shadow: var(--neo-raise-lg);
 }
-html[data-ui='neo'] :is(.rounded-xl, .rounded-2xl, .rounded-3xl, .rounded-full):is(.bg-white, .bg-soft):not(.shadow-card, .shadow-lg, .shadow-xl, .shadow-2xl),
-html[data-ui='neo'] .grid > :is(.rounded-2xl, .rounded-3xl):is(.bg-panel, .bg-warn-soft) {
+html:is([data-ui='neo'], [data-ui='carbon']) :is(.rounded-xl, .rounded-2xl, .rounded-3xl, .rounded-full):is(.bg-white, .bg-soft):not(.shadow-card, .shadow-lg, .shadow-xl, .shadow-2xl),
+html:is([data-ui='neo'], [data-ui='carbon']) .grid > :is(.rounded-2xl, .rounded-3xl):is(.bg-panel, .bg-warn-soft) {
   box-shadow: var(--neo-raise);
 }
-html[data-ui='neo'] .border-line {
+html:is([data-ui='neo'], [data-ui='carbon']) .border-line {
   border-color: rgb(255 255 255 / 0.55);
 }
-html[data-ui='neo'] :is(.rounded-xl, .rounded-2xl, .rounded-3xl).border.border-line:is(.bg-white, .bg-panel) {
+html:is([data-ui='neo'], [data-ui='carbon']) :is(.rounded-xl, .rounded-2xl, .rounded-3xl).border.border-line:is(.bg-white, .bg-panel) {
   border-color: transparent;
 }
 
 /* Поля вводу, списки і перемикачі — втиснуті */
-html[data-ui='neo'] input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file']),
-html[data-ui='neo'] textarea,
-html[data-ui='neo'] select,
-html[data-ui='neo'] .bg-field {
+html:is([data-ui='neo'], [data-ui='carbon']) input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file']),
+html:is([data-ui='neo'], [data-ui='carbon']) textarea,
+html:is([data-ui='neo'], [data-ui='carbon']) select,
+html:is([data-ui='neo'], [data-ui='carbon']) .bg-field {
   background-color: var(--color-field);
   background-image: none;
   border-color: transparent;
   box-shadow: var(--neo-inset);
 }
-html[data-ui='neo'] input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file']):focus,
-html[data-ui='neo'] textarea:focus,
-html[data-ui='neo'] select:focus {
+html:is([data-ui='neo'], [data-ui='carbon']) input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file']):focus,
+html:is([data-ui='neo'], [data-ui='carbon']) textarea:focus,
+html:is([data-ui='neo'], [data-ui='carbon']) select:focus {
   background-color: var(--neo-hi);
   box-shadow: var(--neo-inset), 0 0 0 3px color-mix(in srgb, var(--color-accent) 35%, transparent);
 }
-html[data-ui='neo'] input:is([type='checkbox'], [type='radio']) {
+html:is([data-ui='neo'], [data-ui='carbon']) input:is([type='checkbox'], [type='radio']) {
   accent-color: var(--color-accent);
 }
-html[data-ui='neo'] select {
+html:is([data-ui='neo'], [data-ui='carbon']) select {
   appearance: auto;
 }
 
 /* Помаранчеві кнопки і «таблетки» — опуклі, з м'яким помаранчевим світінням */
-html[data-ui='neo'] .bg-accent {
+html:is([data-ui='neo'], [data-ui='carbon']) .bg-accent {
   background-color: #f6a03a;
   background-image: var(--neo-orange);
   background-size: auto;
   color: var(--color-on-accent);
   box-shadow: 4px 5px 12px color-mix(in srgb, var(--color-accent) 45%, transparent), -4px -4px 10px var(--neo-light), inset 0 1px 0 rgb(255 255 255 / 0.45);
 }
-html[data-ui='neo'] .bg-accent:is(button, a):not(:disabled):hover {
+html:is([data-ui='neo'], [data-ui='carbon']) .bg-accent:is(button, a):not(:disabled):hover {
   animation: none;
   background-color: #f6a03a;
   transform: translateY(-2px) scale(1.03);
   box-shadow: 6px 9px 18px color-mix(in srgb, var(--color-accent) 55%, transparent), -5px -5px 12px var(--neo-light), inset 0 1px 0 rgb(255 255 255 / 0.5);
 }
-html[data-ui='neo'] .badge-work {
+html:is([data-ui='neo'], [data-ui='carbon']) .badge-work {
   background-image: var(--neo-orange);
   color: #ffffff;
   border-radius: 9999px;
@@ -955,54 +959,54 @@ html[data-ui='neo'] .badge-work {
   box-shadow: 3px 3px 8px color-mix(in srgb, var(--color-accent) 45%, transparent), -3px -3px 8px var(--neo-light);
 }
 /* Звичайні кнопки з рамкою — опуклі без рамки */
-html[data-ui='neo'] button.border.bg-white,
-html[data-ui='neo'] a.border.bg-white {
+html:is([data-ui='neo'], [data-ui='carbon']) button.border.bg-white,
+html:is([data-ui='neo'], [data-ui='carbon']) a.border.bg-white {
   border-color: transparent;
   box-shadow: var(--neo-raise);
 }
 
 /* Заголовки модулів — темні, як у макеті */
-html[data-ui='neo'] .stats-title {
+html:is([data-ui='neo'], [data-ui='carbon']) .stats-title {
   color: var(--color-ink);
   font-weight: 700;
 }
 /* Іконки показників — в опуклих кружечках */
-html[data-ui='neo'] .stat-icon,
-html[data-ui='neo'] .grid > .rounded-2xl span.rounded-full.bg-accent-soft,
-html[data-ui='neo'] section h3 > span.rounded-full.bg-accent-soft {
+html:is([data-ui='neo'], [data-ui='carbon']) .stat-icon,
+html:is([data-ui='neo'], [data-ui='carbon']) .grid > .rounded-2xl span.rounded-full.bg-accent-soft,
+html:is([data-ui='neo'], [data-ui='carbon']) section h3 > span.rounded-full.bg-accent-soft {
   background-image: var(--neo-convex);
   box-shadow: 3px 3px 7px var(--neo-dark), -3px -3px 7px var(--neo-light);
 }
 
 /* Бічне меню — опукла панель; активний пункт — помаранчева «кнопка» */
-html[data-ui='neo'] .sidebar-card nav a:not(.nav-active):hover {
+html:is([data-ui='neo'], [data-ui='carbon']) .sidebar-card nav a:not(.nav-active):hover {
   background-image: var(--neo-convex);
   box-shadow: var(--neo-raise);
   transform: translateX(3px) scale(1.02);
 }
-html[data-ui='neo'] .nav-active,
-html[data-ui='neo'] .sidebar-card nav a.nav-active {
+html:is([data-ui='neo'], [data-ui='carbon']) .nav-active,
+html:is([data-ui='neo'], [data-ui='carbon']) .sidebar-card nav a.nav-active {
   background-image: var(--neo-orange);
   color: var(--color-on-accent);
   box-shadow: 4px 5px 12px color-mix(in srgb, var(--color-accent) 45%, transparent), -4px -4px 10px var(--neo-light);
 }
-html[data-ui='neo'] .nav-active svg {
+html:is([data-ui='neo'], [data-ui='carbon']) .nav-active svg {
   color: inherit;
 }
-html[data-ui='neo'] .ws-name-kan {
+html:is([data-ui='neo'], [data-ui='carbon']) .ws-name-kan {
   color: #344a73;
 }
-html[data-ui='neo'] .ws-name-homehub {
+html:is([data-ui='neo'], [data-ui='carbon']) .ws-name-homehub {
   color: #355c47;
 }
 
 /* Перемикач «Мій стіл / дашборд» — активна кнопка опукла, а не залита */
-html[data-ui='neo'] nav[aria-label='Вигляд головної сторінки'] {
+html:is([data-ui='neo'], [data-ui='carbon']) nav[aria-label='Вигляд головної сторінки'] {
   box-shadow: var(--neo-inset);
   background-image: none;
   background-color: var(--color-field);
 }
-html[data-ui='neo'] nav[aria-label='Вигляд головної сторінки'] a.bg-accent {
+html:is([data-ui='neo'], [data-ui='carbon']) nav[aria-label='Вигляд головної сторінки'] a.bg-accent {
   background-image: var(--neo-convex);
   color: var(--color-ink);
   box-shadow: var(--neo-raise);
@@ -1010,46 +1014,46 @@ html[data-ui='neo'] nav[aria-label='Вигляд головної сторінк
 
 /* Розділи-переходи (картки-посилання, кнопки шапки): при наведенні підіймаються і трохи збільшуються,
    при натисканні — «втискаються», як кнопка */
-html[data-ui='neo'] a:is(.shadow-card, .rounded-2xl, .rounded-3xl),
-html[data-ui='neo'] header :is(a, button):is(.bg-white, .shadow-card) {
+html:is([data-ui='neo'], [data-ui='carbon']) a:is(.shadow-card, .rounded-2xl, .rounded-3xl),
+html:is([data-ui='neo'], [data-ui='carbon']) header :is(a, button):is(.bg-white, .shadow-card) {
   transition:
     transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
     box-shadow 0.22s ease,
     background-color 0.2s ease;
 }
-html[data-ui='neo'] a:is(.shadow-card, .rounded-2xl, .rounded-3xl):hover {
+html:is([data-ui='neo'], [data-ui='carbon']) a:is(.shadow-card, .rounded-2xl, .rounded-3xl):hover {
   transform: translateY(-4px) scale(1.015);
   filter: none;
   box-shadow: var(--neo-raise-hover);
 }
-html[data-ui='neo'] header :is(a, button):is(.bg-white, .shadow-card):not(:disabled):hover {
+html:is([data-ui='neo'], [data-ui='carbon']) header :is(a, button):is(.bg-white, .shadow-card):not(:disabled):hover {
   transform: translateY(-2px) scale(1.04);
   filter: none;
   box-shadow: var(--neo-raise-hover);
 }
-html[data-ui='neo'] a:is(.shadow-card, .rounded-2xl, .rounded-3xl):active,
-html[data-ui='neo'] header :is(a, button):is(.bg-white, .shadow-card):not(:disabled):active,
-html[data-ui='neo'] .sidebar-card nav a:active {
+html:is([data-ui='neo'], [data-ui='carbon']) a:is(.shadow-card, .rounded-2xl, .rounded-3xl):active,
+html:is([data-ui='neo'], [data-ui='carbon']) header :is(a, button):is(.bg-white, .shadow-card):not(:disabled):active,
+html:is([data-ui='neo'], [data-ui='carbon']) .sidebar-card nav a:active {
   transform: scale(0.98);
   box-shadow: var(--neo-inset);
 }
 /* Модулі без переходу не зсуваються — лише трохи глибша тінь */
-html[data-ui='neo'] :is(div, section, article).shadow-card:hover,
-html[data-ui='neo'] div.glass.rounded-3xl:hover {
+html:is([data-ui='neo'], [data-ui='carbon']) :is(div, section, article).shadow-card:hover,
+html:is([data-ui='neo'], [data-ui='carbon']) div.glass.rounded-3xl:hover {
   box-shadow: var(--neo-raise-hover);
 }
-html[data-ui='neo'] .grid > :is(.rounded-2xl, .rounded-xl.bg-white):not(:has(dialog, [role='dialog'], .fixed)):hover {
+html:is([data-ui='neo'], [data-ui='carbon']) .grid > :is(.rounded-2xl, .rounded-xl.bg-white):not(:has(dialog, [role='dialog'], .fixed)):hover {
   filter: none;
   box-shadow: var(--neo-raise-hover);
 }
 /* Рядки таблиць і списків */
-html[data-ui='neo'] tbody tr:hover {
+html:is([data-ui='neo'], [data-ui='carbon']) tbody tr:hover {
   background-color: rgb(255 255 255 / 0.45);
 }
 
 /* «Неоморфізм» на «Моєму столі»: опуклі кільце плану, смуги воронки і діаграма джерел,
    з рухом при наведенні (як у перемикачі «Мій стіл / KAN Talent / KAN + HomeHub») */
-html[data-ui='neo'] :is(.desk-dial, .desk-donut) {
+html:is([data-ui='neo'], [data-ui='carbon']) :is(.desk-dial, .desk-donut) {
   padding: 6px;
   overflow: visible;
   background-image: var(--neo-convex);
@@ -1058,34 +1062,34 @@ html[data-ui='neo'] :is(.desk-dial, .desk-donut) {
     transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
     box-shadow 0.25s ease;
 }
-html[data-ui='neo'] .desk-dial .dial-track {
+html:is([data-ui='neo'], [data-ui='carbon']) .desk-dial .dial-track {
   stroke: var(--color-field);
   filter: drop-shadow(1px 1px 1.5px var(--neo-dark)) drop-shadow(-1px -1px 1.5px var(--neo-light));
 }
-html[data-ui='neo'] .desk-dial .dial-arc {
+html:is([data-ui='neo'], [data-ui='carbon']) .desk-dial .dial-arc {
   filter: drop-shadow(1.5px 2px 2px color-mix(in srgb, var(--color-accent) 55%, transparent));
 }
-html[data-ui='neo'] .group:hover .desk-dial,
-html[data-ui='neo'] .desk-donut:hover {
+html:is([data-ui='neo'], [data-ui='carbon']) .group:hover .desk-dial,
+html:is([data-ui='neo'], [data-ui='carbon']) .desk-donut:hover {
   transform: rotate(-90deg) scale(1.06);
   box-shadow: var(--neo-raise-hover);
 }
-html[data-ui='neo'] .desk-donut circle {
+html:is([data-ui='neo'], [data-ui='carbon']) .desk-donut circle {
   filter: drop-shadow(1.5px 2px 2px var(--neo-dark));
   transition: stroke-width 0.2s ease;
 }
-html[data-ui='neo'] .desk-donut circle:hover {
+html:is([data-ui='neo'], [data-ui='carbon']) .desk-donut circle:hover {
   stroke-width: 27;
 }
 
 /* Воронка: втиснуті доріжки, опуклі помаранчеві смуги; рядок «оживає» при наведенні */
-html[data-ui='neo'] .funnel-track {
+html:is([data-ui='neo'], [data-ui='carbon']) .funnel-track {
   overflow: visible;
   background-image: none;
   background-color: var(--color-field);
   box-shadow: var(--neo-inset);
 }
-html[data-ui='neo'] .funnel-bar {
+html:is([data-ui='neo'], [data-ui='carbon']) .funnel-bar {
   background: var(--neo-orange) !important;
   box-shadow: 3px 4px 9px color-mix(in srgb, var(--color-accent) 45%, transparent), inset 0 1px 0 rgb(255 255 255 / 0.5);
   transform-origin: left center;
@@ -1094,24 +1098,24 @@ html[data-ui='neo'] .funnel-bar {
     box-shadow 0.22s ease,
     filter 0.22s ease;
 }
-html[data-ui='neo'] .funnel-row > span:first-child {
+html:is([data-ui='neo'], [data-ui='carbon']) .funnel-row > span:first-child {
   transition: transform 0.2s ease, color 0.2s ease;
 }
-html[data-ui='neo'] .funnel-row:hover .funnel-bar {
+html:is([data-ui='neo'], [data-ui='carbon']) .funnel-row:hover .funnel-bar {
   transform: translateY(-2px) scaleY(1.08);
   filter: brightness(1.05);
   box-shadow: 5px 7px 14px color-mix(in srgb, var(--color-accent) 55%, transparent), inset 0 1px 0 rgb(255 255 255 / 0.55);
 }
-html[data-ui='neo'] .funnel-row:hover > span:first-child {
+html:is([data-ui='neo'], [data-ui='carbon']) .funnel-row:hover > span:first-child {
   transform: translateX(3px);
   color: var(--color-ink);
 }
 
 /* Легенда джерел: пункти — «кнопочки», що підіймаються при наведенні */
-html[data-ui='neo'] .donut-legend {
+html:is([data-ui='neo'], [data-ui='carbon']) .donut-legend {
   margin-block: 0;
 }
-html[data-ui='neo'] .donut-legend li {
+html:is([data-ui='neo'], [data-ui='carbon']) .donut-legend li {
   border-radius: 9999px;
   padding: 0.3rem 0.75rem;
   background-image: var(--neo-convex);
@@ -1120,20 +1124,126 @@ html[data-ui='neo'] .donut-legend li {
     transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
     box-shadow 0.2s ease;
 }
-html[data-ui='neo'] .donut-legend li:hover {
+html:is([data-ui='neo'], [data-ui='carbon']) .donut-legend li:hover {
   transform: translateY(-2px) scale(1.02);
   box-shadow: var(--neo-raise-hover);
 }
 
 /* Перемикач вигляду головної: неактивні кнопки теж підіймаються при наведенні */
-html[data-ui='neo'] nav[aria-label='Вигляд головної сторінки'] a:not(.bg-accent) {
+html:is([data-ui='neo'], [data-ui='carbon']) nav[aria-label='Вигляд головної сторінки'] a:not(.bg-accent) {
   transition:
     transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
     box-shadow 0.2s ease,
     background-color 0.2s ease;
 }
-html[data-ui='neo'] nav[aria-label='Вигляд головної сторінки'] a:not(.bg-accent):hover {
+html:is([data-ui='neo'], [data-ui='carbon']) nav[aria-label='Вигляд головної сторінки'] a:not(.bg-accent):hover {
   background-image: var(--neo-convex);
   box-shadow: var(--neo-raise);
   transform: translateY(-1px) scale(1.03);
+}
+
+/* ───────── 8. Графіт: темний неоморфізм. Ті самі опуклі модулі, кнопки й втиснуті поля, що й у «Неоморфізмі»
+   (спільні правила вище), але на графітово-чорному фоні, зі світлим текстом і червоно-помаранчевим акцентом ───────── */
+html[data-ui='carbon'],
+html[data-ui='carbon'] [data-theme] {
+  --neo-bg: #26282c;
+  --neo-hi: #2c2f33;
+  --neo-lo: #222427;
+  --neo-dark: rgb(0 0 0 / 0.55);
+  --neo-light: rgb(74 78 86 / 0.32);
+  --neo-raise: 5px 5px 12px var(--neo-dark), -4px -4px 10px var(--neo-light);
+  --neo-raise-lg: 10px 10px 24px var(--neo-dark), -6px -6px 18px var(--neo-light);
+  --neo-raise-hover: 14px 16px 30px rgb(0 0 0 / 0.65), -6px -6px 18px var(--neo-light);
+  --neo-inset: inset 3px 3px 7px rgb(0 0 0 / 0.6), inset -2px -2px 6px var(--neo-light);
+  --neo-orange: linear-gradient(145deg, #ff7a3d 0%, #e8461a 55%, #c4320c 100%);
+  --color-accent: #f0531c;
+  --color-accent-strong: #d9dce1;
+  --color-accent-soft: rgb(255 255 255 / 0.05);
+  --color-on-accent: #ffffff;
+  --color-ink: #eceef1;
+  --color-ink-soft: #8d929b;
+  --color-surface: #232528;
+  --color-panel: var(--neo-bg);
+  --color-white: #2a2d31;
+  --color-line: rgb(255 255 255 / 0.07);
+  --color-field: #1e2023;
+  --color-field-line: transparent;
+  --shadow-card: var(--neo-raise-lg);
+  --gradient-soft: var(--neo-convex);
+  --chart-1: #ff6a2b;
+  --chart-2: #f5b041;
+  --chart-3: #8fa3bf;
+  --chart-4: #e74c3c;
+  --chart-5: #f7dc6f;
+  --chart-6: #6f7c8c;
+  --chart-7: #ff9f68;
+  --chart-8: #c0c7d0;
+  --chart-pass: #ff6a2b;
+  --chart-out: #8fa3bf;
+  --chart-apply: #ff6a2b;
+  --chart-search: #f5b041;
+  --chart-unknown: #4b5058;
+}
+/* HomeHub у «Графіті»: ледь зеленуватий графіт і зелений акцент, щоб простори відрізнялись */
+html[data-ui='carbon'] [data-theme='homehub'] {
+  --neo-bg: #24292a;
+  --neo-hi: #2a3031;
+  --neo-lo: #202425;
+  --neo-orange: linear-gradient(145deg, #4fd18b 0%, #23a35f 55%, #17804a 100%);
+  --color-accent: #2fb46c;
+  --color-white: #283031;
+  --chart-1: #2fb46c;
+  --chart-pass: #2fb46c;
+  --chart-apply: #2fb46c;
+}
+html[data-ui='carbon'] .app-shell {
+  background: radial-gradient(1200px 700px at 30% -10%, #2b2e33 0%, transparent 60%), #1f2124;
+  background-attachment: fixed;
+}
+/* Заголовки світлі; підписи модулів — дрібні сірі великими літерами, як у макеті */
+html[data-ui='carbon'] h1,
+html[data-ui='carbon'] h2,
+html[data-ui='carbon'] h3 {
+  color: var(--color-ink);
+}
+html[data-ui='carbon'] .stats-title {
+  font-size: 0.8rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-ink-soft);
+}
+/* Іконки — у круглих опуклих «кнопках» */
+html[data-ui='carbon'] .stat-icon,
+html[data-ui='carbon'] .grid > .rounded-2xl span.rounded-full.bg-accent-soft,
+html[data-ui='carbon'] section h3 > span.rounded-full.bg-accent-soft {
+  color: #c9cdd3;
+  background-image: linear-gradient(145deg, #303338, #222427);
+  box-shadow: 4px 4px 9px rgb(0 0 0 / 0.6), -3px -3px 7px var(--neo-light), inset 0 1px 0 rgb(255 255 255 / 0.04);
+}
+/* Рядки списків і таблиць: активний/наведений — темніша втиснута плашка, як вибраний трек */
+html[data-ui='carbon'] tbody tr:hover,
+html[data-ui='carbon'] li > a:hover {
+  background-color: rgb(0 0 0 / 0.22);
+}
+html[data-ui='carbon'] .bg-black\/30 {
+  background-color: rgb(0 0 0 / 0.55);
+}
+/* Помаранчевий акцент світиться, як кнопка «Play» */
+html[data-ui='carbon'] .bg-accent {
+  box-shadow: 0 6px 18px -4px rgb(240 83 28 / 0.55), -3px -3px 8px var(--neo-light), inset 0 1px 0 rgb(255 255 255 / 0.25);
+}
+html[data-ui='carbon'] .bg-accent:is(button, a):not(:disabled):hover {
+  box-shadow: 0 10px 26px -4px rgb(240 83 28 / 0.7), -3px -3px 8px var(--neo-light), inset 0 1px 0 rgb(255 255 255 / 0.3);
+}
+html[data-ui='carbon'] .badge-work {
+  text-shadow: none;
+}
+html[data-ui='carbon'] .border-line {
+  border-color: rgb(255 255 255 / 0.06);
+}
+html[data-ui='carbon'] .ws-name-kan {
+  color: #a9bde0;
+}
+html[data-ui='carbon'] .ws-name-homehub {
+  color: #7cc39a;
 }
