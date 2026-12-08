@@ -11,9 +11,9 @@ export function WorkspaceChip({ name, greeting, code = 'kan', homehub = false }:
   // Дашборд: простір і привітання в одному рядку з пошуком і профілем
   if (pathname === '/') {
     const v = params.get('view');
-    // Згортається лише на «Моєму столі»; на дашборді (KAN або KAN + HomeHub) великі шапки над кожним простором
-    const bigBanner = v !== 'desk';
-    void homehub;
+    // Великі шапки над розділами — лише у вигляді «KAN + HomeHub»; там зліва текстова позначка простору.
+    // На «Моєму столі» і в одному просторі («Лише KAN Talent», HomeHub) — маленький ярлик-банер.
+    const bigBanner = homehub && v !== 'desk' && v !== 'kan';
     return (
       <div className="mr-auto flex min-w-0 items-center gap-5">
         {bigBanner ? (
