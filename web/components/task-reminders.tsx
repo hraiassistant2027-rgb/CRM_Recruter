@@ -1,10 +1,11 @@
 'use client';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BellRing, Check, Clock } from 'lucide-react';
-import { answerReminder, upcomingReminders } from '@/app/(app)/tasks/actions';
-import { TASKS_CHANGED, type Task } from '@/lib/tasks';
-import { taskWhen } from '@/components/task-item';
+import { BellRing, CalendarClock, Check, Clock, Video } from 'lucide-react';
+import { answerReminder } from '@/app/(app)/tasks/actions';
+import { answerMeetingReminder, loadReminders } from '@/app/(app)/reminders-actions';
+import { TASKS_CHANGED } from '@/lib/tasks';
+import type { Reminder } from '@/lib/reminders';
 
 // Короткий сигнал (якщо браузер дозволяє звук без натискання)
 function beep() {
@@ -29,12 +30,12 @@ function beep() {
 }
 
 // Системне сповіщення браузера (видно, навіть коли відкрита інша вкладка чи програма)
-function systemNotify(t: Task) {
+function systemNotify(r: Reminder) {
   if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
   try {
-    const n = new Notification('Нагадування про задачу', {
-      body: `${t.body}${taskWhen(t) ? `\n${taskWhen(t)}` : ''}`,
-      tag: `kt-task-${t.id}`,
+    const n = new Notification(r.title, {
+      body: [r.when, r.body].filter(Boolean).join('\n'),
+      tag: `kt-${r.key}`,
       icon: '/icon.png',
       requireInteraction: true,
     });
@@ -53,14 +54,14 @@ const SNOOZE = [
   { min: 60, label: '1 год' },
 ];
 
-// Нагадування про задачі: вікно поверх усіх сторінок CRM у час нагадування
+// Нагадування про задачі, зустрічі, співбесіди й дзвінки: вікно поверх усіх сторінок CRM
 export function TaskReminders() {
-  const [pending, setPending] = useState<Task[]>([]);
+  const [pending, setPending] = useState<Reminder[]>([]);
   const [now, setNow] = useState(() => Date.now());
   const shown = useRef(new Set<string>());
 
   const load = useCallback(async () => {
-    const list = await upcomingReminders().catch(() => null);
+    const list = await loadReminders().catch(() => null);
     if (list) setPending(list);
   }, []);
 
@@ -80,65 +81,82 @@ export function TaskReminders() {
     };
   }, [load]);
 
-  const due = pending.filter((t) => t.remind_at && new Date(t.remind_at).getTime() <= now);
+  const due = pending.filter((r) => new Date(r.remind_at).getTime() <= now);
 
   // Звук і системне сповіщення — один раз для кожного нового нагадування
   useEffect(() => {
-    const fresh = due.filter((t) => !shown.current.has(`${t.id}:${t.remind_at}`));
+    const fresh = due.filter((r) => !shown.current.has(`${r.key}:${r.remind_at}`));
     if (!fresh.length) return;
-    fresh.forEach((t) => shown.current.add(`${t.id}:${t.remind_at}`));
+    fresh.forEach((r) => shown.current.add(`${r.key}:${r.remind_at}`));
     beep();
     if (document.visibilityState !== 'visible' || !document.hasFocus()) fresh.forEach(systemNotify);
   }, [due]);
 
-  const answer = async (t: Task, action: 'ok' | 'done' | 'snooze', minutes?: number) => {
-    setPending((l) => l.filter((x) => x.id !== t.id));
-    await answerReminder(t.id, action, minutes);
+  const answer = async (r: Reminder, action: 'ok' | 'done' | 'snooze', minutes?: number) => {
+    setPending((l) => l.filter((x) => x.key !== r.key));
+    if (r.source === 'task') await answerReminder(r.id, action, minutes);
+    else await answerMeetingReminder(r.id, r.starts_at!, action === 'snooze' ? 'snooze' : 'ok', minutes);
     window.dispatchEvent(new Event(TASKS_CHANGED));
   };
 
   if (!due.length) return null;
   return (
-    <div className="fixed inset-0 z-[1000] flex items-start justify-center overflow-y-auto bg-black/40 p-4 pt-[10vh]" role="alertdialog" aria-modal="true" aria-label="Нагадування про задачі">
+    <div className="fixed inset-0 z-[1000] flex items-start justify-center overflow-y-auto bg-black/40 p-4 pt-[10vh]" role="alertdialog" aria-modal="true" aria-label="Нагадування">
       <div className="w-full max-w-lg space-y-3">
-        {due.map((t) => (
-          <div key={t.id} className="rounded-3xl bg-white p-5 shadow-2xl ring-4 ring-accent/40">
-            <div className="mb-2 flex items-center gap-2 text-sm font-bold text-accent-strong">
-              <BellRing className="h-5 w-5 animate-bounce" aria-hidden />
-              Нагадування про задачу
-            </div>
-            <p className="whitespace-pre-wrap break-words text-base font-medium text-ink">{t.body}</p>
-            {taskWhen(t) && (
-              <p className="mt-1 inline-flex items-center gap-1 text-sm text-ink-soft">
-                <Clock className="h-4 w-4" aria-hidden />
-                {taskWhen(t)}
-              </p>
-            )}
-            <div className="mt-4 flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => answer(t, 'done')}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-on-accent hover:bg-accent-strong"
-              >
-                <Check className="h-4 w-4" aria-hidden /> Виконано
-              </button>
-              <button type="button" onClick={() => answer(t, 'ok')} className="rounded-xl border border-line bg-white px-4 py-2 text-sm font-semibold hover:bg-panel">
-                Зрозуміло
-              </button>
-              <span className="ml-auto flex items-center gap-1 text-xs text-ink-soft">
-                Нагадати через:
-                {SNOOZE.map((s) => (
-                  <button key={s.min} type="button" onClick={() => answer(t, 'snooze', s.min)} className="rounded-lg border border-line px-2 py-1 font-medium text-ink hover:bg-panel">
-                    {s.label}
+        {due.map((r) => {
+          const Icon = r.source === 'task' ? BellRing : CalendarClock;
+          return (
+            <div key={r.key} className="rounded-3xl bg-white p-5 shadow-2xl ring-4 ring-accent/40">
+              <div className="mb-2 flex items-center gap-2 text-sm font-bold text-accent-strong">
+                <Icon className="h-5 w-5 animate-bounce" aria-hidden />
+                {r.title}
+              </div>
+              {r.when && (
+                <p className="mb-1 inline-flex items-center gap-1 text-base font-semibold text-ink">
+                  <Clock className="h-4 w-4" aria-hidden />
+                  {r.when}
+                </p>
+              )}
+              {r.body && <p className="whitespace-pre-wrap break-words text-base text-ink">{r.body}</p>}
+              <div className="mt-4 flex flex-wrap items-center gap-2">
+                {r.source === 'task' && (
+                  <button
+                    type="button"
+                    onClick={() => answer(r, 'done')}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-on-accent hover:bg-accent-strong"
+                  >
+                    <Check className="h-4 w-4" aria-hidden /> Виконано
                   </button>
-                ))}
-              </span>
+                )}
+                {r.meet_link && (
+                  <a
+                    href={r.meet_link}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => answer(r, 'ok')}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-on-accent hover:bg-accent-strong"
+                  >
+                    <Video className="h-4 w-4" aria-hidden /> Google Meet
+                  </a>
+                )}
+                <button type="button" onClick={() => answer(r, 'ok')} className="rounded-xl border border-line bg-white px-4 py-2 text-sm font-semibold hover:bg-panel">
+                  Зрозуміло
+                </button>
+                <span className="ml-auto flex items-center gap-1 text-xs text-ink-soft">
+                  Нагадати через:
+                  {SNOOZE.map((s) => (
+                    <button key={s.min} type="button" onClick={() => answer(r, 'snooze', s.min)} className="rounded-lg border border-line px-2 py-1 font-medium text-ink hover:bg-panel">
+                      {s.label}
+                    </button>
+                  ))}
+                </span>
+              </div>
+              <Link href={r.link} onClick={() => answer(r, 'ok')} className="mt-3 inline-block text-xs text-ink-soft underline">
+                {r.source === 'task' ? 'Відкрити задачу' : 'Відкрити картку кандидата'}
+              </Link>
             </div>
-            <Link href={`/tasks?edit=${t.id}`} onClick={() => answer(t, 'ok')} className="mt-3 inline-block text-xs text-ink-soft underline">
-              Відкрити задачу
-            </Link>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );

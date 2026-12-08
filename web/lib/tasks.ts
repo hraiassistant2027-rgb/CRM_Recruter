@@ -43,3 +43,13 @@ export function computeRemindAt(date: string | null, time: string | null, before
 
 // Подія для оновлення нагадувань після змін у задачах
 export const TASKS_CHANGED = 'kt-tasks-changed';
+
+const DAY = new Intl.DateTimeFormat('uk-UA', { weekday: 'short', day: 'numeric', month: 'long', timeZone: 'UTC' });
+const TIME = new Intl.DateTimeFormat('uk-UA', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Europe/Kyiv' });
+
+// «пн, 8 грудня, 12:00» — коли задача
+export function taskWhen(t: Pick<Task, 'due_date' | 'due_at'>): string | null {
+  if (!t.due_date) return null;
+  const day = DAY.format(new Date(`${t.due_date}T00:00:00Z`));
+  return t.due_at ? `${day}, ${TIME.format(new Date(t.due_at))}` : day;
+}
