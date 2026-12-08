@@ -10,18 +10,18 @@ export function WorkspaceChip({ name, greeting, code = 'kan', homehub = false }:
   const params = useSearchParams();
   // Дашборд: простір і привітання в одному рядку з пошуком і профілем
   if (pathname === '/') {
-    // Шапка простору завжди згорнута в маленький ярлик-банер зліва (як на «Моєму столі»).
-    // У вигляді «KAN + HomeHub» — два ярлики поруч, у порядку колонок.
-    const both = homehub && params.get('view') !== 'desk' && params.get('view') !== 'kan';
-    const codes = both ? [code, 'homehub'] : [code];
+    const v = params.get('view');
+    // Згортається лише на «Моєму столі»; на дашборді (KAN або KAN + HomeHub) великі шапки над кожним простором
+    const bigBanner = v !== 'desk';
+    void homehub;
     return (
       <div className="mr-auto flex min-w-0 items-center gap-5">
-        <div className="flex shrink-0 items-center gap-2">
-          {codes.map((c) => (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img key={c} src={MINI[c] ?? MINI.kan} alt={c === code ? name : 'HomeHub'} title={c === code ? name : 'HomeHub'} className="banner-mini h-14 w-auto shrink-0 select-none" draggable={false} />
-          ))}
-        </div>
+        {bigBanner ? (
+          <WorkspaceBadge name={name} large className="shrink-0" />
+        ) : (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img key="desk" src={MINI[code] ?? MINI.kan} alt={name} title={name} className="banner-mini h-14 w-auto shrink-0 select-none" draggable={false} />
+        )}
         <div className="min-w-0">
           <h1 className="truncate text-[26px] font-bold leading-tight tracking-tight text-ink">{greeting}</h1>
           <p className="truncate text-sm text-ink-soft">Короткий огляд рекрутингу</p>
