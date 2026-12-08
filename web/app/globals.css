@@ -1283,8 +1283,8 @@ html:is([data-ui='gold'], [data-ui='night'], [data-ui='emerald'], [data-ui='carb
 /* Банери просторів у темних темах: без золотої рамки, «втиснуті» в поверхню, як тиснення печатки.
    Зображення ті самі й кольорові, лише край інший (файли *-lid-dark.webp) */
 html:is([data-ui='gold'], [data-ui='night'], [data-ui='emerald'], [data-ui='carbon'], [data-ui='carbonblue']) img[src^='/banners/kan-lid'] {
-  content: url('/banners/kan-lid-dark.webp?v=1');
+  content: url('/banners/kan-lid-dark.webp?v=2');
 }
 html:is([data-ui='gold'], [data-ui='night'], [data-ui='emerald'], [data-ui='carbon'], [data-ui='carbonblue']) img[src^='/banners/homehub-lid'] {
-  content: url('/banners/homehub-lid-dark.webp?v=1');
+  content: url('/banners/homehub-lid-dark.webp?v=2');
 }
