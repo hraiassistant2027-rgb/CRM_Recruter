@@ -101,3 +101,14 @@ describe('назва файлу резюме', () => {
     expect(nameFromFileName('Workua резюме — Бухгалтер з первинної документації, помічник бухгалтера, Наталія Афонська 8809874.docx')).toBe('Афонська Наталія');
   });
 });
+
+describe('назва файлу robota.ua', () => {
+  it('ім\'я та прізвище перед id', () => {
+    expect(nameFromFileName('Інженер_кошторисник_Анжела_Мельник_id_25729848_robota_ua (1).pdf')).toBe('Мельник Анжела');
+    expect(nameFromFileName('Прораб_Петро_Іваненко_id_1234_robota_ua.docx')).toBe('Іваненко Петро');
+    expect(nameFromFileName('Mykola_Shevchenko_id_44_robota_ua.pdf')).toBe('Shevchenko Mykola');
+  });
+  it('«id 123» не потрапляє в ПІБ', () => {
+    expect(nameFromFileName('Анжела Мельник id 25729848.pdf')).toBe('Мельник Анжела');
+  });
+});
