@@ -56,7 +56,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         rows={[
           {
             key: 'stats',
-            left: <WorkspaceStats ws={curCode} current={curCode} permissions={p} compact={both} banner={HEADERS[curCode] ?? HEADERS.kan} />,
+            left: <WorkspaceStats ws={curCode} current={curCode} permissions={p} compact={both} banner={both ? (HEADERS[curCode] ?? HEADERS.kan) : undefined} />,
             right: homehub && both ? <WorkspaceStats ws="homehub" current={curCode} permissions={p} compact banner={HEADERS.homehub} /> : null,
           },
           ...(canCharts
