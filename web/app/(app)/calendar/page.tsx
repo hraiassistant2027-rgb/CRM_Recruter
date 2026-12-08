@@ -9,6 +9,8 @@ import { addDays, dateToKyiv, formatTime, kyivToDate, todayKyiv, weekStart } fro
 import { DayListButton, type DayList } from '@/components/day-list';
 import { CalendarEvent, type CalendarNote } from '@/components/calendar-event';
 import { CalendarDay } from '@/components/calendar-day';
+import { TaskWeek } from '@/components/task-week';
+import { TASK_COLUMNS, type Task } from '@/lib/tasks';
 
 export const metadata: Metadata = { title: 'Календар' };
 
@@ -51,6 +53,46 @@ function layout(items: AgendaItem[]) {
   return placed.map((p) => ({ ...p, lanes }));
 }
 
+// Перемикач «Календар зустрічей» / «Календар задач»
+function ViewSwitch({ view, week }: { view: 'meetings' | 'tasks'; week: string }) {
+  const tab = (v: 'meetings' | 'tasks', text: string) => (
+    <Link
+      href={`/calendar?week=${week}${v === 'tasks' ? '&view=tasks' : ''}`}
+      aria-current={view === v ? 'page' : undefined}
+      className={`rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${view === v ? 'bg-accent text-on-accent shadow-card' : 'text-ink-soft hover:bg-panel hover:text-ink'}`}
+    >
+      {text}
+    </Link>
+  );
+  return (
+    <div className="inline-flex gap-1 rounded-2xl bg-white p-1 shadow-card" role="tablist" aria-label="Вид календаря">
+      {tab('meetings', 'Календар зустрічей')}
+      {tab('tasks', 'Календар задач')}
+    </div>
+  );
+}
+
+function WeekNav({ week, today, href }: { week: string; today: string; href: (w: string) => string }) {
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <Link href={href(addDays(week, -7))} className="rounded-lg border border-line px-3 py-1.5 hover:bg-surface">
+        ← Попередній
+      </Link>
+      <span className="font-medium">
+        {RANGE.format(new Date(`${week}T00:00:00Z`))} — {RANGE.format(new Date(`${addDays(week, 4)}T00:00:00Z`))}
+      </span>
+      <Link href={href(addDays(week, 7))} className="rounded-lg border border-line px-3 py-1.5 hover:bg-surface">
+        Наступний →
+      </Link>
+      {week !== weekStart(today) && (
+        <Link href={href(weekStart(today))} className="underline">
+          Сьогодні
+        </Link>
+      )}
+    </div>
+  );
+}
+
 export default async function CalendarPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const session = await requirePermission('applications.read');
   const sp = await searchParams;
@@ -62,6 +104,41 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   const to = kyivToDate(addDays(week, 7), '00:00')!;
 
   const supabase = await createClient();
+
+  // «Календар задач» — особисті задачі рекрутера (бачить лише він)
+  if (one('view') === 'tasks') {
+    const { data: taskRows } = await supabase
+      .from('recruiter_tasks')
+      .select(TASK_COLUMNS)
+      .gte('due_date', week)
+      .lt('due_date', addDays(week, 7))
+      .limit(500);
+    return (
+      <>
+        <PageHeader
+          title="Календар задач"
+          description="Ваші особисті задачі з датою. Бачите лише ви."
+          actions={<ViewSwitch view="tasks" week={week} />}
+        />
+        <Card className="mb-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+            <WeekNav week={week} today={today} href={(w) => `/calendar?week=${w}&view=tasks`} />
+            <Link href="/tasks" className="rounded-xl bg-accent px-4 py-2 font-semibold text-on-accent hover:bg-accent-strong">
+              + Нова задача
+            </Link>
+          </div>
+          <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-ink-soft">
+            <span className="inline-flex items-center gap-1"><span className="inline-block h-3 w-1.5 rounded-sm bg-accent-strong" /> Заплановано</span>
+            <span className="inline-flex items-center gap-1"><span className="inline-block h-3 w-1.5 rounded-sm bg-danger" /> Прострочено</span>
+            <span className="inline-flex items-center gap-1"><span className="inline-block h-3 w-1.5 rounded-sm bg-ok" /> Виконано</span>
+            <span>Натисніть на задачу, щоб змінити її.</span>
+          </div>
+        </Card>
+        <TaskWeek week={week} today={today} tasks={(taskRows ?? []) as Task[]} />
+      </>
+    );
+  }
+
   const items = await loadAgenda(supabase, from.toISOString(), to.toISOString(), all ? undefined : session.userId);
   const { data: users } = await supabase.from('profiles').select('id, full_name');
   const nameOf = new Map(((users ?? []) as { id: string; full_name: string }[]).map((u) => [u.id, u.full_name]));
@@ -109,25 +186,14 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
 
   return (
     <>
-      <PageHeader title="Календар контактів і співбесід" description="Кожен дзвінок, співбесіда й зустріч щодо оффера — на своїй даті й годині" />
+      <PageHeader
+        title="Календар контактів і співбесід"
+        description="Кожен дзвінок, співбесіда й зустріч щодо оффера — на своїй даті й годині"
+        actions={<ViewSwitch view="meetings" week={week} />}
+      />
       <Card className="mb-4">
         <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
-          <div className="flex flex-wrap items-center gap-3">
-            <Link href={href(addDays(week, -7))} className="rounded-lg border border-line px-3 py-1.5 hover:bg-surface">
-              ← Попередній
-            </Link>
-            <span className="font-medium">
-              {RANGE.format(new Date(`${week}T00:00:00Z`))} — {RANGE.format(new Date(`${addDays(week, 4)}T00:00:00Z`))}
-            </span>
-            <Link href={href(addDays(week, 7))} className="rounded-lg border border-line px-3 py-1.5 hover:bg-surface">
-              Наступний →
-            </Link>
-            {week !== weekStart(today) && (
-              <Link href={href(weekStart(today))} className="underline">
-                Сьогодні
-              </Link>
-            )}
-          </div>
+          <WeekNav week={week} today={today} href={(w) => href(w)} />
           <div className="flex gap-3">
             <Link href={href(week, false)} className={all ? 'text-ink-soft underline' : 'font-medium underline'}>
               Мої
