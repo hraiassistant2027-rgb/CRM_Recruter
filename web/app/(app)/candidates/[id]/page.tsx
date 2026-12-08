@@ -47,7 +47,7 @@ import { INTERVIEW_COLUMNS, KIND_LABELS, RESPONSE_LABELS, STATUS_LABELS, type In
 import { dateToKyiv, formatInterviewDate, formatTime } from '@/lib/time';
 import { SyncEmailsButton } from '@/components/email-thread';
 import { Mail, MailOpen } from 'lucide-react';
-import { isFontName, repairRtfResume } from '@/lib/rtf-repair';
+import { fixPlaceholderName, isFontName, repairRtfResume } from '@/lib/rtf-repair';
 import { candidateTitle } from '@/lib/candidate-name';
 
 export const metadata: Metadata = { title: 'Картка кандидата' };
@@ -103,6 +103,9 @@ export default async function CandidatePage({
     const { data: fresh } = await supabase.from('candidates').select(CANDIDATE_COLUMNS).eq('id', id).maybeSingle<CandidateRow>();
     if (fresh) c = fresh;
   }
+  // «Без імені (файл)» — ПІБ з резюме чи назви файлу
+  const fixedName = await fixPlaceholderName(id, c.full_name).catch(() => null);
+  if (fixedName) c = { ...c, full_name: fixedName };
 
   const [docs, consents, notes, experience, education, profiles, source, customFields] = await Promise.all([
     supabase.from('documents').select('id, storage_bucket, storage_path, preview_path, source_ref, original_name, size_bytes, parse_status, created_at, uploaded_by').eq('candidate_id', id).is('deleted_at', null).order('created_at', { ascending: false }),
