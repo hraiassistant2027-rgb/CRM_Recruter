@@ -1046,3 +1046,94 @@ html[data-ui='neo'] .grid > :is(.rounded-2xl, .rounded-xl.bg-white):not(:has(dia
 html[data-ui='neo'] tbody tr:hover {
   background-color: rgb(255 255 255 / 0.45);
 }
+
+/* «Неоморфізм» на «Моєму столі»: опуклі кільце плану, смуги воронки і діаграма джерел,
+   з рухом при наведенні (як у перемикачі «Мій стіл / KAN Talent / KAN + HomeHub») */
+html[data-ui='neo'] :is(.desk-dial, .desk-donut) {
+  padding: 6px;
+  overflow: visible;
+  background-image: var(--neo-convex);
+  box-shadow: var(--neo-raise);
+  transition:
+    transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.25s ease;
+}
+html[data-ui='neo'] .desk-dial .dial-track {
+  stroke: var(--color-field);
+  filter: drop-shadow(1px 1px 1.5px var(--neo-dark)) drop-shadow(-1px -1px 1.5px var(--neo-light));
+}
+html[data-ui='neo'] .desk-dial .dial-arc {
+  filter: drop-shadow(1.5px 2px 2px color-mix(in srgb, var(--color-accent) 55%, transparent));
+}
+html[data-ui='neo'] .group:hover .desk-dial,
+html[data-ui='neo'] .desk-donut:hover {
+  transform: rotate(-90deg) scale(1.06);
+  box-shadow: var(--neo-raise-hover);
+}
+html[data-ui='neo'] .desk-donut circle {
+  filter: drop-shadow(1.5px 2px 2px var(--neo-dark));
+  transition: stroke-width 0.2s ease;
+}
+html[data-ui='neo'] .desk-donut circle:hover {
+  stroke-width: 27;
+}
+
+/* Воронка: втиснуті доріжки, опуклі помаранчеві смуги; рядок «оживає» при наведенні */
+html[data-ui='neo'] .funnel-track {
+  overflow: visible;
+  background-image: none;
+  background-color: var(--color-field);
+  box-shadow: var(--neo-inset);
+}
+html[data-ui='neo'] .funnel-bar {
+  background: var(--neo-orange) !important;
+  box-shadow: 3px 4px 9px color-mix(in srgb, var(--color-accent) 45%, transparent), inset 0 1px 0 rgb(255 255 255 / 0.5);
+  transform-origin: left center;
+  transition:
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.22s ease,
+    filter 0.22s ease;
+}
+html[data-ui='neo'] .funnel-row > span:first-child {
+  transition: transform 0.2s ease, color 0.2s ease;
+}
+html[data-ui='neo'] .funnel-row:hover .funnel-bar {
+  transform: translateY(-2px) scaleY(1.08);
+  filter: brightness(1.05);
+  box-shadow: 5px 7px 14px color-mix(in srgb, var(--color-accent) 55%, transparent), inset 0 1px 0 rgb(255 255 255 / 0.55);
+}
+html[data-ui='neo'] .funnel-row:hover > span:first-child {
+  transform: translateX(3px);
+  color: var(--color-ink);
+}
+
+/* Легенда джерел: пункти — «кнопочки», що підіймаються при наведенні */
+html[data-ui='neo'] .donut-legend {
+  margin-block: 0;
+}
+html[data-ui='neo'] .donut-legend li {
+  border-radius: 9999px;
+  padding: 0.3rem 0.75rem;
+  background-image: var(--neo-convex);
+  box-shadow: 3px 3px 7px var(--neo-dark), -3px -3px 7px var(--neo-light);
+  transition:
+    transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.2s ease;
+}
+html[data-ui='neo'] .donut-legend li:hover {
+  transform: translateY(-2px) scale(1.02);
+  box-shadow: var(--neo-raise-hover);
+}
+
+/* Перемикач вигляду головної: неактивні кнопки теж підіймаються при наведенні */
+html[data-ui='neo'] nav[aria-label='Вигляд головної сторінки'] a:not(.bg-accent) {
+  transition:
+    transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.2s ease,
+    background-color 0.2s ease;
+}
+html[data-ui='neo'] nav[aria-label='Вигляд головної сторінки'] a:not(.bg-accent):hover {
+  background-image: var(--neo-convex);
+  box-shadow: var(--neo-raise);
+  transform: translateY(-1px) scale(1.03);
+}
