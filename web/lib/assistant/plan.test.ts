@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanPlan, isReplayable, isRiskyLabel, normalizePhrase, ruleCommand, similarity, stripName } from './plan';
+import { afterWakeWord, bestMatchScore, cleanPlan, isReplayable, isRiskyLabel, normalizePhrase, ruleCommand, similarity, stripName } from './plan';
 
 const menu = [
   { label: 'База кандидатів', href: '/candidates' },
@@ -74,5 +74,25 @@ describe('cleanPlan', () => {
       { type: 'create_task', body: 'Передзвонити', date: '2026-12-10', time: '10:00', remind: 15 },
     ]);
     expect(p.confirm).toBeNull();
+  });
+});
+
+describe('слово «Кіра»', () => {
+  it('виділяє команду після імені', () => {
+    expect(afterWakeWord('Кіра, відкрий календар')).toBe('відкрий календар');
+    expect(afterWakeWord('ну кіра знайди Олену')).toBe('знайди Олену');
+    expect(afterWakeWord('Кіра')).toBe('');
+    expect(afterWakeWord('відкрий календар')).toBeNull();
+    expect(afterWakeWord('Кірання')).toBeNull();
+  });
+});
+
+describe('етапи і вакансії', () => {
+  it('«співбесіда» — перший етап співбесіди', () => {
+    const stages = ['Перший контакт', 'Співбесіда з рекрутером', 'Співбесіда з керівником', 'Повторна співбесіда'];
+    const best = (q: string) => stages.map((n) => ({ n, s: bestMatchScore(q, n) })).sort((a, b) => b.s - a.s)[0].n;
+    expect(best('співбесіду з керівником')).toBe('Співбесіда з керівником');
+    expect(best('повторну співбесіду')).toBe('Повторна співбесіда');
+    expect(bestMatchScore('бухгалтер', 'Бухгалтер (тест категорій)')).toBeGreaterThanOrEqual(6);
   });
 });

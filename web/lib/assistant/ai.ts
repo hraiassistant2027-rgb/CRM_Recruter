@@ -37,7 +37,9 @@ Actions (the "steps" array, executed in order):
 - search {query, open}: find candidates/vacancies across the CRM by name, phone, position or skill. open="candidate" opens the best candidate match, "vacancy" the best vacancy, "any" decides by itself (if exactly one hit it opens it, otherwise it shows the list).
 - create_task {body, date, time, remind}: the recruiter's personal task/reminder. date YYYY-MM-DD and time HH:MM in Kyiv time (resolve "завтра", "в п'ятницю", "через 2 години"); remind = minutes before (0 = at the time); null when not said. If a time is said, remind defaults to 15 unless they say otherwise.
 - add_note {candidate, body, key}: note on a candidate. candidate = the name; leave null to use the candidate open on the current page. key=true when they say it is key/important information.
-- move_stage {candidate, vacancy, stage, comment}: move a candidate to a pipeline stage (stage name as said, e.g. "співбесіда", "офер", "відмова"). candidate null = the one on the current page; vacancy null = their only/most recent vacancy.
+- add_to_vacancy {candidate, vacancy}: add a candidate to a vacancy (start of its pipeline). candidate null = the one on the current page. vacancy = the title as said (or from the recruiter's aliases).
+- move_stage {candidate, vacancy, stage, comment, date, time, duration, online, reason}: move a candidate to a pipeline stage (stage name as said, e.g. "співбесіда з рекрутером", "співбесіда з керівником", "поліграф", "офер", "працевлаштований", "відмова"). candidate null = the one on the current page; vacancy null = their only/most recent vacancy. Interview, polygraph, offer and start-of-work stages need a scheduled date and time: use this step to schedule an interview ("признач співбесіду на 10 число о 11" → stage "співбесіда", date, time); duration in minutes (default null = 60); online=true for Google Meet / онлайн. If the date or time is missing for such a stage, ask for it in "say" instead. For "відмова"/"кандидат відмовився" put the reason as said in "reason".
+- If one command needs several actions (e.g. "додай Олену у вакансію бухгалтер і признач співбесіду на 10 о 14"), return all steps in order.
 - remember {phrase, meaning}: when the recruiter teaches you a word ("запам'ятай: закупівельник — це вакансія Менеджер з закупівель") or when you resolve a personal nickname they used for a vacancy/candidate/page, save it.
 - say {text}: answer a question from what is on the screen (e.g. "скільки кандидатів на етапі співбесіди?"). Do not invent data you cannot see.
 
@@ -56,7 +58,7 @@ const STEP_JSON = {
   type: 'object',
   additionalProperties: false,
   properties: {
-    type: { type: 'string', enum: ['navigate', 'back', 'scroll', 'click', 'fill', 'search', 'create_task', 'add_note', 'move_stage', 'remember', 'say'] },
+    type: { type: 'string', enum: ['navigate', 'back', 'scroll', 'click', 'fill', 'search', 'create_task', 'add_note', 'add_to_vacancy', 'move_stage', 'remember', 'say'] },
     href: nullable('string'),
     dir: { type: ['string', 'null'], enum: ['up', 'down', 'top', 'bottom', null] },
     ref: nullable('string'),
@@ -73,11 +75,14 @@ const STEP_JSON = {
     vacancy: nullable('string'),
     stage: nullable('string'),
     comment: nullable('string'),
+    duration: nullable('integer'),
+    online: nullable('boolean'),
+    reason: nullable('string'),
     key: nullable('boolean'),
     phrase: nullable('string'),
     meaning: nullable('string'),
   },
-  required: ['type', 'href', 'dir', 'ref', 'label', 'text', 'submit', 'query', 'open', 'body', 'date', 'time', 'remind', 'candidate', 'vacancy', 'stage', 'comment', 'key', 'phrase', 'meaning'],
+  required: ['type', 'href', 'dir', 'ref', 'label', 'text', 'submit', 'query', 'open', 'body', 'date', 'time', 'remind', 'candidate', 'vacancy', 'stage', 'comment', 'duration', 'online', 'reason', 'key', 'phrase', 'meaning'],
 };
 
 const PLAN_JSON = {

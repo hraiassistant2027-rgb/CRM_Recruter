@@ -8,6 +8,7 @@ import {
   isReplayable,
   normalizePhrase,
   planSchema,
+  bestMatchScore,
   ruleCommand,
   similarity,
   stepSchema,
@@ -20,6 +21,8 @@ import { quickSearch, type QuickResult } from './search-actions';
 import { createTask } from './tasks/actions';
 import { addQuickNote } from './pipeline/actions';
 import { moveApplication } from './vacancies/actions';
+import { insertApplication } from '@/lib/applications';
+import { revalidatePath } from 'next/cache';
 
 type Supa = Awaited<ReturnType<typeof createClient>>;
 
@@ -138,6 +141,19 @@ async function resolveCandidate(name: string | null | undefined, path: string): 
   return { id: r.candidates[0].id, name: r.candidates[0].name };
 }
 
+async function resolveVacancy(supabase: Supa, name: string): Promise<{ id?: string; title?: string; error?: string }> {
+  const { data } = await supabase.from('vacancies').select('id, title, status').is('deleted_at', null).limit(500);
+  const rows = (data ?? []) as { id: string; title: string; status: string }[];
+  const open = (s: string) => ['open', 'on_hold', 'draft'].includes(s);
+  const best = rows
+    .map((v) => ({ v, s: bestMatchScore(name, v.title) + (open(v.status) ? 0.5 : 0) }))
+    .sort((a, b) => b.s - a.s);
+  if (!best.length || best[0].s < 6) return { error: `Не знайшла вакансію «${name}».` };
+  if (best[1] && best[1].s === best[0].s && best[1].v.title !== best[0].v.title)
+    return { error: `Знайшла кілька вакансій: ${best.slice(0, 3).map((b) => b.v.title).join(', ')}. Уточніть, яку саме.` };
+  return { id: best[0].v.id, title: best[0].v.title };
+}
+
 export type StepResult = {
   ok?: boolean;
   say?: string;
@@ -147,7 +163,7 @@ export type StepResult = {
 };
 
 export async function runAssistantStep(stepIn: Step, path: string): Promise<StepResult> {
-  await requireSession();
+  const session = await requireSession();
   const parsed = stepSchema.safeParse(stepIn);
   if (!parsed.success) return { error: 'Невірна команда' };
   const step = parsed.data;
@@ -183,6 +199,20 @@ export async function runAssistantStep(stepIn: Step, path: string): Promise<Step
       const r = await addQuickNote(c.id, null, step.body, step.key === true);
       return r.error ? { error: r.error } : { ok: true };
     }
+    case 'add_to_vacancy': {
+      const c = await resolveCandidate(step.candidate, path);
+      if (!c.id) return { error: c.error };
+      const v = await resolveVacancy(supabase, step.vacancy);
+      if (!v.id) return { error: v.error };
+      const { data: existing } = await supabase.from('applications').select('id').eq('candidate_id', c.id).eq('vacancy_id', v.id).is('deleted_at', null).maybeSingle();
+      if (existing) return { ok: true, say: `Кандидат уже у вакансії «${v.title}».` };
+      const r = await insertApplication(supabase, v.id, c.id);
+      if (r.error) return { error: r.error };
+      revalidatePath(`/vacancies/${v.id}`);
+      revalidatePath(`/candidates/${c.id}`);
+      revalidatePath('/pipeline');
+      return { ok: true, say: `Додала${c.name ? ` ${c.name}` : ''} у вакансію «${v.title}».` };
+    }
     case 'move_stage': {
       const c = await resolveCandidate(step.candidate, path);
       if (!c.id) return { error: c.error };
@@ -195,10 +225,10 @@ export async function runAssistantStep(stepIn: Step, path: string): Promise<Step
       if (error) return { error: translateError(error) };
       type App = { id: string; stage_id: string; vacancies: { id: string; title: string; pipeline_id: string } };
       let list = (apps ?? []) as unknown as App[];
-      if (!list.length) return { error: 'Кандидат ще не доданий у жодну вакансію.' };
+      if (!list.length) return { error: 'Кандидат ще не доданий у жодну вакансію. Скажіть, у яку додати.' };
       if (step.vacancy) {
-        const best = list.map((a) => ({ a, s: similarity(step.vacancy!, a.vacancies.title) })).sort((x, y) => y.s - x.s)[0];
-        if (!best || best.s < 0.3) return { error: `Не знайшла вакансію «${step.vacancy}» у цього кандидата.` };
+        const best = list.map((a) => ({ a, s: bestMatchScore(step.vacancy!, a.vacancies.title) })).sort((x, y) => y.s - x.s)[0];
+        if (!best || best.s < 5) return { error: `Кандидат не у вакансії «${step.vacancy}». Спершу додайте його туди.` };
         list = [best.a];
       } else if (list.length > 1) {
         // На сторінці вакансії — беремо саме її
@@ -209,18 +239,41 @@ export async function runAssistantStep(stepIn: Step, path: string): Promise<Step
       const app = list[0];
       const { data: stages } = await supabase
         .from('pipeline_stages')
-        .select('id, name')
+        .select('id, name, kind, contact_kind')
         .eq('pipeline_id', app.vacancies.pipeline_id)
         .eq('is_active', true)
         .order('sort_order');
-      const best = ((stages ?? []) as { id: string; name: string }[])
-        .map((s) => ({ s, score: similarity(step.stage, s.name) }))
-        .sort((x, y) => y.score - x.score)[0];
-      if (!best || best.score < 0.5) return { error: `Не знайшла етап «${step.stage}».` };
-      if (best.s.id === app.stage_id) return { ok: true, say: `Кандидат уже на етапі «${best.s.name}».` };
-      const r = await moveApplication({ applicationId: app.id, stageId: best.s.id, comment: step.comment ?? null });
+      type Stage = { id: string; name: string; kind: string; contact_kind: string | null };
+      const all = (stages ?? []) as Stage[];
+      let best = all.map((s) => ({ s, score: bestMatchScore(step.stage, s.name) })).sort((x, y) => y.score - x.score)[0];
+      // «Співбесіда» без уточнення — перший етап співбесіди з датою
+      if ((!best || best.score < 6) && /співбес|інтерв/i.test(step.stage)) {
+        const first = all.find((s) => s.contact_kind === 'phone' || s.contact_kind === 'manager');
+        if (first) best = { s: first, score: 10 };
+      }
+      if (!best || best.score < 6) return { error: `Не знайшла етап «${step.stage}».` };
+      const stage = best.s;
+      if (stage.id === app.stage_id) return { ok: true, say: `Кандидат уже на етапі «${stage.name}».` };
+
+      let contact: Parameters<typeof moveApplication>[0]['contact'] = null;
+      if (stage.contact_kind) {
+        if (!step.date || !step.time) return { error: `Для етапу «${stage.name}» скажіть дату і час, наприклад: «на 10 грудня о 14:00».` };
+        const { data: g } = await supabase.from('email_accounts').select('status').eq('user_id', session.userId).maybeSingle();
+        contact = { date: step.date, time: step.time, duration: step.duration ?? 60, location: null, meet: step.online === true, google: g?.status === 'active', inviteCandidate: false };
+      }
+      let reasonId: string | null = null;
+      if (stage.kind === 'rejected' || stage.kind === 'withdrawn') {
+        const { data: reasons } = await supabase.from('rejection_reasons').select('id, name').eq('is_active', true).eq('side', stage.kind === 'withdrawn' ? 'candidate' : 'company');
+        const rs = (reasons ?? []) as { id: string; name: string }[];
+        const r = step.reason ? rs.map((x) => ({ x, s: bestMatchScore(step.reason!, x.name) })).sort((a, b) => b.s - a.s)[0] : null;
+        reasonId = (r && r.s >= 5 ? r.x : rs.find((x) => /інша/i.test(x.name)))?.id ?? null;
+        if (!reasonId) return { error: 'Скажіть причину відмови.' };
+      }
+      const comment = [step.comment, step.reason && stage.kind !== 'open' ? `Причина: ${step.reason}` : null].filter(Boolean).join('. ') || null;
+      const r = await moveApplication({ applicationId: app.id, stageId: stage.id, reasonId, comment, contact });
       if (r.error) return { error: r.error };
-      return { ok: true, say: `Перемістила на етап «${best.s.name}» (${app.vacancies.title}).` };
+      const when = contact ? ` на ${step.date!.slice(8, 10)}.${step.date!.slice(5, 7)} о ${step.time}` : '';
+      return { ok: true, say: `${stage.name}${when} — готово (${app.vacancies.title}).${r.ok && r.ok !== 'Етап змінено.' ? ` ${r.ok.replace('Етап змінено.', '').trim()}` : ''}`.trim() };
     }
     case 'remember': {
       const { error } = await supabase.rpc('assistant_remember', {
@@ -248,7 +301,8 @@ function describe(steps: Step[], say: string): string {
       case 'search': return `пошук «${s.query}»`;
       case 'create_task': return `задача «${s.body.slice(0, 60)}»${s.date ? ` на ${s.date}${s.time ? ` ${s.time}` : ''}` : ''}`;
       case 'add_note': return `нотатка${s.candidate ? ` для ${s.candidate}` : ''}`;
-      case 'move_stage': return `етап «${s.stage}»${s.candidate ? ` для ${s.candidate}` : ''}${s.vacancy ? ` (${s.vacancy})` : ''}`;
+      case 'add_to_vacancy': return `у вакансію «${s.vacancy}»${s.candidate ? ` — ${s.candidate}` : ''}`;
+      case 'move_stage': return `етап «${s.stage}»${s.candidate ? ` для ${s.candidate}` : ''}${s.vacancy ? ` (${s.vacancy})` : ''}${s.date ? ` ${s.date} ${s.time ?? ''}` : ''}`;
       case 'remember': return `запам'ятати «${s.phrase}»`;
       case 'say': return 'відповідь';
     }

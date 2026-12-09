@@ -43,7 +43,20 @@ export const stepSchema = z.discriminatedUnion('type', [
     remind: z.number().int().min(0).max(10080).optional().nullable(),
   }),
   z.object({ type: z.literal('add_note'), candidate: optStr(200), body: str(5000), key: z.boolean().optional().nullable() }),
-  z.object({ type: z.literal('move_stage'), candidate: optStr(200), vacancy: optStr(200), stage: str(100), comment: optStr(1000) }),
+  z.object({ type: z.literal('add_to_vacancy'), candidate: optStr(200), vacancy: str(200) }),
+  z.object({
+    type: z.literal('move_stage'),
+    candidate: optStr(200),
+    vacancy: optStr(200),
+    stage: str(100),
+    comment: optStr(1000),
+    // Для етапів із запланованим контактом (співбесіда, поліграф, офер, вихід)
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().nullable(),
+    time: z.string().regex(/^\d{1,2}:\d{2}$/).optional().nullable(),
+    duration: z.number().int().min(5).max(480).optional().nullable(),
+    online: z.boolean().optional().nullable(),
+    reason: optStr(200), // причина відмови
+  }),
   z.object({ type: z.literal('remember'), phrase: str(300), meaning: str(500) }),
   z.object({ type: z.literal('say'), text: str(1000) }),
 ]);
@@ -76,7 +89,7 @@ export function cleanPlan(raw: unknown): Plan {
 }
 
 // Кроки, що виконуються на сервері (з правами користувача, RLS)
-export const SERVER_STEPS = new Set<Step['type']>(['search', 'create_task', 'add_note', 'move_stage', 'remember']);
+export const SERVER_STEPS = new Set<Step['type']>(['search', 'create_task', 'add_note', 'add_to_vacancy', 'move_stage', 'remember']);
 
 // Небезпечні або «зовнішні» дії — лише після підтвердження
 const RISKY = /видал|delete|кошик|надісл|надіш|відправ|send|архів|скасув|відхил|звільн|вийти|sign ?out|заблок|очист|стерти|remove|прибра/i;
@@ -87,6 +100,13 @@ export function isRiskyLabel(label: string | null | undefined): boolean {
 // «Кіра, відкрий календар» — звертання по імені прибираємо
 export function stripName(s: string): string {
   return s.replace(/^\s*(кіра|кира|kira|кіро|кірa)[\s,.:!-]+/i, '').trim();
+}
+
+// «Кіра, відкрий календар» → «відкрий календар»; просто «Кіра» → ''; без імені → null
+const WAKE = /(?:^|\s)(?:кіра|кира|kira|кіро|кіру|кірa|кірo)(?=$|[\s,.!?:])[\s,.!?:]*(.*)$/i;
+export function afterWakeWord(text: string): string | null {
+  const m = text.match(WAKE);
+  return m ? m[1].trim() : null;
 }
 
 // Фраза для пам'яті: без регістру, розділових знаків і зайвих пробілів
@@ -130,6 +150,10 @@ export function similarity(a: string, b: string): number {
   if (!wa.length || !wb.length) return 0;
   const hit = wa.filter((w) => wb.some((x) => x.startsWith(w) || w.startsWith(x))).length;
   return hit / Math.max(wa.length, wb.length);
+}
+
+export function bestMatchScore(target: string, label: string): number {
+  return coverage(target, label) * 10 + similarity(target, label);
 }
 
 // Частка слів команди, знайдених у назві (з урахуванням відмінків)
