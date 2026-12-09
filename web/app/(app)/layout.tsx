@@ -20,6 +20,8 @@ import { HeaderDashboardSwitch } from '@/components/dashboard-switch';
 import { isDeskFirst } from '@/lib/dashboard-view';
 import { Suspense } from 'react';
 import { TaskReminders } from '@/components/task-reminders';
+import { PushSync } from '@/components/push-setup';
+import { pushConfigured, vapidKeys } from '@/lib/push';
 import { UI_COOKIE, uiThemeOf } from '@/lib/ui-theme';
 
 export const dynamic = 'force-dynamic';
@@ -46,6 +48,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       {can(session.permissions, 'candidates.create') && <JobBoardAutoSync />}
       <CommandPalette />
       <TaskReminders />
+      <PushSync vapidKey={pushConfigured() ? vapidKeys().publicKey : null} />
       <Sidebar
         items={menu}
         workspace={ws}

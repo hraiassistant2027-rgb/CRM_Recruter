@@ -8,6 +8,8 @@ import { Alert } from '@/components/ui';
 import { DisconnectGoogleButton } from '@/components/google-connection';
 import { googleConfigured } from '@/lib/google';
 import { formatDate } from '@/lib/candidates';
+import { PushSettings } from '@/components/push-setup';
+import { pushConfigured, vapidKeys } from '@/lib/push';
 
 const GOOGLE_NOTICES: Record<string, { kind: 'success' | 'error' | 'info'; text: string }> = {
   connected: { kind: 'success', text: 'Google-акаунт підключено. Тепер можна надсилати листи кандидатам з картки.' },
@@ -53,6 +55,14 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
           <ProfileForm fullName={session.profile.full_name} phone={session.profile.phone} />
         </Card>
         <div className="space-y-6">
+          <Card>
+            <h2 className="mb-1 text-lg font-bold tracking-tight">Сповіщення на телефон і комп'ютер</h2>
+            <p className="mb-3 text-xs text-ink-soft">
+              Нагадування про задачі, співбесіди й дзвінки приходитимуть, навіть коли CRM закрита: дзвінок — за 5 хв, зустріч — за 15 хв, задача — у вказаний час.
+              Вмикається окремо на кожному пристрої.
+            </p>
+            <PushSettings vapidKey={pushConfigured() ? vapidKeys().publicKey : null} />
+          </Card>
           <Card>
             <h2 className="mb-3 text-lg font-bold tracking-tight">Доступ</h2>
             <p className="mb-2 flex flex-wrap gap-1">
