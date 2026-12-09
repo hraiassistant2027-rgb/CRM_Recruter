@@ -23,6 +23,7 @@ import { TaskReminders } from '@/components/task-reminders';
 import { PushSync } from '@/components/push-setup';
 import { pushConfigured, vapidKeys } from '@/lib/push';
 import { UI_COOKIE, uiThemeOf } from '@/lib/ui-theme';
+import { VoiceAssistant } from '@/components/voice-assistant';
 
 export const dynamic = 'force-dynamic';
 
@@ -49,6 +50,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <CommandPalette />
       <TaskReminders />
       <PushSync vapidKey={pushConfigured() ? vapidKeys().publicKey : null} />
+      <VoiceAssistant menu={menu.map((m) => ({ label: m.name, href: m.href }))} />
       <Sidebar
         items={menu}
         workspace={ws}

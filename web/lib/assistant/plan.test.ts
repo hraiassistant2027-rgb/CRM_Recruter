@@ -1,0 +1,78 @@
+import { describe, expect, it } from 'vitest';
+import { cleanPlan, isReplayable, isRiskyLabel, normalizePhrase, ruleCommand, similarity, stripName } from './plan';
+
+const menu = [
+  { label: 'База кандидатів', href: '/candidates' },
+  { label: 'Перспективні кандидати', href: '/talent-pool' },
+  { label: 'Мої задачі', href: '/tasks' },
+  { label: 'Календар', href: '/calendar' },
+  { label: 'Воронка рекрутингу', href: '/pipeline' },
+  { label: 'Звіти та аналітика', href: '/reports' },
+];
+
+describe('normalizePhrase', () => {
+  it('прибирає регістр, розділові знаки і звертання', () => {
+    expect(normalizePhrase('Кіра, Відкрий   КАЛЕНДАР!')).toBe('відкрий календар');
+    expect(stripName('KIRA відкрий задачі')).toBe('відкрий задачі');
+  });
+});
+
+describe('ruleCommand', () => {
+  it('переходить у розділ меню з урахуванням відмінків', () => {
+    expect(ruleCommand('відкрий календар', { menu })?.steps).toEqual([{ type: 'navigate', href: '/calendar' }]);
+    expect(ruleCommand('перейди в мої задачі', { menu })?.steps).toEqual([{ type: 'navigate', href: '/tasks' }]);
+    expect(ruleCommand('покажи кандидатів', { menu })?.steps).toEqual([{ type: 'navigate', href: '/candidates' }]);
+    expect(ruleCommand('відкрий воронку', { menu })?.steps).toEqual([{ type: 'navigate', href: '/pipeline' }]);
+    expect(ruleCommand('відкрий перспективних кандидатів', { menu })?.steps).toEqual([{ type: 'navigate', href: '/talent-pool' }]);
+    expect(ruleCommand('покажи аналітику', { menu })?.steps).toEqual([{ type: 'navigate', href: '/reports' }]);
+    expect(ruleCommand('Календар', { menu })?.steps).toEqual([{ type: 'navigate', href: '/calendar' }]);
+  });
+  it('назад, прокрутка, пошук', () => {
+    expect(ruleCommand('назад', { menu })?.steps[0]).toEqual({ type: 'back' });
+    expect(ruleCommand('прокрути вниз', { menu })?.steps[0]).toEqual({ type: 'scroll', dir: 'down' });
+    expect(ruleCommand('знайди Мельник Анжелу', { menu })?.steps[0]).toEqual({ type: 'search', query: 'Мельник Анжелу', open: 'any' });
+    expect(ruleCommand('знайди вакансію зварник', { menu })?.steps[0]).toEqual({ type: 'search', query: 'зварник', open: 'vacancy' });
+  });
+  it('незнайоме — віддає AI', () => {
+    expect(ruleCommand('відкрий Мельник Анжелу', { menu })).toBeNull();
+    expect(ruleCommand('створи задачу на завтра', { menu })).toBeNull();
+  });
+});
+
+describe('навчання і безпека', () => {
+  it('миттєво повторює лише стабільні команди', () => {
+    expect(isReplayable([{ type: 'navigate', href: '/tasks' }])).toBe(true);
+    expect(isReplayable([{ type: 'click', label: 'Нова задача' }])).toBe(true);
+    expect(isReplayable([{ type: 'click', label: 'Видалити' }])).toBe(false);
+    expect(isReplayable([{ type: 'create_task', body: 'Передзвонити' }])).toBe(false);
+  });
+  it('впізнає небезпечні кнопки', () => {
+    expect(isRiskyLabel('Видалити кандидата')).toBe(true);
+    expect(isRiskyLabel('Надіслати лист')).toBe(true);
+    expect(isRiskyLabel('Зберегти')).toBe(false);
+  });
+  it('схожість назв', () => {
+    expect(similarity('співбесіду', 'Співбесіда з рекрутером')).toBeGreaterThanOrEqual(0.5);
+    expect(similarity('офер', 'Співбесіда')).toBe(0);
+  });
+});
+
+describe('cleanPlan', () => {
+  it('прибирає null і відкидає невалідні кроки', () => {
+    const p = cleanPlan({
+      say: 'Готово',
+      confirm: null,
+      continue: false,
+      steps: [
+        { type: 'navigate', href: '/tasks', ref: null, label: null },
+        { type: 'navigate', href: 'https://evil.example' },
+        { type: 'create_task', body: 'Передзвонити', date: '2026-12-10', time: '10:00', remind: 15, candidate: null },
+      ],
+    });
+    expect(p.steps).toEqual([
+      { type: 'navigate', href: '/tasks' },
+      { type: 'create_task', body: 'Передзвонити', date: '2026-12-10', time: '10:00', remind: 15 },
+    ]);
+    expect(p.confirm).toBeNull();
+  });
+});
