@@ -224,8 +224,10 @@ export function HrHandoffList({
         <InfoStrip tone="warn">Кадровиків ще не додано: Налаштування → Довідники → Кадровики.</InfoStrip>
       ) : (
         <InfoStrip>
-          Оберіть кандидата — <span className="md:hidden">нижче</span>
-          <span className="max-md:hidden">праворуч</span> відкриється його заявка для IT
+          <span>
+            Оберіть кандидата — <span className="md:hidden">нижче</span>
+            <span className="max-md:hidden">праворуч</span> відкриється його заявка для IT
+          </span>
         </InfoStrip>
       )}
       <PairPager
