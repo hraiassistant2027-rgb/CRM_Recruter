@@ -27,9 +27,12 @@ export type SessionContext = {
 export const requireSession = cache(async (): Promise<SessionContext> => {
   const supabase = await createClient();
 
-  const { data: userData } = await supabase.auth.getUser();
-  const user = userData.user;
-  if (!user) redirect('/login');
+  // getClaims перевіряє підпис токена локально (без запиту до сервера авторизації, якщо проєкт
+  // використовує асиметричні ключі); інакше сам звертається до сервера, як getUser
+  const { data: claimsData } = await supabase.auth.getClaims();
+  const userId = claimsData?.claims?.sub;
+  if (!userId) redirect('/login');
+  const user = { id: userId };
 
   // Профіль бачать лише активні користувачі (RLS), тож заблокований отримає null
   const { data: profile } = await supabase
