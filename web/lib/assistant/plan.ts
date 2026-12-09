@@ -57,6 +57,13 @@ export const stepSchema = z.discriminatedUnion('type', [
     online: z.boolean().optional().nullable(),
     reason: optStr(200), // причина відмови
   }),
+  z.object({
+    type: z.literal('edit_candidate'),
+    candidate: optStr(200),
+    field: z.enum(['full_name', 'phone', 'email', 'city', 'current_position', 'linkedin_url', 'desired_salary', 'experience_years', 'available_from', 'skills', 'summary']),
+    value: z.string().trim().max(2000),
+  }),
+  z.object({ type: z.literal('send_email'), candidate: optStr(200), purpose: optStr(300) }),
   z.object({ type: z.literal('remember'), phrase: str(300), meaning: str(500) }),
   z.object({ type: z.literal('say'), text: str(1000) }),
 ]);
@@ -88,8 +95,24 @@ export function cleanPlan(raw: unknown): Plan {
   });
 }
 
+// Відповідь AI (текст + виклики інструментів по черзі) → план. Назва інструмента = тип кроку,
+// крім службових: ask_confirmation (питання «так/ні») і look_again (подивитись на нову сторінку і продовжити).
+export function planFromToolCalls(text: string, calls: { name: string; input: unknown }[]): Plan {
+  let confirm: string | null = null;
+  let cont = false;
+  const steps: unknown[] = [];
+  for (const c of calls) {
+    const input = (c.input && typeof c.input === 'object' ? c.input : {}) as Record<string, unknown>;
+    if (c.name === 'ask_confirmation') confirm = typeof input.question === 'string' ? input.question : 'Підтверджуєте?';
+    else if (c.name === 'look_again') cont = true;
+    else if (c.name === 'go_back') steps.push({ type: 'back' });
+    else steps.push({ ...input, type: c.name });
+  }
+  return cleanPlan({ say: text.trim(), steps, confirm, continue: cont });
+}
+
 // Кроки, що виконуються на сервері (з правами користувача, RLS)
-export const SERVER_STEPS = new Set<Step['type']>(['search', 'create_task', 'add_note', 'add_to_vacancy', 'move_stage', 'remember']);
+export const SERVER_STEPS = new Set<Step['type']>(['search', 'create_task', 'add_note', 'add_to_vacancy', 'move_stage', 'edit_candidate', 'send_email', 'remember']);
 
 // Небезпечні або «зовнішні» дії — лише після підтвердження
 const RISKY = /видал|delete|кошик|надісл|надіш|відправ|send|архів|скасув|відхил|звільн|вийти|sign ?out|заблок|очист|стерти|remove|прибра/i;
@@ -185,9 +208,17 @@ const SCROLL: [RegExp, 'up' | 'down' | 'top' | 'bottom'][] = [
   [/^(в кінець|до кінця|на кінець)( сторінки)?$/, 'bottom'],
 ];
 
+// Складена команда («знайди … і додай у вакансію …») — завжди для AI, правила її не розберуть
+const COMPOUND = /(^|\s)(і|й|та|а потім|потім|після цього|and)\s|[,;]|(^|\s)(додай|признач|перемісти|переведи|створи|зміни|напиши|надішли|видали|постав)(\s|$)/iu;
+
+export function isCompound(text: string): boolean {
+  return COMPOUND.test(stripName(text).replace(/^[^\s]+\s/, ' '));
+}
+
 export function ruleCommand(text: string, ctx: Pick<PageContext, 'menu'>): Plan | null {
   const t = normalizePhrase(text);
   if (!t) return null;
+  if (isCompound(text)) return null;
   if (/^(назад|повернись|поверни назад|крок назад)$/.test(t)) return { say: 'Повертаюсь назад', steps: [{ type: 'back' }] };
   for (const [re, dir] of SCROLL) if (re.test(t)) return { say: '', steps: [{ type: 'scroll', dir }] };
   if (/^(головна|на головну|додому|мій стіл|на мій стіл)$/.test(t)) return { say: 'Головна', steps: [{ type: 'navigate', href: '/' }] };

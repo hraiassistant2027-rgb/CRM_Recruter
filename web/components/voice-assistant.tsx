@@ -2,11 +2,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Loader2, Mic, Send, Sparkles, Square, Volume2, VolumeX, X } from 'lucide-react';
+import { Loader2, Mic, Send, Square, Volume2, VolumeX, X } from 'lucide-react';
 import { interpretCommand, learnCommand, runAssistantStep } from '@/app/(app)/assistant-actions';
 import { ASSISTANT_NAME, SERVER_STEPS, afterWakeWord, isRiskyLabel, type Plan, type Step } from '@/lib/assistant/plan';
 import { clickElement, collectPage, elementLabel, fillElement, findElement, scrollPage } from '@/lib/assistant/dom';
 import { TASKS_CHANGED } from '@/lib/tasks';
+import { KiraFace } from '@/components/kira-face';
 
 // Мінімальні типи Web Speech API (у стандартних типах TypeScript їх немає)
 type SpeechResult = { isFinal: boolean; 0: { transcript: string } };
@@ -148,7 +149,7 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
 
   const say = useCallback((text: string) => {
     setReply(text);
-    if (viaVoice.current && text) {
+    if (text) {
       setSpeaking(true);
       speak(text, mutedRef.current, () => setSpeaking(false));
     }
@@ -157,7 +158,7 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
   const fail = useCallback((text: string) => {
     setError(text);
     setStatus('idle');
-    if (viaVoice.current) {
+    {
       setSpeaking(true);
       speak(text, mutedRef.current, () => setSpeaking(false));
     }
@@ -179,12 +180,13 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
     async (command: string, plan: Plan, source: string, rounds: number, done: string[], executed: Step[]): Promise<void> => {
       setStatus('working');
       let spoken = plan.say;
+      const facts: string[] = [];
       let refresh = false;
       for (const step of plan.steps) {
         if (SERVER_STEPS.has(step.type)) {
           const r = await runAssistantStep(step, `${location.pathname}${location.search}`);
           if (r.error) return fail(r.error);
-          if (r.say) spoken = r.say;
+          if (r.say) facts.push(r.say);
           if (r.results?.length) setResults(r.results);
           if (r.navigate) {
             router.push(r.navigate);
@@ -228,6 +230,8 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
       }
 
       setStatus('idle');
+      // Факти від сервера («Додала…», «Співбесіда на 10.12…») точніші за загальне «Готово»
+      if (facts.length) spoken = facts.join(' ');
       say(spoken || (executed.length ? 'Готово' : ''));
       if (executed.length) void learnCommand(command, executed, spoken);
     },
@@ -508,12 +512,8 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
           aria-label={ASSISTANT_NAME}
           className="fixed inset-x-3 bottom-[calc(9.5rem+env(safe-area-inset-bottom))] z-[55] max-h-[60vh] overflow-y-auto rounded-2xl border border-line bg-white p-4 text-sm text-ink shadow-2xl md:inset-x-auto md:bottom-24 md:right-6 md:w-[380px]"
         >
-          <div className="mb-2 flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-accent-strong" aria-hidden />
+          <div className="mb-1 flex items-center gap-2">
             <span className="font-bold tracking-wide">{ASSISTANT_NAME}</span>
-            <span className="text-xs text-ink-soft">
-              {listening ? 'слухаю…' : status === 'thinking' ? 'думаю…' : status === 'working' ? 'виконую…' : ''}
-            </span>
             <button type="button" onClick={toggleMute} className="ml-auto rounded-lg p-1.5 text-ink-soft hover:bg-panel" aria-label={muted ? 'Увімкнути голос' : 'Вимкнути голос'} title={muted ? 'Увімкнути голос' : 'Вимкнути голос'}>
               {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
             </button>
@@ -521,9 +521,15 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
               <X className="h-4 w-4" />
             </button>
           </div>
+          <div className="mb-3 flex flex-col items-center gap-1">
+            <KiraFace mood={listening ? 'listening' : busy ? 'thinking' : speaking ? 'speaking' : 'idle'} />
+            <span className="h-4 text-xs text-ink-soft">
+              {listening ? 'Слухаю…' : status === 'thinking' ? 'Думаю…' : status === 'working' ? 'Виконую…' : speaking ? '' : ''}
+            </span>
+          </div>
 
           {heard ? (
-            <p className="mb-2 rounded-xl bg-panel px-3 py-2 text-ink">«{heard}»</p>
+            <p className="mb-2 text-center text-ink-soft">«{heard}»</p>
           ) : !reply && !error ? (
             <div className="mb-2 text-ink-soft">
               <p className="mb-1.5">Скажіть або напишіть, що зробити. Наприклад:</p>
@@ -539,13 +545,8 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
             </div>
           ) : null}
 
-          {busy && (
-            <p className="mb-2 flex items-center gap-2 text-ink-soft">
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> {status === 'thinking' ? 'Розбираю команду…' : 'Виконую…'}
-            </p>
-          )}
-          {reply && !busy && <p className="mb-2 font-medium">{reply}</p>}
-          {error && <p className="mb-2 rounded-xl bg-danger-soft px-3 py-2 text-danger">{error}</p>}
+          {reply && !busy && <p className="mb-2 text-center text-base font-medium">{reply}</p>}
+          {error && <p className="mb-2 text-center text-base font-medium text-ink">{error}</p>}
 
           {pending && (
             <div className="mb-2 flex gap-2">

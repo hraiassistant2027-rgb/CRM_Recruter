@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { afterWakeWord, bestMatchScore, cleanPlan, isReplayable, isRiskyLabel, normalizePhrase, ruleCommand, similarity, stripName } from './plan';
+import { afterWakeWord, bestMatchScore, cleanPlan, planFromToolCalls, isReplayable, isRiskyLabel, normalizePhrase, ruleCommand, similarity, stripName } from './plan';
 
 const menu = [
   { label: 'База кандидатів', href: '/candidates' },
@@ -36,6 +36,9 @@ describe('ruleCommand', () => {
   it('незнайоме — віддає AI', () => {
     expect(ruleCommand('відкрий Мельник Анжелу', { menu })).toBeNull();
     expect(ruleCommand('створи задачу на завтра', { menu })).toBeNull();
+    expect(ruleCommand('знайди Оношко і додай у вакансію бухгалтер', { menu })).toBeNull();
+    expect(ruleCommand('знайди Оношко, додай у вакансію', { menu })).toBeNull();
+    expect(ruleCommand('знайди Оношко додай у вакансію бухгалтер', { menu })).toBeNull();
   });
 });
 
@@ -94,5 +97,26 @@ describe('етапи і вакансії', () => {
     expect(best('співбесіду з керівником')).toBe('Співбесіда з керівником');
     expect(best('повторну співбесіду')).toBe('Повторна співбесіда');
     expect(bestMatchScore('бухгалтер', 'Бухгалтер (тест категорій)')).toBeGreaterThanOrEqual(6);
+  });
+});
+
+describe('planFromToolCalls', () => {
+  it('інструменти AI → кроки; підтвердження і «подивитись ще»', () => {
+    const p = planFromToolCalls('Готово', [
+      { name: 'add_to_vacancy', input: { candidate: 'Оношко', vacancy: 'бухгалтер' } },
+      { name: 'move_stage', input: { stage: 'співбесіда', date: '2026-12-10', time: '11:00' } },
+      { name: 'go_back', input: {} },
+      { name: 'ask_confirmation', input: { question: 'Видалити?' } },
+      { name: 'look_again', input: {} },
+      { name: 'unknown_tool', input: {} },
+    ]);
+    expect(p.steps).toEqual([
+      { type: 'add_to_vacancy', candidate: 'Оношко', vacancy: 'бухгалтер' },
+      { type: 'move_stage', stage: 'співбесіда', date: '2026-12-10', time: '11:00' },
+      { type: 'back' },
+    ]);
+    expect(p.confirm).toBe('Видалити?');
+    expect(p.continue).toBe(true);
+    expect(p.say).toBe('Готово');
   });
 });

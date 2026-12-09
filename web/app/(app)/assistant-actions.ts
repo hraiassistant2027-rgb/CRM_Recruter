@@ -5,6 +5,7 @@ import { translateError } from '@/lib/errors';
 import { uuidSchema } from '@/lib/validation';
 import { aiConfigured, planWithAI, type RecruiterMemory } from '@/lib/assistant/ai';
 import {
+  isCompound,
   isReplayable,
   normalizePhrase,
   planSchema,
@@ -23,6 +24,8 @@ import { addQuickNote } from './pipeline/actions';
 import { moveApplication } from './vacancies/actions';
 import { insertApplication } from '@/lib/applications';
 import { revalidatePath } from 'next/cache';
+import { candidateSchema } from '@/lib/validation';
+import { CANDIDATE_MAIL_BLOCKED } from '@/lib/candidate-mail';
 
 type Supa = Awaited<ReturnType<typeof createClient>>;
 
@@ -61,7 +64,7 @@ export async function interpretCommand(command: string, pageIn: PageContext, don
   const page = trimPage(pageIn);
   const supabase = await createClient();
 
-  if (!done.length) {
+  if (!done.length && !isCompound(text)) {
     const norm = normalizePhrase(text);
     const { data: learned } = await supabase
       .from('assistant_memory')
@@ -132,7 +135,7 @@ async function resolveCandidate(name: string | null | undefined, path: string): 
     return id ? { id } : { error: 'Скажіть, якому кандидату, або відкрийте його картку.' };
   }
   const r = await searchSmart(name);
-  if (!r.candidates.length) return { error: `Не знайшла кандидата «${name}».` };
+  if (!r.candidates.length) return { error: `Не знайшла кандидата «${name}». Повторіть прізвище, будь ласка.` };
   if (r.candidates.length > 1) {
     const exact = r.candidates.filter((c) => similarity(name, c.name) >= 0.99);
     if (exact.length !== 1) return { error: `Знайшла кількох: ${r.candidates.slice(0, 3).map((c) => c.name).join(', ')}. Уточніть, кого саме.` };
@@ -148,11 +151,16 @@ async function resolveVacancy(supabase: Supa, name: string): Promise<{ id?: stri
   const best = rows
     .map((v) => ({ v, s: bestMatchScore(name, v.title) + (open(v.status) ? 0.5 : 0) }))
     .sort((a, b) => b.s - a.s);
-  if (!best.length || best[0].s < 6) return { error: `Не знайшла вакансію «${name}».` };
+  if (!best.length || best[0].s < 6) return { error: `Не знайшла вакансію «${name}». Повторіть назву, будь ласка.` };
   if (best[1] && best[1].s === best[0].s && best[1].v.title !== best[0].v.title)
     return { error: `Знайшла кілька вакансій: ${best.slice(0, 3).map((b) => b.v.title).join(', ')}. Уточніть, яку саме.` };
   return { id: best[0].v.id, title: best[0].v.title };
 }
+
+const FIELD_LABELS: Record<string, string> = {
+  full_name: 'ПІБ', phone: 'Телефон', email: 'Email', city: 'Місто', current_position: 'Посада', linkedin_url: 'LinkedIn',
+  desired_salary: 'Бажана зарплата', experience_years: 'Досвід', available_from: 'Готовий вийти', skills: 'Навички', summary: 'Про себе',
+};
 
 export type StepResult = {
   ok?: boolean;
@@ -163,6 +171,17 @@ export type StepResult = {
 };
 
 export async function runAssistantStep(stepIn: Step, path: string): Promise<StepResult> {
+  try {
+    return await runStepInner(stepIn, path);
+  } catch (e) {
+    // redirect() з дій Next — не помилка
+    if (e && typeof e === 'object' && 'digest' in e && String((e as { digest?: string }).digest).startsWith('NEXT_')) throw e;
+    console.error('[KIRA] step failed', stepIn?.type, e);
+    return { error: 'Вибачте, не вийшло. Повторіть, будь ласка.' };
+  }
+}
+
+async function runStepInner(stepIn: Step, path: string): Promise<StepResult> {
   const session = await requireSession();
   const parsed = stepSchema.safeParse(stepIn);
   if (!parsed.success) return { error: 'Невірна команда' };
@@ -272,8 +291,42 @@ export async function runAssistantStep(stepIn: Step, path: string): Promise<Step
       const comment = [step.comment, step.reason && stage.kind !== 'open' ? `Причина: ${step.reason}` : null].filter(Boolean).join('. ') || null;
       const r = await moveApplication({ applicationId: app.id, stageId: stage.id, reasonId, comment, contact });
       if (r.error) return { error: r.error };
-      const when = contact ? ` на ${step.date!.slice(8, 10)}.${step.date!.slice(5, 7)} о ${step.time}` : '';
-      return { ok: true, say: `${stage.name}${when} — готово (${app.vacancies.title}).${r.ok && r.ok !== 'Етап змінено.' ? ` ${r.ok.replace('Етап змінено.', '').trim()}` : ''}`.trim() };
+      const extra = r.ok && r.ok !== 'Етап змінено.' ? ` ${r.ok.replace('Етап змінено.', '').trim()}` : '';
+      const said = contact
+        ? `Призначила: ${stage.name.toLowerCase()} на ${step.date!.slice(8, 10)}.${step.date!.slice(5, 7)} о ${step.time}, вакансія «${app.vacancies.title}».`
+        : `Перемістила на етап «${stage.name}», вакансія «${app.vacancies.title}».`;
+      return { ok: true, say: `${said}${extra}` };
+    }
+    case 'edit_candidate': {
+      const c = await resolveCandidate(step.candidate, path);
+      if (!c.id) return { error: c.error };
+      const label = FIELD_LABELS[step.field];
+      let patch: Record<string, unknown>;
+      if (step.field === 'skills') {
+        const { data: cur } = await supabase.from('candidates').select('skills').eq('id', c.id).maybeSingle();
+        const add = step.value.split(/[,;]/).map((x) => x.trim()).filter((x) => x && x.length <= 60);
+        patch = { skills: Array.from(new Set([...(((cur?.skills as string[] | null) ?? [])), ...add])).slice(0, 50) };
+      } else {
+        const shape = candidateSchema.shape[step.field as keyof typeof candidateSchema.shape];
+        const parsed = shape.safeParse(step.value);
+        if (!parsed.success) return { error: `${label}: ${parsed.error.issues[0]?.message ?? 'невірне значення'}. Повторіть, будь ласка.` };
+        if (step.field === 'full_name' && !parsed.data) return { error: 'ПІБ не може бути порожнім.' };
+        patch = step.field === 'experience_years'
+          ? { total_experience_months: parsed.data === null ? null : Math.round((parsed.data as number) * 12) }
+          : { [step.field]: parsed.data };
+      }
+      const { data, error } = await supabase.from('candidates').update(patch).eq('id', c.id).select('id');
+      if (error) return { error: translateError(error) };
+      if (!data?.length) return { error: 'У вас немає права змінювати цього кандидата.' };
+      revalidatePath(`/candidates/${c.id}`);
+      revalidatePath('/candidates');
+      return { ok: true, say: `Оновила: ${label.toLowerCase()}${c.name ? ` — ${c.name}` : ''}.` };
+    }
+    case 'send_email': {
+      if (CANDIDATE_MAIL_BLOCKED) return { error: 'Листи кандидатам поки вимкнені на час тестування CRM — їх увімкнуть, коли будуть готові шаблони.' };
+      const c = await resolveCandidate(step.candidate, path);
+      if (!c.id) return { error: c.error };
+      return { ok: true, navigate: `/candidates/${c.id}#email`, say: 'Відкрила картку кандидата — оберіть шаблон листа і перевірте текст перед відправкою.' };
     }
     case 'remember': {
       const { error } = await supabase.rpc('assistant_remember', {
@@ -303,6 +356,8 @@ function describe(steps: Step[], say: string): string {
       case 'add_note': return `нотатка${s.candidate ? ` для ${s.candidate}` : ''}`;
       case 'add_to_vacancy': return `у вакансію «${s.vacancy}»${s.candidate ? ` — ${s.candidate}` : ''}`;
       case 'move_stage': return `етап «${s.stage}»${s.candidate ? ` для ${s.candidate}` : ''}${s.vacancy ? ` (${s.vacancy})` : ''}${s.date ? ` ${s.date} ${s.time ?? ''}` : ''}`;
+      case 'edit_candidate': return `змінити ${s.field} на «${s.value.slice(0, 60)}»${s.candidate ? ` (${s.candidate})` : ''}`;
+      case 'send_email': return `лист${s.candidate ? ` для ${s.candidate}` : ''}`;
       case 'remember': return `запам'ятати «${s.phrase}»`;
       case 'say': return 'відповідь';
     }
@@ -322,7 +377,7 @@ export async function learnCommand(command: string, stepsIn: Step[], say: string
   });
   if (!steps.length || steps.every((s) => s.type === 'remember')) return;
   // Натискання запам'ятовуємо за назвою кнопки: номери елементів на сторінці щоразу інші
-  const replay = isReplayable(steps) ? steps.map((s) => (s.type === 'click' ? { type: 'click' as const, label: s.label } : s)) : null;
+  const replay = isReplayable(steps) && !isCompound(String(command)) ? steps.map((s) => (s.type === 'click' ? { type: 'click' as const, label: s.label } : s)) : null;
   const supabase = await createClient();
   await supabase.rpc('assistant_remember', {
     p_kind: 'phrase',
