@@ -2,8 +2,8 @@ import 'server-only';
 import Anthropic from '@anthropic-ai/sdk';
 import { ASSISTANT_NAME, cleanPlan, type PageContext, type Plan } from '@/lib/assistant/plan';
 
-// Модель можна змінити змінною середовища ASSISTANT_MODEL (наприклад, claude-haiku-5-5 — швидше і дешевше)
-export const DEFAULT_ASSISTANT_MODEL = 'claude-opus-5-5';
+// Модель можна змінити змінною середовища ASSISTANT_MODEL (наприклад, claude-opus-5-5 — точніше, але повільніше і дорожче)
+export const DEFAULT_ASSISTANT_MODEL = 'claude-haiku-5-5'; // обрала Анна 09.12.2026: швидкість важливіша
 
 export function assistantModel(): string {
   return (process.env.ASSISTANT_MODEL ?? '').trim() || DEFAULT_ASSISTANT_MODEL;
