@@ -1264,6 +1264,10 @@ html[data-ui='carbonblue'] [data-theme] {
   --chart-7: #7cc4e6;
   --chart-pass: #3f9ccf;
   --chart-apply: #3f9ccf;
+  /* жовто-помаранчеві відтінки «Графіту» в графіках — на бірюзові */
+  --chart-2: #2bb3a8;
+  --chart-5: #8fd6cf;
+  --chart-search: #2bb3a8;
 }
 html[data-ui='carbonblue'] [data-theme='homehub'] {
   --neo-orange: linear-gradient(145deg, #4fd18b 0%, #23a35f 55%, #17804a 100%);
@@ -1287,4 +1291,13 @@ html:is([data-ui='gold'], [data-ui='night'], [data-ui='emerald'], [data-ui='carb
 }
 html:is([data-ui='gold'], [data-ui='night'], [data-ui='emerald'], [data-ui='carbon'], [data-ui='carbonblue']) img[src^='/banners/homehub-lid'] {
   content: url('/banners/homehub-lid-dark.webp?v=2');
+}
+
+/* «Графіт блу»: підкладка кнопок-акцентів у колір акценту простору. Спільне правило неоморфізму
+   ставить під градієнт помаранчевий фон, і він проступав тонкою смужкою по краю кнопок */
+html[data-ui='carbonblue'] .bg-accent,
+html[data-ui='carbonblue'] .bg-accent:is(button, a):not(:disabled):hover,
+html[data-ui='carbonblue'] .badge-work,
+html[data-ui='carbonblue'] .nav-active {
+  background-color: var(--color-accent);
 }
