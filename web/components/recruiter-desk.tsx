@@ -36,8 +36,8 @@ const CHART = ['var(--chart-1)', 'var(--chart-2)', 'var(--chart-3)', 'var(--char
 
 function Panel({ title, action, children, className = '' }: { title: string; action?: React.ReactNode; children: React.ReactNode; className?: string }) {
   return (
-    <section className={`glass flex flex-col rounded-3xl bg-white p-5 shadow-card ${className}`}>
-      <div className="mb-4 flex items-center justify-between gap-3">
+    <section className={`glass flex min-w-0 flex-col rounded-3xl bg-white p-4 shadow-card md:p-5 ${className}`}>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <h2 className="text-lg font-bold tracking-tight">{title}</h2>
         {action}
       </div>
@@ -52,11 +52,11 @@ function Delta({ children, tone = 'ok' }: { children: React.ReactNode; tone?: 'o
 
 function Tile({ icon: Icon, value, label, delta, href }: { icon: typeof Users; value: number; label: string; delta: React.ReactNode; href: string }) {
   return (
-    <Link href={href} className="glass group flex flex-col rounded-3xl bg-white p-5 shadow-card transition hover:-translate-y-0.5">
+    <Link href={href} className="glass group flex min-w-0 flex-col rounded-3xl bg-white p-4 shadow-card transition hover:-translate-y-0.5 md:p-5">
       <span className="grid h-11 w-11 place-items-center rounded-2xl bg-accent-soft text-accent-strong">
         <Icon className="h-5 w-5" aria-hidden />
       </span>
-      <span className="mt-4 text-4xl font-bold tabular-nums tracking-tight">{value}</span>
+      <span className="mt-3 text-3xl font-bold tabular-nums tracking-tight md:mt-4 md:text-4xl">{value}</span>
       <span className="mt-1 text-sm text-ink-soft">{label}</span>
       <span className="mt-2">{delta}</span>
     </Link>
@@ -68,8 +68,8 @@ function PlanRing({ done, total }: { done: number; total: number }) {
   const r = 44;
   const c = 2 * Math.PI * r;
   return (
-    <div className="glass group flex items-center gap-4 rounded-3xl bg-white p-5 shadow-card">
-      <svg viewBox="0 0 110 110" className="desk-dial h-28 w-28 shrink-0 -rotate-90 rounded-full" role="img" aria-label={`Виконання плану ${pct}%`}>
+    <div className="glass group flex items-center gap-4 rounded-3xl bg-white p-4 shadow-card max-sm:col-span-2 md:p-5">
+      <svg viewBox="0 0 110 110" className="desk-dial h-20 w-20 shrink-0 md:h-28 md:w-28 -rotate-90 rounded-full" role="img" aria-label={`Виконання плану ${pct}%`}>
         <circle className="dial-track" cx="55" cy="55" r={r} fill="none" stroke="var(--color-panel)" strokeWidth="12" />
         <circle className="dial-arc" cx="55" cy="55" r={r} fill="none" stroke="var(--color-accent)" strokeWidth="12" strokeLinecap="round" strokeDasharray={`${(c * Math.min(pct, 100)) / 100} ${c}`} />
       </svg>
@@ -89,7 +89,7 @@ function Funnel({ steps }: { steps: Desk['funnel']['steps'] }) {
   return (
     <ul className="desk-funnel space-y-3">
       {steps.map((s) => (
-        <li key={s.name} className="funnel-row grid grid-cols-[8.5rem_1fr_3rem] items-center gap-3 text-sm" title={`${s.name}: ${s.count}`}>
+        <li key={s.name} className="funnel-row grid grid-cols-[6.5rem_1fr_2rem] items-center gap-2 text-sm md:grid-cols-[8.5rem_1fr_3rem] md:gap-3" title={`${s.name}: ${s.count}`}>
           <span className="text-ink-soft">{s.name}</span>
           <span className="funnel-track h-7 overflow-hidden rounded-full bg-panel">
             <span
@@ -253,7 +253,7 @@ export async function RecruiterDesk({ extra }: { extra?: React.ReactNode }) {
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-[28px] font-bold leading-tight tracking-tight">Мій робочий стіл</h1>
+          <h1 className="text-2xl font-bold leading-tight tracking-tight md:text-[28px]">Мій робочий стіл</h1>
           <p className="text-sm text-ink-soft">Ось як виглядає ваша ситуація з рекрутингом сьогодні</p>
         </div>
       </div>
@@ -262,7 +262,7 @@ export async function RecruiterDesk({ extra }: { extra?: React.ReactNode }) {
         <p className="rounded-3xl bg-white p-6 text-sm text-danger shadow-card">Не вдалося завантажити робочий стіл{error ? `: ${error.message}` : ''}</p>
       ) : (
         <>
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-4">
             <Tile
               icon={Briefcase}
               value={d.kpi.active_vacancies}

@@ -18,11 +18,12 @@ export function BackButton() {
     <button
       type="button"
       onClick={() => (visits.current > 1 ? router.back() : router.push(parent))}
-      className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-sm font-medium text-ink shadow-card hover:bg-panel"
+      className="inline-flex items-center gap-1.5 rounded-xl bg-white p-2 text-sm font-medium text-ink shadow-card hover:bg-panel md:px-3.5"
       title="Повернутися до попереднього розділу"
+      aria-label="Назад"
     >
       <ArrowLeft className="h-4 w-4" aria-hidden />
-      Назад
+      <span className="hidden md:inline">Назад</span>
     </button>
   );
 }

@@ -4,7 +4,8 @@ import { Check, Palette } from 'lucide-react';
 import { UI_COOKIE, UI_THEMES, type UiTheme } from '@/lib/ui-theme';
 
 // Вибір теми оформлення: застосовується одразу, запам'ятовується в браузері
-export function ThemePicker({ initial }: { initial: UiTheme | null }) {
+// menuClassName — інше розташування списку (у меню телефона — знизу на всю ширину)
+export function ThemePicker({ initial, menuClassName }: { initial: UiTheme | null; menuClassName?: string }) {
   const [open, setOpen] = useState(false);
   const [cur, setCur] = useState<string>(initial ?? 'classic');
   const ref = useRef<HTMLDivElement>(null);
@@ -41,7 +42,7 @@ export function ThemePicker({ initial }: { initial: UiTheme | null }) {
         <Palette className="h-5 w-5" />
       </button>
       {open && (
-        <div role="menu" className="absolute right-0 z-50 mt-2 w-72 rounded-3xl bg-white p-2 shadow-lg ring-1 ring-line">
+        <div role="menu" className={`${menuClassName ?? 'absolute right-0 z-50 mt-2 w-72'} rounded-3xl bg-white p-2 shadow-lg ring-1 ring-line`}>
           <p className="px-2 pb-1 pt-1 text-xs font-semibold uppercase tracking-wide text-ink-soft">Тема оформлення</p>
           {UI_THEMES.map((t) => (
             <button

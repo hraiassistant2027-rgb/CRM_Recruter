@@ -8,6 +8,7 @@ const SLOT_PX = 44;
 const DAY_START = 9 * 60;
 const DAY_END = 18 * 60;
 const DAY_HEAD = new Intl.DateTimeFormat('uk-UA', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+const PHONE_DAY = new Intl.DateTimeFormat('uk-UA', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
 const label = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 
 function minutesOf(iso: string): number {
@@ -51,7 +52,36 @@ export function TaskWeek({ week, today, tasks }: { week: string; today: string; 
 
   return (
     <>
-      <div className="overflow-x-auto rounded-3xl bg-white shadow-card">
+      {/* Телефон: задачі тижня списком по днях */}
+      <div className="space-y-4 md:hidden">
+        {allDays
+          .filter((d) => d === today || tasks.some((t) => t.due_date === d))
+          .map((d) => {
+            const list = tasks
+              .filter((t) => t.due_date === d)
+              .sort((a, b) => (a.due_at ?? '').localeCompare(b.due_at ?? ''));
+            return (
+              <section key={d}>
+                <h2 className={`mb-2 px-1 text-sm font-semibold first-letter:uppercase ${d === today ? 'text-accent-strong' : 'text-ink-soft'}`}>
+                  {PHONE_DAY.format(new Date(`${d}T00:00:00Z`))}
+                  {d === today && ' · сьогодні'}
+                </h2>
+                {list.length === 0 ? (
+                  <p className="rounded-2xl bg-white px-4 py-3 text-sm text-ink-soft shadow-card">Задач немає</p>
+                ) : (
+                  <ul className="space-y-2 text-sm">
+                    {list.map((t) => (
+                      <li key={t.id} className="[&>a]:rounded-xl [&>a]:px-3 [&>a]:py-2.5 [&>a]:text-sm">
+                        <TaskChip t={t} now={now} />
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            );
+          })}
+      </div>
+      <div className="overflow-x-auto rounded-3xl bg-white shadow-card max-md:hidden">
         <div className={days.length > 5 ? 'min-w-[1050px]' : 'min-w-[800px]'}>
           <div className="grid border-b border-line bg-surface text-xs" style={cols}>
             <div />

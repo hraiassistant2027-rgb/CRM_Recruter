@@ -16,14 +16,14 @@ function Sticker({ task, i, overdue }: { task: Task; i: number; overdue: boolean
   if (gone) return null;
   return (
     <li
-      className={`desk-sticker relative flex w-52 shrink-0 flex-col rounded-md p-3 pr-9 text-[#2B2400] shadow-[0_6px_14px_-6px_rgb(0_0_0/0.35)] ${TILT[i % TILT.length]} ${pending ? 'opacity-50' : ''}`}
+      className={`desk-sticker relative flex w-40 shrink-0 md:w-52 flex-col rounded-md p-3 pr-9 text-[#2B2400] shadow-[0_6px_14px_-6px_rgb(0_0_0/0.35)] ${TILT[i % TILT.length]} ${pending ? 'opacity-50' : ''}`}
       style={{ background: COLORS[i % COLORS.length] }}
     >
       <span aria-hidden className="absolute -top-2 left-1/2 h-4 w-10 -translate-x-1/2 rounded-sm bg-white/60 shadow-sm" />
       <span className={`text-[11px] font-bold uppercase tracking-wide ${overdue ? 'text-[#B42318]' : 'text-[#6B5B00]'}`}>
         {overdue ? 'Прострочено' : task.due_at ? TIME.format(new Date(task.due_at)) : 'Сьогодні'}
       </span>
-      <Link href={`/tasks?edit=${task.id}`} className="mt-1 line-clamp-4 whitespace-pre-wrap break-words text-sm font-medium leading-snug hover:underline" title={task.body}>
+      <Link href={`/tasks?edit=${task.id}`} className="mt-1 line-clamp-3 whitespace-pre-wrap md:line-clamp-4 break-words text-sm font-medium leading-snug hover:underline" title={task.body}>
         {task.body}
       </Link>
       <button
@@ -63,7 +63,7 @@ export function DeskStickers({ tasks, today }: { tasks: Task[]; today: string })
       {tasks.length === 0 ? (
         <p className="text-sm text-ink-soft">На сьогодні задач немає.</p>
       ) : (
-        <ul className="flex gap-4 overflow-x-auto px-1 pb-1 pt-2">
+        <ul className="flex snap-x gap-3 overflow-x-auto px-1 pb-1 pt-2 md:gap-4">
           {tasks.map((t, i) => (
             <Sticker key={t.id} task={t} i={i} overdue={isOverdue(t)} />
           ))}

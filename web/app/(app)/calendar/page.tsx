@@ -29,6 +29,7 @@ const DAY_START = 9 * 60 + 30; // 9:30
 const DAY_END = 18 * 60; // останній слот 17:30–18:00
 const DAY_HEAD = new Intl.DateTimeFormat('uk-UA', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
 const RANGE = new Intl.DateTimeFormat('uk-UA', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+const PHONE_DAY = new Intl.DateTimeFormat('uk-UA', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
 
 function minutesOfDay(iso: string): number {
   const { time } = dateToKyiv(iso);
@@ -75,15 +76,15 @@ function ViewSwitch({ view, week }: { view: 'meetings' | 'tasks'; week: string }
 
 function WeekNav({ week, today, href }: { week: string; today: string; href: (w: string) => string }) {
   return (
-    <div className="flex flex-wrap items-center gap-3">
-      <Link href={href(addDays(week, -7))} className="rounded-lg border border-line px-3 py-1.5 hover:bg-surface">
-        ← Попередній
+    <div className="flex flex-wrap items-center gap-2 md:gap-3">
+      <Link href={href(addDays(week, -7))} aria-label="Попередній тиждень" className="rounded-lg border border-line px-3 py-1.5 hover:bg-surface">
+        ← <span className="max-md:hidden">Попередній</span>
       </Link>
       <span className="font-medium">
         {RANGE.format(new Date(`${week}T00:00:00Z`))} — {RANGE.format(new Date(`${addDays(week, 4)}T00:00:00Z`))}
       </span>
-      <Link href={href(addDays(week, 7))} className="rounded-lg border border-line px-3 py-1.5 hover:bg-surface">
-        Наступний →
+      <Link href={href(addDays(week, 7))} aria-label="Наступний тиждень" className="rounded-lg border border-line px-3 py-1.5 hover:bg-surface">
+        <span className="max-md:hidden">Наступний</span> →
       </Link>
       {week !== weekStart(today) && (
         <Link href={href(weekStart(today))} className="underline">
@@ -209,7 +210,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
             </Link>
           </div>
         </div>
-        <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs">
+        <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs max-md:hidden">
           <span className="cal-candidate font-semibold" style={{ color: C.candidate }}>■ Кандидат</span>
           <span className="cal-position font-medium" style={{ color: C.position }}>■ Посада</span>
           <span className="font-medium" style={{ color: C.phone }}>■ Телефон кандидата</span>
@@ -226,11 +227,79 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
         </div>
       </Card>
 
-      <div className="mb-4">
+      <div className="mb-4 max-md:hidden">
         <DayListButton days={dayLists} defaultDate={today} />
       </div>
 
-      <div className="overflow-x-auto rounded-3xl bg-white shadow-card">
+      {/* Телефон: зустрічі тижня списком по днях замість широкої сітки */}
+      <div className="space-y-4 md:hidden">
+        {allDays
+          .filter((d) => d === today || items.some((it) => dateToKyiv(it.starts_at).date === d))
+          .map((d) => {
+            const list = items.filter((it) => dateToKyiv(it.starts_at).date === d).sort((a, b) => a.starts_at.localeCompare(b.starts_at));
+            return (
+              <section key={d}>
+                <h2 className={`mb-2 px-1 text-sm font-semibold first-letter:uppercase ${d === today ? 'text-accent-strong' : 'text-ink-soft'}`}>
+                  {PHONE_DAY.format(new Date(`${d}T00:00:00Z`))}
+                  {d === today && ' · сьогодні'}
+                </h2>
+                {list.length === 0 ? (
+                  <p className="rounded-2xl bg-white px-4 py-3 text-sm text-ink-soft shadow-card">Зустрічей немає</p>
+                ) : (
+                  <ul className="space-y-2">
+                    {list.map((it) => {
+                      const st = STATUS_LABELS[it.status];
+                      const recruiter = it.recruiter_id ? nameOf.get(it.recruiter_id) : null;
+                      const faded = it.status === 'done' || it.status === 'no_show';
+                      return (
+                        <li
+                          key={it.id}
+                          className={`rounded-2xl border-l-4 bg-white px-4 py-3 shadow-card ${faded ? 'opacity-60' : ''}`}
+                          style={{ borderLeftColor: KIND_COLORS[it.kind] ?? KIND_COLORS.other }}
+                        >
+                          <div className="flex items-baseline justify-between gap-2 text-xs text-ink-soft">
+                            <span className="text-base font-bold tabular-nums text-ink">
+                              {formatTime(it.starts_at)}–{formatTime(it.ends_at)}
+                            </span>
+                            <span className="truncate">
+                              {KIND_LABELS[it.kind] ?? it.kind}
+                              {st && it.status !== 'scheduled' ? ` · ${st.label}` : ''}
+                            </span>
+                          </div>
+                          <Link href={`/candidates/${it.candidate_id}`} className="cal-candidate mt-1 block font-semibold" style={{ color: C.candidate }}>
+                            {it.candidate_name}
+                          </Link>
+                          <div className="cal-position text-sm" style={{ color: C.position }}>
+                            {it.vacancy_title}
+                          </div>
+                          <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+                            {it.candidate_phone && (
+                              <a href={`tel:${it.candidate_phone.replace(/[^\d+]/g, '')}`} className="font-medium underline" style={{ color: C.phone }}>
+                                {it.candidate_phone}
+                              </a>
+                            )}
+                            {it.meet_link && (
+                              <a href={it.meet_link} target="_blank" rel="noreferrer" className="font-medium text-accent-strong underline">
+                                Google Meet
+                              </a>
+                            )}
+                            {recruiter && (
+                              <span className="text-xs" style={{ color: C.recruiter }}>
+                                {recruiter}
+                              </span>
+                            )}
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </section>
+            );
+          })}
+      </div>
+
+      <div className="overflow-x-auto rounded-3xl bg-white shadow-card max-md:hidden">
         <div className={days.length > 5 ? 'min-w-[1050px]' : 'min-w-[800px]'}>
           <div className="grid border-b border-line bg-surface text-xs" style={{ gridTemplateColumns: `56px repeat(${days.length}, minmax(0, 1fr))` }}>
             <div />

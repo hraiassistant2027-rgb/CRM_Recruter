@@ -151,6 +151,16 @@ export function CommandPalette() {
 // Кнопка в шапці — для тих, хто не користується клавіатурою
 export function QuickSearchButton() {
   return (
+    <>
+    {/* Телефон: лише значок */}
+    <button
+      type="button"
+      onClick={() => window.dispatchEvent(new Event('open-quick-search'))}
+      className="rounded-xl bg-white p-2 text-ink shadow-card hover:bg-panel md:hidden"
+      aria-label="Пошук"
+    >
+      <Search className="h-5 w-5" aria-hidden />
+    </button>
     <button
       type="button"
       onClick={() => window.dispatchEvent(new Event('open-quick-search'))}
@@ -161,5 +171,6 @@ export function QuickSearchButton() {
       Пошук
       <kbd className="rounded border border-line px-1 text-[10px]">Ctrl K</kbd>
     </button>
+    </>
   );
 }
