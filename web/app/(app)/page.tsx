@@ -10,12 +10,12 @@ import { WorkspaceStats } from '@/components/workspace-stats';
 import { DashboardOverview } from '@/components/dashboard-overview';
 import { HrKpisSection } from '@/components/hr-kpis';
 import { SplitView } from '@/components/split-view';
-import type { DashboardView } from '@/components/dashboard-switch';
+import { isDeskFirst, resolveView, type DashboardView } from '@/lib/dashboard-view';
 import { RecruiterDesk } from '@/components/recruiter-desk';
 import { getWorkspaces } from '@/lib/workspace-server';
 import type { WorkspaceCode } from '@/lib/workspace';
 
-export const metadata: Metadata = { title: 'Dashboard' };
+export const metadata: Metadata = { title: 'Дашборд' };
 
 // Шапка простору — верхня частина модуля «Рекрутинг сьогодні» (фото проєкту, логотип і назва вже на зображенні)
 const HEADERS: Record<string, { src: string; alt: string; w: number; h: number; attached?: boolean }> = {
@@ -35,7 +35,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const curCode: WorkspaceCode = current?.code ?? 'kan';
   // У KAN Talent адміністратор може показати під основним дашборд HomeHub
   const homehub = curCode === 'kan' ? workspaces.find((w) => w.code === 'homehub') : undefined;
-  const view: DashboardView = viewParam === 'desk' ? 'desk' : viewParam === 'kan' || !homehub ? 'kan' : 'both';
+  // Рекрутер після входу бачить «Мій стіл»; адміністратор — дашборд простору (або KAN + HomeHub)
+  const view: DashboardView = resolveView(viewParam, !!homehub, isDeskFirst(p));
   if (view === 'desk') return <RecruiterDesk extra={<DeskWork userId={session.userId} permissions={p} />} />;
   const both = view === 'both';
   // Аналітичні графіки дашборда (за весь період; воронка, відмови і джерела — по всіх вакансіях або одній)

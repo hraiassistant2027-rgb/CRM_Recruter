@@ -17,6 +17,7 @@ import { CommandPalette, QuickSearchButton } from '@/components/command-palette'
 import { NotificationBell } from '@/components/notification-bell';
 import { ThemePicker } from '@/components/theme-picker';
 import { HeaderDashboardSwitch } from '@/components/dashboard-switch';
+import { isDeskFirst } from '@/lib/dashboard-view';
 import { Suspense } from 'react';
 import { TaskReminders } from '@/components/task-reminders';
 import { UI_COOKIE, uiThemeOf } from '@/lib/ui-theme';
@@ -54,11 +55,16 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               name={ws.name}
               code={ws.code}
               homehub={ws.code === 'kan' && list.some((w) => w.code === 'homehub')}
+              deskFirst={isDeskFirst(session.permissions)}
               greeting={`Вітаємо, ${firstNameOf(session.profile.full_name)}!`}
             />
           </Suspense>
           <Suspense fallback={null}>
-            <HeaderDashboardSwitch homehub={ws.code === 'kan' && list.some((w) => w.code === 'homehub')} label={ws.name} />
+            <HeaderDashboardSwitch
+              homehub={ws.code === 'kan' && list.some((w) => w.code === 'homehub')}
+              label={ws.name}
+              deskFirst={isDeskFirst(session.permissions)}
+            />
           </Suspense>
           <QuickSearchButton />
           <NotificationBell />

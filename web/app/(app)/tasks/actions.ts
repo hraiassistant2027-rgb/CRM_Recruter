@@ -46,6 +46,7 @@ function rowOf(d: z.infer<typeof taskSchema>) {
 function refresh() {
   revalidatePath('/tasks');
   revalidatePath('/calendar');
+  revalidatePath('/');
 }
 
 export async function createTask(_prev: FormState, formData: FormData): Promise<FormState> {

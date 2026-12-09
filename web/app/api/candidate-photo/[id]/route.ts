@@ -7,8 +7,8 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) return new NextResponse(null, { status: 404 });
   const supabase = await createClient();
-  const { data: auth } = await supabase.auth.getUser();
-  if (!auth.user) return new NextResponse(null, { status: 401 });
+  const { data: auth } = await supabase.auth.getClaims();
+  if (!auth?.claims?.sub) return new NextResponse(null, { status: 401 });
   const { data: p } = await supabase.from('candidate_photos').select('path').eq('candidate_id', id).maybeSingle();
   const path = (p as { path: string | null } | null)?.path;
   if (!path) return new NextResponse(null, { status: 404 });

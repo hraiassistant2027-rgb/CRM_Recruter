@@ -1,8 +1,11 @@
 import Link from 'next/link';
-import { ArrowRight, Briefcase, CalendarCheck, Sparkles, TrendingUp, Users } from 'lucide-react';
+import { ArrowRight, Briefcase, CalendarCheck, ListTodo, Plus, Sparkles, TrendingUp, Users } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
 import { KIND_LABELS } from '@/lib/interviews';
-import { dateToKyiv, formatTime, todayKyiv } from '@/lib/time';
+import { addDays, dateToKyiv, formatTime, todayKyiv } from '@/lib/time';
+import { TASK_COLUMNS, type Task } from '@/lib/tasks';
+import { DeskStickers } from '@/components/desk-stickers';
+import { TaskItem } from '@/components/task-item';
 
 type Desk = {
   kpi: {
@@ -233,8 +236,18 @@ function Agenda({ items }: { items: Desk['agenda'] }) {
 // Робочий стіл рекрутера: усе по моїх вакансіях, кандидатах і воронці
 export async function RecruiterDesk({ extra }: { extra?: React.ReactNode }) {
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc('recruiter_desk');
+  const today = todayKyiv();
+  const [{ data, error }, { data: taskRows }] = await Promise.all([
+    supabase.rpc('recruiter_desk'),
+    // Мої задачі (особисті, бачу лише я): відкриті, найближчі першими
+    supabase.from('recruiter_tasks').select(TASK_COLUMNS).is('done_at', null).order('due_date', { ascending: true, nullsFirst: false }).order('due_at', { ascending: true, nullsFirst: true }).limit(200),
+  ]);
   const d = data as Desk | null;
+  const tasks = (taskRows ?? []) as Task[];
+  // Стікери — задачі на сьогодні і прострочені; у панелі — наступні (до тижня) і без дати
+  const stickers = tasks.filter((t) => t.due_date && t.due_date <= today);
+  const weekEnd = addDays(today, 7);
+  const upcoming = [...tasks.filter((t) => t.due_date && t.due_date > today && t.due_date <= weekEnd), ...tasks.filter((t) => !t.due_date)].slice(0, 8);
   const trend = d && d.funnel.prev ? Math.round(((d.funnel.last - d.funnel.prev) / d.funnel.prev) * 100) : null;
   return (
     <div className="space-y-5">
@@ -244,6 +257,7 @@ export async function RecruiterDesk({ extra }: { extra?: React.ReactNode }) {
           <p className="text-sm text-ink-soft">Ось як виглядає ваша ситуація з рекрутингом сьогодні</p>
         </div>
       </div>
+      <DeskStickers tasks={stickers} today={today} />
       {!d ? (
         <p className="rounded-3xl bg-white p-6 text-sm text-danger shadow-card">Не вдалося завантажити робочий стіл{error ? `: ${error.message}` : ''}</p>
       ) : (
@@ -253,14 +267,14 @@ export async function RecruiterDesk({ extra }: { extra?: React.ReactNode }) {
               icon={Briefcase}
               value={d.kpi.active_vacancies}
               label="Активних вакансій"
-              href="/vacancies"
+              href="/vacancies?mine=1"
               delta={<Delta tone={d.kpi.active_vacancies_new ? 'ok' : 'muted'}>{d.kpi.active_vacancies_new ? `↑ +${d.kpi.active_vacancies_new} за 30 днів` : 'нових за 30 днів немає'}</Delta>}
             />
             <Tile
               icon={Users}
               value={d.kpi.in_work}
               label="Кандидатів у роботі"
-              href="/pipeline"
+              href="/pipeline?mine=1"
               delta={<Delta tone={d.kpi.in_work_new ? 'ok' : 'muted'}>{d.kpi.in_work_new ? `↑ +${d.kpi.in_work_new} за тиждень` : 'нових за тиждень немає'}</Delta>}
             />
             <Tile
@@ -272,6 +286,32 @@ export async function RecruiterDesk({ extra }: { extra?: React.ReactNode }) {
             />
             <PlanRing done={d.kpi.plan_done} total={d.kpi.plan_total} />
           </div>
+          <Panel
+            title="Мої задачі"
+            action={
+              <span className="flex items-center gap-3">
+                <Link href="/tasks" className="inline-flex items-center gap-1 text-sm text-ink-soft hover:text-ink">
+                  <Plus className="h-4 w-4" aria-hidden /> Нова
+                </Link>
+                <Link href="/tasks" className="text-sm text-ink-soft hover:text-ink">
+                  Усі задачі →
+                </Link>
+              </span>
+            }
+          >
+            <p className="-mt-3 mb-2 flex items-center gap-1.5 text-xs text-ink-soft">
+              <ListTodo className="h-3.5 w-3.5" aria-hidden /> Наступні 7 днів і задачі без дати · задачі на сьогодні — на стікерах угорі
+            </p>
+            {upcoming.length === 0 ? (
+              <p className="text-sm text-ink-soft">Наступних задач немає.</p>
+            ) : (
+              <ul className="grid gap-x-8 divide-y divide-line md:grid-cols-2 md:divide-y-0">
+                {upcoming.map((t) => (
+                  <TaskItem key={t.id} task={t} />
+                ))}
+              </ul>
+            )}
+          </Panel>
 
           <div className="grid gap-5 xl:grid-cols-5">
             <Panel
@@ -293,7 +333,7 @@ export async function RecruiterDesk({ extra }: { extra?: React.ReactNode }) {
               className="xl:col-span-2"
               title="Активні вакансії"
               action={
-                <Link href="/vacancies" className="text-sm text-ink-soft hover:text-ink">
+                <Link href="/vacancies?mine=1" className="text-sm text-ink-soft hover:text-ink">
                   Переглянути всі →
                 </Link>
               }
@@ -301,12 +341,12 @@ export async function RecruiterDesk({ extra }: { extra?: React.ReactNode }) {
               {d.vacancies.length === 0 ? (
                 <p className="text-sm text-ink-soft">На вас поки не призначено відкритих вакансій.</p>
               ) : (
-                <ul className="space-y-1">
-                  {d.vacancies.slice(0, 6).map((v) => {
+                <ul className="max-h-[26rem] space-y-1 overflow-y-auto">
+                  {d.vacancies.map((v) => {
                     const pr = PRIORITY[v.priority];
                     return (
                       <li key={v.id}>
-                        <Link href={`/vacancies/${v.id}`} className="flex items-center gap-3 rounded-2xl px-2 py-2 hover:bg-panel">
+                        <Link href={`/pipeline?vacancy=${v.id}`} title="Відкрити воронку вакансії" className="flex items-center gap-3 rounded-2xl px-2 py-2 hover:bg-panel">
                           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-soft text-sm font-bold text-accent-strong">{v.title.slice(0, 1)}</span>
                           <span className="min-w-0 flex-1">
                             <span className="block truncate text-sm font-semibold">{v.title}</span>
@@ -350,7 +390,7 @@ export async function RecruiterDesk({ extra }: { extra?: React.ReactNode }) {
               <SourcesDonut data={d.sources} />
             </Panel>
             <Link
-              href={d.waiting ? '/pipeline' : '/talent-pool'}
+              href={d.waiting ? '/pipeline?mine=1' : '/talent-pool'}
               className="group relative flex min-h-48 flex-col justify-between overflow-hidden rounded-3xl p-6 text-on-accent shadow-card xl:col-span-2"
               style={{ background: 'linear-gradient(135deg, var(--color-accent) 0%, color-mix(in oklab, var(--color-accent) 60%, black) 100%)' }}
             >
