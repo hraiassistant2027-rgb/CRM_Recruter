@@ -51,7 +51,7 @@ export function DeskStickers({ tasks, today }: { tasks: Task[]; today: string })
   const now = Date.now();
   const isOverdue = (t: Task) => (t.due_at ? new Date(t.due_at).getTime() < now : !!t.due_date && t.due_date < today);
   return (
-    <div className="desk-stickers sticky top-0 z-20 -mx-1 rounded-b-2xl bg-surface/85 px-1 pb-3 pt-3 backdrop-blur">
+    <div className={`desk-stickers top-0 z-20 -mx-1 rounded-b-2xl bg-surface/85 px-1 pb-3 pt-3 backdrop-blur max-md:bg-surface md:sticky`}>
       <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-ink-soft">
         <StickyNote className="h-4 w-4 text-accent-strong" aria-hidden />
         Задачі на сьогодні

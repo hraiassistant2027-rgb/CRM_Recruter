@@ -24,6 +24,9 @@ export async function generateViewport(): Promise<Viewport> {
   return {
     width: 'device-width',
     initialScale: 1,
+    // iPhone не збільшує сторінку при натисканні на поле вводу (шрифти полів лишаються такими, як у дизайні).
+    // Збільшити двома пальцями на iPhone все одно можна.
+    maximumScale: 1,
     viewportFit: 'cover',
     themeColor: UI_THEMES.find((t) => t.code === (ui ?? 'classic'))?.swatch[0] ?? '#f2f3f6',
   };

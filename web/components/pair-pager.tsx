@@ -36,7 +36,7 @@ export function PairPager({
         ))}
         {/* порожні місця, щоб блок не змінював висоту на останній сторінці */}
         {Array.from({ length: perPage - shown.length }, (_, i) => (
-          <li key={`empty-${i}`} className={slotClass} aria-hidden />
+          <li key={`empty-${i}`} className={`${slotClass} max-md:hidden`} aria-hidden />
         ))}
       </ul>
       <div className="mt-2 flex items-center justify-end gap-2 border-t border-line pt-3 text-sm">
@@ -69,7 +69,7 @@ export function PairPager({
 // Однаковий рядок підказки під заголовком обох блоків (фіксована висота)
 export function InfoStrip({ children, tone = 'muted' }: { children: ReactNode; tone?: 'muted' | 'warn' }) {
   return (
-    <p className={`mb-2 flex h-9 items-center gap-2 truncate rounded-2xl px-3 text-xs ${tone === 'warn' ? 'bg-warn-soft text-warn' : 'bg-panel text-ink-soft'}`}>
+    <p className={`mb-2 flex min-h-9 items-center gap-2 rounded-2xl px-3 text-xs max-md:py-2 md:h-9 md:truncate ${tone === 'warn' ? 'bg-warn-soft text-warn' : 'bg-panel text-ink-soft'}`}>
       {children}
     </p>
   );

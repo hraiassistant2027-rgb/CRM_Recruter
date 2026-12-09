@@ -115,8 +115,8 @@ export default async function VacanciesPage({ searchParams }: { searchParams: Pr
         </Card>
       ) : (
         <div className="overflow-x-auto rounded-3xl bg-white shadow-card">
-          <table className="w-full min-w-[980px] text-sm">
-            <thead className="border-b border-line bg-surface text-left text-xs uppercase tracking-wide text-ink-soft">
+          <table className="w-full text-sm md:min-w-[980px]">
+            <thead className="border-b max-md:hidden border-line bg-surface text-left text-xs uppercase tracking-wide text-ink-soft">
               <tr>
                 <th className="px-4 py-3 font-medium">Вакансія</th>
                 <th className="px-3 py-3 text-center font-medium" title="Клас складності A, B, C, D">Складність</th>
@@ -133,8 +133,8 @@ export default async function VacanciesPage({ searchParams }: { searchParams: Pr
                 const s = stats.get(v.id) ?? { active: 0, hired: 0 };
                 const customer = (v.hiring_manager_id && userName.get(v.hiring_manager_id)) || v.hiring_manager_name || '—';
                 return (
-                  <tr key={v.id} className="hover:bg-surface/60">
-                    <td className="px-4 py-3">
+                  <tr key={v.id} className="hover:bg-surface/60 max-md:flex max-md:items-center max-md:gap-3 max-md:px-4 max-md:py-3">
+                    <td className="px-4 py-3 max-md:min-w-0 max-md:flex-1 max-md:p-0">
                       <div className="flex items-center gap-2">
                         <span
                           className="inline-block h-2.5 w-2.5 shrink-0 rounded-full"
@@ -150,20 +150,20 @@ export default async function VacanciesPage({ searchParams }: { searchParams: Pr
                         <Badge>{CATEGORY_SHORT[v.category] ?? v.category}</Badge>
                       </div>
                     </td>
-                    <td className="px-3 py-3 text-center">
+                    <td className="max-md:hidden px-3 py-3 text-center">
                       {v.difficulty_class ? (
                         <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-accent-soft text-sm font-bold text-accent-strong">{v.difficulty_class}</span>
                       ) : (
                         '—'
                       )}
                     </td>
-                    <td className="px-3 py-3">
+                    <td className="max-md:hidden px-3 py-3">
                       <Badge tone={v.priority === 'high' ? 'warn' : 'neutral'}>{PRIORITY_LABELS[v.priority] ?? v.priority}</Badge>
                     </td>
-                    <td className="px-3 py-3 text-xs">{formatDate(v.opened_at)}</td>
-                    <td className="px-3 py-3">{(v.department_id && deptName.get(v.department_id)) || '—'}</td>
-                    <td className="px-3 py-3">{customer}</td>
-                    <td className="px-3 py-3">
+                    <td className="max-md:hidden px-3 py-3 text-xs">{formatDate(v.opened_at)}</td>
+                    <td className="max-md:hidden px-3 py-3">{(v.department_id && deptName.get(v.department_id)) || '—'}</td>
+                    <td className="max-md:hidden px-3 py-3">{customer}</td>
+                    <td className="max-md:hidden px-3 py-3">
                       {v.recruiter_id && userName.get(v.recruiter_id) ? (
                         <span className="flex items-center gap-2">
                           <Avatar id={v.recruiter_id} name={userName.get(v.recruiter_id)!} version={userAvatar.get(v.recruiter_id)} size={26} />
@@ -173,7 +173,7 @@ export default async function VacanciesPage({ searchParams }: { searchParams: Pr
                         '—'
                       )}
                     </td>
-                    <td className="px-3 py-3 text-center font-semibold tabular-nums">{s.active}</td>
+                    <td className="px-3 py-3 text-center font-semibold tabular-nums max-md:p-0 max-md:text-lg" title="У відборі">{s.active}</td>
                   </tr>
                 );
               })}
