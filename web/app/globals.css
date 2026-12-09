@@ -936,6 +936,18 @@ html:is([data-ui='neo'], [data-ui='carbon'], [data-ui='carbonblue']) select {
   appearance: auto;
 }
 
+/* Вибір юрособи кольором: обраний квадратик — опуклий, з помаранчевою рамкою (інакше в цих темах його не видно) */
+html:is([data-ui='neo'], [data-ui='carbon'], [data-ui='carbonblue']) .entity-chip:has(:checked) {
+  background-color: var(--neo-hi, var(--color-field));
+  box-shadow: var(--neo-raise), 0 0 0 2px var(--color-accent);
+  color: var(--color-ink);
+  font-weight: 600;
+}
+html:is([data-ui='neo'], [data-ui='carbon'], [data-ui='carbonblue']) .entity-chip:has(:focus-visible) {
+  outline: 2px solid var(--color-accent-strong);
+  outline-offset: 2px;
+}
+
 /* Помаранчеві кнопки і «таблетки» — опуклі, з м'яким помаранчевим світінням */
 html:is([data-ui='neo'], [data-ui='carbon'], [data-ui='carbonblue']) .bg-accent {
   background-color: #f6a03a;
