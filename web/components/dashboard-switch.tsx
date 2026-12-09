@@ -10,14 +10,14 @@ export type { DashboardView };
 // Перемикач головної сторінки: мій робочий стіл / дашборд простору / KAN + HomeHub
 export function DashboardSwitch({ view, homehub, label = 'KAN Talent' }: { view: DashboardView; homehub: boolean; label?: string }) {
   const btn = (active: boolean) =>
-    `inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-sm font-semibold transition-colors ${active ? 'bg-accent text-on-accent' : 'text-ink-soft hover:bg-panel hover:text-ink'}`;
+    `inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-sm font-semibold transition-colors max-md:px-3 max-md:text-[13px] ${active ? 'bg-accent text-on-accent' : 'text-ink-soft hover:bg-panel hover:text-ink'}`;
   return (
-    <nav className="glass inline-flex h-11 items-center gap-1 rounded-full bg-white p-1 shadow-card" aria-label="Вигляд головної сторінки">
+    <nav className="glass inline-flex h-11 max-w-full items-center gap-1 rounded-full bg-white p-1 shadow-card" aria-label="Вигляд головної сторінки">
       <Link href="/?view=desk" aria-current={view === 'desk' ? 'page' : undefined} className={btn(view === 'desk')}>
-        <UserRound className="h-4 w-4" aria-hidden /> Мій стіл
+        <UserRound className="h-4 w-4 max-sm:hidden" aria-hidden /> Мій стіл
       </Link>
       <Link href="/?view=kan" aria-current={view === 'kan' ? 'page' : undefined} className={btn(view === 'kan')}>
-        <LayoutDashboard className="h-4 w-4" aria-hidden /> {homehub ? `Лише ${label}` : label}
+        <LayoutDashboard className="h-4 w-4 max-sm:hidden" aria-hidden /> {homehub ? <><span className="max-sm:hidden">Лише </span>{label}</> : label}
       </Link>
       {homehub && (
         <Link href="/?view=both" aria-current={view === 'both' ? 'page' : undefined} className={btn(view === 'both')}>

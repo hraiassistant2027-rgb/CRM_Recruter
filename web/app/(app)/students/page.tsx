@@ -74,10 +74,10 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
         <b className="text-ink">взаємодії з навчальними закладами</b> (КНУБА, Європейський університет та інші). Кожен запис — окрема
         картка студента-кандидата.
       </div>
-      <div className="mb-4 grid gap-3 sm:grid-cols-3">
+      <div className="mb-4 grid grid-cols-3 gap-2 md:gap-3">
         {Object.entries(UNIVERSITIES).map(([k, v]) => (
-          <Link key={k} href={`/students?uni=${k}`} className={`rounded-2xl p-4 shadow-card ${f.uni === k ? 'bg-soft' : 'bg-white'} hover:bg-panel`}>
-            <p className="text-xs font-semibold text-ink-soft">{v}</p>
+          <Link key={k} href={`/students?uni=${k}`} className={`rounded-2xl p-3 shadow-card md:p-4 ${f.uni === k ? 'bg-soft' : 'bg-white'} hover:bg-panel`}>
+            <p className="line-clamp-2 text-[11px] font-semibold text-ink-soft md:text-xs">{v}</p>
             <p className="mt-1 text-3xl font-bold tabular-nums">{byUni.get(k) ?? 0}</p>
           </Link>
         ))}

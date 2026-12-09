@@ -86,12 +86,12 @@ export function Card({ className, children }: { className?: string; children: Re
 
 export function PageHeader({ title, description, actions }: { title: string; description?: string; actions?: ReactNode }) {
   return (
-    <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
-      <div>
-        <h1 className="text-[28px] font-bold leading-tight tracking-tight text-ink">{title}</h1>
+    <div className="mb-4 flex flex-wrap items-start justify-between gap-3 md:mb-6 md:gap-4">
+      <div className="min-w-0">
+        <h1 className="text-2xl font-bold leading-tight tracking-tight text-ink md:text-[28px]">{title}</h1>
         {description && <p className="mt-1 text-sm text-ink-soft">{description}</p>}
       </div>
-      {actions}
+      {actions && <div className="page-actions max-md:w-full">{actions}</div>}
     </div>
   );
 }

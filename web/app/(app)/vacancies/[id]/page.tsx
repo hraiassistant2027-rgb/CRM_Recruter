@@ -119,7 +119,7 @@ export default async function VacancyPage({
             <Badge>{CATEGORY_LABELS[v.category] ?? v.category}</Badge>
             <Badge tone={v.priority === 'high' ? 'warn' : 'neutral'}>Пріоритет: {PRIORITY_LABELS[v.priority] ?? v.priority}</Badge>
           </div>
-          <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm md:gap-x-6">
             <div><dt className="text-ink-soft">Рекрутер</dt><dd>{(v.recruiter_id && userName.get(v.recruiter_id)) || '—'}</dd></div>
             <div><dt className="text-ink-soft">Керівник-замовник</dt><dd>{manager || '—'}</dd></div>
             <div><dt className="text-ink-soft">Кількість місць</dt><dd>{v.headcount}</dd></div>

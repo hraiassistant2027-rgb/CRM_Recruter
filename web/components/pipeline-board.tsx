@@ -227,7 +227,7 @@ export function PipelineBoard({
         </button>
       </div>
 
-      <div ref={boardRef} onScroll={() => syncFrom('board')} className="overflow-x-auto pb-3 max-md:snap-x max-md:snap-mandatory">
+      <div ref={boardRef} onScroll={() => syncFrom('board')} className="relative overflow-x-auto pb-3 max-md:snap-x max-md:snap-mandatory">
         <div className="flex min-w-max gap-3">
           {visibleStages.map((stage) => {
             const list = cards.filter((c) => c.stage_id === stage.id);

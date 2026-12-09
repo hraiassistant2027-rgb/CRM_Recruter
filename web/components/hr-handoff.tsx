@@ -127,8 +127,8 @@ function Row({
         </div>
       </div>
       {canSend && (
-        <div className="mt-3 flex flex-wrap items-center gap-2 px-2">
-          <Select value={hrId} onChange={(e) => { setHrId(e.target.value); setDraft(null); setMsg(null); }} aria-label="Кадровик" className="max-w-xs">
+        <div className="mt-3 flex items-center gap-2 px-2 max-md:px-1 md:flex-wrap">
+          <Select value={hrId} onChange={(e) => { setHrId(e.target.value); setDraft(null); setMsg(null); }} aria-label="Кадровик" className="min-w-0 flex-1 md:max-w-xs md:flex-none">
             <option value="">Оберіть кадровика…</option>
             {contacts.map((c) => (
               <option key={c.id} value={c.id}>
@@ -139,6 +139,7 @@ function Row({
           <Button
             type="button"
             variant="secondary"
+            className="shrink-0 max-md:px-3"
             disabled={!hrId || busy}
             onClick={() =>
               start(async () => {
@@ -222,11 +223,16 @@ export function HrHandoffList({
       ) : canSend && contacts.length === 0 ? (
         <InfoStrip tone="warn">Кадровиків ще не додано: Налаштування → Довідники → Кадровики.</InfoStrip>
       ) : (
-        <InfoStrip>Оберіть кандидата — праворуч відкриється його заявка для IT</InfoStrip>
+        <InfoStrip>
+          <span>
+            Оберіть кандидата — <span className="md:hidden">нижче</span>
+            <span className="max-md:hidden">праворуч</span> відкриється його заявка для IT
+          </span>
+        </InfoStrip>
       )}
       <PairPager
         label="Кандидати на оформлення"
-        slotClass="h-[14.5rem] py-2"
+        slotClass="py-3 md:h-[14.5rem] md:py-2"
         onPageChange={(i) => rows[i] && onSelect?.(rows[i].applicationId)}
         items={rows.map((r) => (
           <Row

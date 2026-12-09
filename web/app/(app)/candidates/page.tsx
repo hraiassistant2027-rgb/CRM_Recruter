@@ -147,9 +147,9 @@ export default async function CandidatesPage({ searchParams }: { searchParams: P
       />
 
       <Card className="mb-4">
-        <form method="get" className="group/f grid gap-3 md:grid-cols-[2fr_1fr_1fr_1fr_auto] md:items-end">
+        <form method="get" className="group/f grid gap-3 max-md:grid-cols-[minmax(0,1fr)_auto] max-md:[&>*]:col-span-2 md:grid-cols-[2fr_1fr_1fr_1fr_auto] md:items-end">
           {trash && <input type="hidden" name="trash" value="1" />}
-          <label className="block">
+          <label className="block max-md:col-span-1! max-md:col-start-1 max-md:row-start-1">
             <span className="mb-1.5 block text-sm font-medium">Пошук</span>
             <span className="relative block">
               <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-ink-soft" aria-hidden />
@@ -198,20 +198,24 @@ export default async function CandidatesPage({ searchParams }: { searchParams: P
               ))}
             </Select>
           </label>
-          <div className="flex items-center gap-3">
+          {/* Телефон: «Знайти» в одному рядку з полем пошуку */}
+          <div className="flex items-center gap-3 max-md:col-span-1! max-md:col-start-2 max-md:row-start-1 max-md:self-end">
             <button type="submit" className="rounded-xl bg-accent px-5 py-2.5 text-sm font-medium text-on-accent hover:bg-accent-strong">
               Знайти
             </button>
           </div>
-          <div className="flex flex-wrap items-center gap-4 text-sm md:col-span-5">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm md:col-span-5">
             {workspaces.length > 1 && (
               <fieldset className="flex flex-wrap items-center gap-2">
                 <legend className="sr-only">Шукати в базах</legend>
-                <span className="text-ink-soft">Шукати в базі:</span>
+                <span className="text-ink-soft">
+                  <span className="max-md:hidden">Шукати в базі:</span>
+                  <span className="md:hidden">База:</span>
+                </span>
                 {workspaces.map((w) => (
                   <label
                     key={w.code}
-                    className="flex cursor-pointer items-center gap-1.5 rounded-full border border-field-line bg-field px-3 py-1 has-[:checked]:border-accent-strong has-[:checked]:bg-accent-soft has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent/40 focus:bg-white"
+                    className="flex cursor-pointer items-center gap-1.5 rounded-full border border-field-line bg-field px-2.5 py-1 md:px-3 has-[:checked]:border-accent-strong has-[:checked]:bg-accent-soft has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent/40 focus:bg-white"
                   >
                     <input type="checkbox" name="base" value={w.code} defaultChecked={searchBases.includes(w.code)} className="sr-only" />
                     {/* eslint-disable-next-line @next/next/no-img-element */}
