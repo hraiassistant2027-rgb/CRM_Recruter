@@ -15,9 +15,11 @@ const nextConfig: NextConfig = {
   // Резюме до 20 МБ завантажуються через серверні дії
   experimental: { serverActions: { bodySizeLimit: '21mb' }, middlewareClientMaxBodySize: '21mb' },
   // Бібліотеки читання PDF/DOCX працюють лише на сервері, не збираємо їх у пакет
-  serverExternalPackages: ['mammoth', 'unpdf', 'pdf-lib', '@pdf-lib/fontkit', 'jszip'],
+  serverExternalPackages: ['mammoth', 'unpdf', 'pdf-lib', '@pdf-lib/fontkit', 'jszip', 'web-push'],
   async headers() {
     return [
+      // Service worker push-сповіщень: браузер завжди бере свіжу версію
+      { source: '/sw.js', headers: [{ key: 'Cache-Control', value: 'no-cache, no-store, must-revalidate' }] },
       // Файли резюме показуються у вбудованому вікні поруч із карткою — лише на нашому ж сайті
       { source: '/((?!api/documents/).*)', headers: securityHeaders },
       {

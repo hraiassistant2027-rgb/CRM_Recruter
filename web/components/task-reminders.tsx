@@ -35,8 +35,9 @@ function systemNotify(r: Reminder) {
   try {
     const n = new Notification(r.title, {
       body: [r.when, r.body].filter(Boolean).join('\n'),
-      tag: `kt-${r.key}`,
-      icon: '/icon.png',
+      // Той самий тег, що й у push-сповіщення: на пристрої лишається одне сповіщення, а не два
+      tag: `kt-${r.source === 'task' ? 't' : 'm'}:${r.id}`,
+      icon: '/pwa/icon-192.png',
       requireInteraction: true,
     });
     n.onclick = () => {
