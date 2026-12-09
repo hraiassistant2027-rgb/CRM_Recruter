@@ -1,19 +1,20 @@
 'use client';
 import { usePathname, useSearchParams } from 'next/navigation';
+import { resolveView } from '@/lib/dashboard-view';
 
 const MINI: Record<string, string> = { kan: '/banners/kan-lid.webp?v=6', homehub: '/banners/homehub-lid.webp?v=6' };
 
 // Позначка поточного простору в шапці. На дашборді вона стоїть поруч із привітанням — тут лише відступ.
 // На «Моєму столі» велика шапка простору «згортається» в маленький ярлик-банер.
-export function WorkspaceChip({ name, greeting, code = 'kan', homehub = false }: { name: string; greeting: string; code?: string; homehub?: boolean }) {
+export function WorkspaceChip({ name, greeting, code = 'kan', homehub = false, deskFirst = false }: { name: string; greeting: string; code?: string; homehub?: boolean; deskFirst?: boolean }) {
   const pathname = usePathname();
   const params = useSearchParams();
   // Дашборд: простір і привітання в одному рядку з пошуком і профілем
   if (pathname === '/') {
-    const v = params.get('view');
+
     // Великі шапки над розділами — лише у вигляді «KAN + HomeHub»; там зліва текстова позначка простору.
     // На «Моєму столі» і в одному просторі («Лише KAN Talent», HomeHub) — маленький ярлик-банер.
-    const bigBanner = homehub && v !== 'desk' && v !== 'kan';
+    const bigBanner = resolveView(params.get('view'), homehub, deskFirst) === 'both';
     return (
       <div className="mr-auto flex min-w-0 items-center gap-5">
         {bigBanner ? (
