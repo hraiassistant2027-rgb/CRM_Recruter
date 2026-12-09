@@ -1313,3 +1313,35 @@ html[data-ui='carbonblue'] .badge-work,
 html[data-ui='carbonblue'] .nav-active {
   background-color: var(--color-accent);
 }
+
+/* ───────────── Телефон (вужче 768 px) ─────────────
+   Комп'ютер і планшет не змінюються: усе лише в межах цього медіазапиту. */
+@media (max-width: 767.98px) {
+  /* Колонки сіток не розтягують сторінку вшир через широкі графіки чи довгі назви */
+  main .grid > * {
+    min-width: 0;
+  }
+  /* Нічого не «виїжджає» за правий край екрана (таблиці гортаються всередині своїх блоків) */
+  .app-shell main {
+    overflow-x: clip;
+  }
+  /* iPhone не збільшує сторінку при натисканні на поле вводу, якщо шрифт не менше 16 px */
+  input:not([type='checkbox']):not([type='radio']),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+  /* Без сірого спалаху при дотику */
+  a,
+  button {
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+/* Нижня панель розділів (телефон): фон теми, напівпрозорий, щоб під нею було видно прокрутку */
+.bottom-tabs {
+  background-color: color-mix(in oklab, var(--color-white) 94%, transparent);
+}
+html:is([data-ui='neo'], [data-ui='carbon'], [data-ui='carbonblue']) .bottom-tabs {
+  background-color: color-mix(in oklab, var(--neo-bg) 94%, transparent);
+}

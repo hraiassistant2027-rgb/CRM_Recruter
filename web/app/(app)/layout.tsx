@@ -46,10 +46,34 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       {can(session.permissions, 'candidates.create') && <JobBoardAutoSync />}
       <CommandPalette />
       <TaskReminders />
-      <Sidebar items={menu} workspace={ws} workspaces={list} collapsed={navMini} />
+      <Sidebar
+        items={menu}
+        workspace={ws}
+        workspaces={list}
+        collapsed={navMini}
+        // Телефон: тема, профіль і вихід — у меню «Ще», щоб шапка вміщалась в один рядок
+        drawerFooter={
+          <div className="mt-6 space-y-2 border-t border-line pt-4">
+            <div className="flex items-center gap-2">
+              <Link href="/profile" className="flex min-w-0 flex-1 items-center gap-2 rounded-xl px-2 py-2 text-sm font-medium text-ink hover:bg-panel">
+                <Avatar id={session.userId} name={session.profile.full_name} version={session.profile.avatar_path ? session.profile.avatar_updated_at : null} size={28} />
+                <span className="truncate">{session.profile.full_name}</span>
+              </Link>
+              <ThemePicker initial={ui} menuClassName="fixed inset-x-3 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-[60] max-h-[65vh] overflow-y-auto" />
+            </div>
+            <SignOutButton variant="secondary" />
+          </div>
+        }
+      />
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex min-h-16 flex-wrap items-center justify-end gap-2 px-4 pt-3 lg:px-8">
+        <header className="app-header flex min-h-14 flex-wrap items-center justify-end gap-2 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] md:min-h-16 md:px-4 md:pl-16 lg:px-8">
           <BackButton />
+          {/* Телефон: логотип простору замість бокового меню */}
+          <Link href="/" className="mr-auto flex min-w-0 items-center gap-2 md:hidden" aria-label={ws.name}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={ws.icon} alt="" aria-hidden="true" className="h-8 w-8 shrink-0 rounded-lg bg-white object-contain" />
+            <span className="truncate text-[15px] font-bold tracking-tight">{ws.name}</span>
+          </Link>
           <Suspense fallback={null}>
             <WorkspaceChip
               name={ws.name}
@@ -68,14 +92,19 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </Suspense>
           <QuickSearchButton />
           <NotificationBell />
-          <ThemePicker initial={ui} />
-          <Link href="/profile" className="inline-flex items-center gap-2 rounded-xl bg-white py-1.5 pl-1.5 pr-3.5 text-sm font-medium text-ink shadow-card hover:bg-panel">
+          <div className="hidden md:block">
+            <ThemePicker initial={ui} />
+          </div>
+          <Link href="/profile" aria-label="Профіль" className="inline-flex items-center gap-2 rounded-xl bg-white p-1 text-sm font-medium text-ink shadow-card hover:bg-panel md:py-1.5 md:pl-1.5 md:pr-3.5">
             <Avatar id={session.userId} name={session.profile.full_name} version={session.profile.avatar_path ? session.profile.avatar_updated_at : null} size={28} />
-            {session.profile.full_name}
+            <span className="hidden md:inline">{session.profile.full_name}</span>
           </Link>
-          <SignOutButton />
+          <div className="hidden md:block">
+            <SignOutButton />
+          </div>
         </header>
-        <main className="flex-1 px-4 pb-10 pt-4 lg:px-8">{children}</main>
+        {/* Телефон: знизу місце під нижню панель розділів */}
+        <main className="min-w-0 flex-1 px-3 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-3 md:px-4 md:pb-10 md:pt-4 lg:px-8">{children}</main>
       </div>
     </div>
   );

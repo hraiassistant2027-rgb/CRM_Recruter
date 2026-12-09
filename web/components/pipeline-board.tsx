@@ -104,6 +104,13 @@ export function PipelineBoard({
     setAtEnd(board.scrollLeft + board.clientWidth >= board.scrollWidth - 2);
   };
   const scrollBy = (dx: number) => boardRef.current?.scrollBy({ left: dx, behavior: 'smooth' });
+  // Телефон: перехід до етапу по дотику на його назву в рядку етапів
+  const scrollToStage = (id: string) => {
+    const board = boardRef.current;
+    const col = board?.querySelector<HTMLElement>(`[data-stage="${id}"]`);
+    if (!board || !col) return;
+    board.scrollTo({ left: col.getBoundingClientRect().left - board.getBoundingClientRect().left + board.scrollLeft, behavior: 'smooth' });
+  };
   const scrollToEdge = (end: boolean) =>
     boardRef.current?.scrollTo({ left: end ? boardRef.current.scrollWidth : 0, behavior: 'smooth' });
 
@@ -166,7 +173,14 @@ export function PipelineBoard({
       )}
       <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
         <p className="text-ink-soft">
-          {canMove ? 'Перетягніть картку на інший етап або скористайтеся списком «Етап» на картці.' : 'Перегляд воронки (без права змінювати етапи).'}
+          {canMove ? (
+            <>
+              <span className="max-md:hidden">Перетягніть картку на інший етап або скористайтеся списком «Етап» на картці.</span>
+              <span className="md:hidden">Гортайте етапи вбік. Етап кандидата змінюється списком «Етап» на картці.</span>
+            </>
+          ) : (
+            'Перегляд воронки (без права змінювати етапи).'
+          )}
         </p>
         <label className="flex items-center gap-2">
           <input type="checkbox" checked={showClosed} onChange={(e) => setShowClosed(e.target.checked)} className="accent-[var(--color-accent-strong)]" />
@@ -176,7 +190,26 @@ export function PipelineBoard({
       {error && <Alert>{error}</Alert>}
       {notice && <Alert kind="info">{notice}</Alert>}
 
-      <div className="flex items-center gap-2">
+      {/* Телефон: усі етапи з кількістю кандидатів; дотик — перехід до етапу */}
+      <div className="-mx-3 flex gap-2 overflow-x-auto px-3 pb-1 md:hidden">
+        {visibleStages.map((stage) => {
+          const n = cards.filter((c) => c.stage_id === stage.id).length;
+          return (
+            <button
+              key={stage.id}
+              type="button"
+              onClick={() => scrollToStage(stage.id)}
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border border-line bg-white px-3 py-1.5 text-xs font-medium ${n ? 'text-ink' : 'text-ink-soft'}`}
+            >
+              <span className="h-2.5 w-2.5 rounded-full border-2" style={{ borderColor: stage.color }} aria-hidden />
+              {stage.name}
+              <span className={`rounded-full px-1.5 tabular-nums ${n ? 'bg-accent-soft font-bold text-accent-strong' : ''}`}>{n}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="flex items-center gap-2 max-md:hidden">
         <button type="button" onClick={() => scrollToEdge(false)} disabled={atStart} className="rounded-lg border border-line bg-white px-2 py-1 text-sm hover:bg-surface disabled:opacity-30" aria-label="На початок воронки" title="На початок">
           ⇤
         </button>
@@ -194,13 +227,14 @@ export function PipelineBoard({
         </button>
       </div>
 
-      <div ref={boardRef} onScroll={() => syncFrom('board')} className="overflow-x-auto pb-3">
+      <div ref={boardRef} onScroll={() => syncFrom('board')} className="overflow-x-auto pb-3 max-md:snap-x max-md:snap-mandatory">
         <div className="flex min-w-max gap-3">
           {visibleStages.map((stage) => {
             const list = cards.filter((c) => c.stage_id === stage.id);
             return (
               <section
                 key={stage.id}
+                data-stage={stage.id}
                 aria-label={stage.name}
                 onDragOver={(e) => {
                   if (!canMove || !dragId) return;
@@ -215,7 +249,7 @@ export function PipelineBoard({
                   setDragId(null);
                   if (card) requestMove(card, stage);
                 }}
-                className={`flex w-60 shrink-0 flex-col rounded-xl border bg-surface/60 ${overStage === stage.id ? 'border-accent-strong ring-2 ring-accent/40' : 'border-line'}`}
+                className={`flex w-60 shrink-0 flex-col rounded-xl border max-md:w-[82vw] max-md:snap-start bg-surface/60 ${overStage === stage.id ? 'border-accent-strong ring-2 ring-accent/40' : 'border-line'}`}
               >
                 <header className="border-b border-line px-3 py-2">
                   <div className="flex items-center gap-2">

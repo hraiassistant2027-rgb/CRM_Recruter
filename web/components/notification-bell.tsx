@@ -61,7 +61,7 @@ export function NotificationBell() {
         )}
       </button>
       {open && (
-        <div className="absolute right-0 z-50 mt-2 w-[24rem] max-w-[90vw] overflow-hidden rounded-2xl bg-white shadow-2xl">
+        <div className="z-50 mt-2 overflow-hidden max-md:fixed max-md:inset-x-3 max-md:top-16 md:absolute md:right-0 md:w-[24rem] md:max-w-[90vw] rounded-2xl bg-white shadow-2xl">
           <div className="flex items-center justify-between border-b border-line px-4 py-3">
             <span className="font-bold">Сповіщення</span>
             <span className="flex gap-3 text-xs">

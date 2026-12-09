@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { Download, ExternalLink, Eye, Pencil, X } from 'lucide-react';
+import { Download, ExternalLink, Eye, MessageCircle, Pencil, Phone, X } from 'lucide-react';
 import { inlineResume } from '@/lib/resume-view';
 import { TransferCandidate } from '@/components/transfer-candidate';
 import { AvatarUpload } from '@/components/avatar-upload';
@@ -275,7 +275,7 @@ export default async function CandidatePage({
         description={[c.current_position, c.city].filter(Boolean).join(' · ') || undefined}
         actions={
           <div className="flex flex-wrap items-start gap-2">
-            <Link href="/candidates" className="px-2 py-2 text-sm text-ink-soft underline">
+            <Link href="/candidates" className="px-2 py-2 text-sm text-ink-soft underline max-md:hidden">
               ← До бази
             </Link>
             {canUpdate && (
@@ -306,6 +306,27 @@ export default async function CandidatePage({
           </div>
         }
       />
+
+      {/* Телефон: швидкий зв'язок з кандидатом одним дотиком */}
+      {(c.phone || c.email) && (
+        <div className="mb-4 grid grid-cols-3 gap-2 md:hidden">
+          {c.phone && (
+            <a href={`tel:${c.phone.replace(/[^\d+]/g, '')}`} className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-accent px-3 py-2.5 text-sm font-medium text-on-accent">
+              <Phone className="h-4 w-4" aria-hidden /> Дзвінок
+            </a>
+          )}
+          {c.phone && (
+            <a href={`viber://chat?number=${encodeURIComponent(c.phone.replace(/[^\d+]/g, ''))}`} className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-line bg-white px-3 py-2.5 text-sm font-medium">
+              <MessageCircle className="h-4 w-4" aria-hidden /> Viber
+            </a>
+          )}
+          {c.email && (
+            <a href={`mailto:${c.email}`} className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-line bg-white px-3 py-2.5 text-sm font-medium">
+              <Mail className="h-4 w-4" aria-hidden /> Email
+            </a>
+          )}
+        </div>
+      )}
 
       <div className="mb-4 space-y-2">
         {notice.filter((n) => NOTICES[n]).map((n) => (

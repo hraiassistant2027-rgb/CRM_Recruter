@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState } from 'react';
 import { Check, ChevronsLeft, ChevronsRight, ChevronsUpDown, Menu, X } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { MenuIcon } from '@/components/icons';
 import type { MenuLink } from '@/lib/permissions';
 import { switchHref, type WorkspaceCode } from '@/lib/workspace';
@@ -104,7 +105,57 @@ function Nav({ items, onNavigate, mini = false }: { items: MenuLink[]; onNavigat
 
 export const NAV_COOKIE = 'kt_nav';
 
-export function Sidebar({ items, workspace, workspaces, collapsed: initial = false }: { items: MenuLink[]; workspace: Ws; workspaces: Ws[]; collapsed?: boolean }) {
+// Нижня панель на телефоні: розділи, якими рекрутер користується в дорозі (лише доступні йому)
+const TABS: { href: string; label: string }[] = [
+  { href: '/', label: 'Головна' },
+  { href: '/tasks', label: 'Задачі' },
+  { href: '/calendar', label: 'Календар' },
+  { href: '/candidates', label: 'Кандидати' },
+  { href: '/pipeline', label: 'Воронка' },
+];
+
+function BottomTabs({ items, onMore, moreOpen }: { items: MenuLink[]; onMore: () => void; moreOpen: boolean }) {
+  const pathname = usePathname();
+  const tabs = TABS.flatMap((t) => {
+    const item = items.find((i) => i.href === t.href);
+    return item ? [{ ...t, icon: item.icon, id: item.id }] : [];
+  }).slice(0, 4);
+  const inTabs = tabs.some((t) => isActive(pathname, t.href));
+  const cell = 'flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-medium leading-tight';
+  return (
+    <nav aria-label="Основні розділи" className="bottom-tabs fixed inset-x-0 bottom-0 z-50 border-t border-line px-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] pt-1.5 shadow-[0_-6px_20px_-12px_rgb(20_20_40/0.25)] backdrop-blur md:hidden">
+      <div className="flex items-stretch gap-1">
+        {tabs.map((t) => {
+          const active = !moreOpen && isActive(pathname, t.href);
+          return (
+            <Link key={t.id} href={t.href} aria-current={active ? 'page' : undefined} className={`${cell} ${active ? 'nav-active bg-soft text-ink' : 'text-ink-soft'}`}>
+              <MenuIcon name={t.icon} className={`h-5 w-5 ${active ? 'text-accent-strong' : ''}`} />
+              <span className="truncate">{t.label}</span>
+            </Link>
+          );
+        })}
+        <button type="button" onClick={onMore} aria-expanded={moreOpen} aria-label="Усі розділи меню" className={`${cell} ${moreOpen || !inTabs ? 'nav-active bg-soft text-ink' : 'text-ink-soft'}`}>
+          <Menu className={`h-5 w-5 ${moreOpen || !inTabs ? 'text-accent-strong' : ''}`} aria-hidden />
+          <span>Ще</span>
+        </button>
+      </div>
+    </nav>
+  );
+}
+
+export function Sidebar({
+  items,
+  workspace,
+  workspaces,
+  collapsed: initial = false,
+  drawerFooter,
+}: {
+  items: MenuLink[];
+  workspace: Ws;
+  workspaces: Ws[];
+  collapsed?: boolean;
+  drawerFooter?: ReactNode;
+}) {
   const [open, setOpen] = useState(false);
   // Згорнуте меню — вузька смуга лише з іконками (запам'ятовується в браузері)
   const [mini, setMini] = useState(initial);
@@ -137,19 +188,20 @@ export function Sidebar({ items, workspace, workspaces, collapsed: initial = fal
         </div>
       </aside>
 
-      {/* Планшет: меню відкривається кнопкою */}
+      {/* Планшет: меню відкривається кнопкою; телефон — кнопкою «Ще» в нижній панелі */}
       <div className="lg:hidden">
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="fixed left-3 top-3 z-30 rounded-lg border border-line bg-white p-2"
+          className="fixed left-3 top-3 z-30 hidden rounded-lg border border-line bg-white p-2 md:block"
           aria-label="Відкрити меню"
         >
           <Menu className="h-5 w-5" />
         </button>
+        <BottomTabs items={items} onMore={() => setOpen((v) => !v)} moreOpen={open} />
         {open && (
           <div className="fixed inset-0 z-40 flex">
-            <div className="sidebar-card h-full w-72 overflow-y-auto bg-white p-4 shadow-xl">
+            <div className="sidebar-card h-full w-72 max-w-[85vw] overflow-y-auto bg-white p-4 pb-[calc(5rem+env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))] shadow-xl md:pb-4">
               <div className="mb-6 flex items-center justify-between px-2">
                 <div className="min-w-0 flex-1">
                   <WorkspaceLogo workspace={workspace} workspaces={workspaces} />
@@ -159,6 +211,7 @@ export function Sidebar({ items, workspace, workspaces, collapsed: initial = fal
                 </button>
               </div>
               <Nav items={items} onNavigate={() => setOpen(false)} />
+              <div className="md:hidden">{drawerFooter}</div>
             </div>
             <button type="button" aria-label="Закрити меню" className="flex-1 bg-black/30" onClick={() => setOpen(false)} />
           </div>

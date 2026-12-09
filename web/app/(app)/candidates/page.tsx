@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { loadFields } from '@/lib/custom-fields-load';
 import { formatCustomValue, type CustomValues } from '@/lib/custom-fields';
 import Link from 'next/link';
-import { Plus, Search, Upload } from 'lucide-react';
+import { Plus, Search, SlidersHorizontal, Upload } from 'lucide-react';
 import { requirePermission } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { can } from '@/lib/permissions';
@@ -147,7 +147,7 @@ export default async function CandidatesPage({ searchParams }: { searchParams: P
       />
 
       <Card className="mb-4">
-        <form method="get" className="grid gap-3 md:grid-cols-[2fr_1fr_1fr_1fr_auto] md:items-end">
+        <form method="get" className="group/f grid gap-3 md:grid-cols-[2fr_1fr_1fr_1fr_auto] md:items-end">
           {trash && <input type="hidden" name="trash" value="1" />}
           <label className="block">
             <span className="mb-1.5 block text-sm font-medium">Пошук</span>
@@ -156,11 +156,18 @@ export default async function CandidatesPage({ searchParams }: { searchParams: P
               <Input name="q" defaultValue={params.q} placeholder="ПІБ, посада, навичка, телефон, email, текст резюме" className="pl-9" />
             </span>
           </label>
-          <label className="block">
+          {/* Телефон: додаткові фільтри сховані під кнопкою, щоб список було видно одразу */}
+          <label className="flex cursor-pointer items-center gap-2 text-sm text-ink-soft md:hidden">
+            <input type="checkbox" className="filters-toggle peer sr-only" defaultChecked={Boolean(params.city || source || review || category)} />
+            <SlidersHorizontal className="h-4 w-4" aria-hidden />
+            <span className="underline peer-checked:hidden">Більше фільтрів</span>
+            <span className="hidden underline peer-checked:inline">Сховати фільтри</span>
+          </label>
+          <label className="block max-md:hidden max-md:group-has-[.filters-toggle:checked]/f:block">
             <span className="mb-1.5 block text-sm font-medium">Місто</span>
             <Input name="city" defaultValue={params.city} />
           </label>
-          <label className="block">
+          <label className="block max-md:hidden max-md:group-has-[.filters-toggle:checked]/f:block">
             <span className="mb-1.5 block text-sm font-medium">Джерело</span>
             <Select name="source" defaultValue={source ?? ''}>
               <option value="">Усі</option>
@@ -172,7 +179,7 @@ export default async function CandidatesPage({ searchParams }: { searchParams: P
               ))}
             </Select>
           </label>
-          <label className="block">
+          <label className="block max-md:hidden max-md:group-has-[.filters-toggle:checked]/f:block">
             <span className="mb-1.5 block text-sm font-medium">Статус</span>
             <Select name="review" defaultValue={review ?? ''}>
               <option value="">Усі</option>
@@ -180,7 +187,7 @@ export default async function CandidatesPage({ searchParams }: { searchParams: P
               <option value="reviewed">Перевірені</option>
             </Select>
           </label>
-          <label className="block">
+          <label className="block max-md:hidden max-md:group-has-[.filters-toggle:checked]/f:block">
             <span className="mb-1.5 block text-sm font-medium">Категорія</span>
             <Select name="category" defaultValue={category ?? ''}>
               <option value="">Усі</option>
@@ -240,8 +247,8 @@ export default async function CandidatesPage({ searchParams }: { searchParams: P
 
       {rows.length > 0 && (
         <div className="overflow-x-auto rounded-3xl bg-white shadow-card">
-          <table className="w-full min-w-[760px] text-sm">
-            <thead className="border-b border-line bg-surface text-left text-xs uppercase tracking-wide text-ink-soft">
+          <table className="w-full text-sm md:min-w-[760px]">
+            <thead className="border-b max-md:hidden border-line bg-surface text-left text-xs uppercase tracking-wide text-ink-soft">
               <tr>
                 <th className="px-4 py-3 font-medium">Кандидат</th>
                 <th className="px-4 py-3 font-medium">Місто</th>
@@ -256,8 +263,8 @@ export default async function CandidatesPage({ searchParams }: { searchParams: P
             </thead>
             <tbody className="divide-y divide-line">
               {rows.map((r) => (
-                <tr key={r.id} className="hover:bg-surface/60">
-                  <td className="px-4 py-3">
+                <tr key={r.id} className="hover:bg-surface/60 max-md:block max-md:px-4 max-md:py-3">
+                  <td className="px-4 py-3 max-md:block max-md:p-0">
                     {(() => {
                       const w = wsById.get(rowWs.get(r.id) ?? '');
                       const other = w && w.code !== curCode;
@@ -283,17 +290,19 @@ export default async function CandidatesPage({ searchParams }: { searchParams: P
                       {r.matched_in && r.matched_in !== 'profile' && <Badge>збіг: {MATCH_LABELS[r.matched_in] ?? r.matched_in}</Badge>}
                     </div>
                   </td>
-                  <td className="px-4 py-3">{r.city ?? '—'}</td>
-                  <td className="px-4 py-3 text-xs">
+                  <td className="px-4 py-3 max-md:hidden">{r.city ?? '—'}</td>
+                  {/* Телефон: місто і контакти одним рядком під іменем */}
+                  <td className="px-4 py-3 text-xs max-md:mt-1 max-md:flex max-md:flex-wrap max-md:gap-x-3 max-md:p-0">
+                    {r.city && <div className="md:hidden">{r.city}</div>}
                     <div>{r.phone ?? ''}</div>
                     <div className="text-ink-soft">{r.email ?? ''}</div>
                   </td>
-                  <td className="px-4 py-3">{(r.source_id && sourceName.get(r.source_id)) || '—'}</td>
-                  <td className="px-4 py-3">{(r.owner_id && ownerName.get(r.owner_id)) || '—'}</td>
+                  <td className="px-4 py-3 max-md:hidden">{(r.source_id && sourceName.get(r.source_id)) || '—'}</td>
+                  <td className="px-4 py-3 max-md:hidden">{(r.owner_id && ownerName.get(r.owner_id)) || '—'}</td>
                   {listFields.map((f) => (
-                    <td key={f.id} className="px-4 py-3 text-xs">{formatCustomValue(f, customById.get(r.id)?.[f.code])}</td>
+                    <td key={f.id} className="px-4 py-3 text-xs max-md:hidden">{formatCustomValue(f, customById.get(r.id)?.[f.code])}</td>
                   ))}
-                  <td className="px-4 py-3 text-xs text-ink-soft">{formatDate(trash ? r.deleted_at : r.updated_at)}</td>
+                  <td className="px-4 py-3 text-xs text-ink-soft max-md:hidden">{formatDate(trash ? r.deleted_at : r.updated_at)}</td>
                 </tr>
               ))}
             </tbody>
