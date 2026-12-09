@@ -20,6 +20,7 @@ type Recognition = {
   onend: (() => void) | null;
   start: () => void;
   stop: () => void;
+  abort: () => void;
 };
 type RecognitionCtor = new () => Recognition;
 
@@ -51,39 +52,72 @@ function VoiceTextarea({ value, onChange }: { value: string; onChange: (v: strin
     return () => rec.current?.stop();
   }, []);
 
+  // Android Chrome у безперервному режимі повторює фрази і часто не завершує запис після «стоп»,
+  // тому на телефоні — одна фраза (запис зупиняється сам після паузи) і текст збирається з усіх результатів наново
+  const mobile = typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+
+  const finish = () => {
+    setListening(false);
+    onChange(latest.current.trim());
+  };
+
+  const stop = () => {
+    const r = rec.current;
+    finish();
+    if (!r) return;
+    try {
+      r.stop();
+    } catch {
+      /* уже зупинено */
+    }
+    // Якщо браузер не завершив запис сам — обриваємо
+    setTimeout(() => {
+      if (rec.current === r) {
+        try {
+          r.abort();
+        } catch {
+          /* уже зупинено */
+        }
+        rec.current = null;
+      }
+    }, 1500);
+  };
+
   const start = () => {
     const Ctor = recognitionCtor();
     if (!Ctor) return;
     setMicError(null);
     const r = new Ctor();
     r.lang = 'uk-UA';
-    r.continuous = true;
+    r.continuous = !mobile;
     r.interimResults = true;
     const prefix = latest.current.trim();
     base.current = prefix ? `${prefix} ` : '';
-    let finalText = '';
     r.onresult = (e) => {
+      let finalText = '';
       let interim = '';
-      for (let i = e.resultIndex; i < e.results.length; i++) {
+      for (let i = 0; i < e.results.length; i++) {
         const res = e.results[i];
         if (res.isFinal) finalText += `${res[0].transcript.trim()} `;
-        else interim += res[0].transcript;
+        else interim = res[0].transcript;
       }
       const text = `${base.current}${finalText}${interim}`.replace(/\s+/g, ' ');
       onChange(text.charAt(0).toUpperCase() + text.slice(1));
     };
     r.onerror = (e) => {
       if (e.error !== 'no-speech' && e.error !== 'aborted') setMicError(MIC_ERRORS[e.error] ?? 'Не вдалося розпізнати мовлення. Спробуйте ще раз.');
+      if (e.error === 'no-speech' && mobile) setMicError('Не почули жодного слова. Натисніть мікрофон і говоріть одразу.');
     };
     r.onend = () => {
-      setListening(false);
-      onChange(latest.current.trim());
+      if (rec.current === r) rec.current = null;
+      finish();
     };
     rec.current = r;
     try {
       r.start();
       setListening(true);
     } catch {
+      rec.current = null;
       setMicError('Не вдалося увімкнути мікрофон. Спробуйте ще раз.');
     }
   };
@@ -104,7 +138,7 @@ function VoiceTextarea({ value, onChange }: { value: string; onChange: (v: strin
         {supported && (
           <button
             type="button"
-            onClick={() => (listening ? rec.current?.stop() : start())}
+            onClick={() => (listening ? stop() : start())}
             title={listening ? 'Зупинити запис' : 'Продиктувати голосом'}
             aria-label={listening ? 'Зупинити запис' : 'Продиктувати голосом'}
             className={`absolute right-2 top-2 rounded-full p-2.5 ${listening ? 'animate-pulse bg-danger text-[#fff]' : 'bg-accent-soft text-accent-strong hover:bg-accent hover:text-on-accent'}`}
@@ -113,7 +147,7 @@ function VoiceTextarea({ value, onChange }: { value: string; onChange: (v: strin
           </button>
         )}
       </div>
-      {listening && <p className="text-xs font-medium text-danger">● Слухаю… Говоріть українською. Натисніть ■, коли закінчите.</p>}
+      {listening && <p className="text-xs font-medium text-danger">● Слухаю… Говоріть українською. {mobile ? 'Запис зупиниться сам після паузи.' : 'Натисніть ■, коли закінчите.'}</p>}
       {micError && <p className="text-xs text-danger">{micError}</p>}
       {!supported && <p className="text-xs text-ink-soft">Голосове введення працює в Google Chrome та Microsoft Edge.</p>}
     </div>
