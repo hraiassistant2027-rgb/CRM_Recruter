@@ -10,6 +10,8 @@ import { googleConfigured } from '@/lib/google';
 import { formatDate } from '@/lib/candidates';
 import { PushSettings } from '@/components/push-setup';
 import { pushConfigured, vapidKeys } from '@/lib/push';
+import { KiraMemory } from '@/components/kira-memory';
+import { ASSISTANT_NAME } from '@/lib/assistant/plan';
 
 const GOOGLE_NOTICES: Record<string, { kind: 'success' | 'error' | 'info'; text: string }> = {
   connected: { kind: 'success', text: 'Google-акаунт підключено. Тепер можна надсилати листи кандидатам з картки.' },
@@ -63,6 +65,16 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
             </p>
             <PushSettings vapidKey={pushConfigured() ? vapidKeys().publicKey : null} />
           </Card>
+          <div id="kira" className="scroll-mt-24">
+            <Card>
+              <h2 className="mb-1 text-lg font-bold tracking-tight">Голосовий асистент {ASSISTANT_NAME}</h2>
+              <p className="mb-3 text-xs text-ink-soft">
+                {ASSISTANT_NAME} вчиться під вас: запам’ятовує ваші слова і команди, тому з часом розуміє швидше, а часті переходи виконує миттєво.
+                Цю пам’ять бачите лише ви.
+              </p>
+              <KiraMemory />
+            </Card>
+          </div>
           <Card>
             <h2 className="mb-3 text-lg font-bold tracking-tight">Доступ</h2>
             <p className="mb-2 flex flex-wrap gap-1">

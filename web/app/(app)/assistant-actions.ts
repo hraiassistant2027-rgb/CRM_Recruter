@@ -1,0 +1,303 @@
+'use server';
+import { requireSession } from '@/lib/auth';
+import { createClient } from '@/lib/supabase/server';
+import { translateError } from '@/lib/errors';
+import { uuidSchema } from '@/lib/validation';
+import { aiConfigured, planWithAI, type RecruiterMemory } from '@/lib/assistant/ai';
+import {
+  isReplayable,
+  normalizePhrase,
+  planSchema,
+  ruleCommand,
+  similarity,
+  stepSchema,
+  stripName,
+  type PageContext,
+  type Plan,
+  type Step,
+} from '@/lib/assistant/plan';
+import { quickSearch, type QuickResult } from './search-actions';
+import { createTask } from './tasks/actions';
+import { addQuickNote } from './pipeline/actions';
+import { moveApplication } from './vacancies/actions';
+
+type Supa = Awaited<ReturnType<typeof createClient>>;
+
+export type InterpretResult = { plan?: Plan; source?: 'memory' | 'rules' | 'ai'; error?: string };
+
+function trimPage(p: PageContext): PageContext {
+  return {
+    path: String(p?.path ?? '/').slice(0, 300),
+    title: String(p?.title ?? '').slice(0, 200),
+    headings: (p?.headings ?? []).slice(0, 15).map((h) => String(h).slice(0, 120)),
+    menu: (p?.menu ?? []).slice(0, 40).map((m) => ({ label: String(m.label).slice(0, 60), href: String(m.href).slice(0, 200) })),
+    elements: (p?.elements ?? []).slice(0, 180),
+    text: String(p?.text ?? '').slice(0, 3000),
+  };
+}
+
+async function loadMemory(supabase: Supa): Promise<RecruiterMemory> {
+  const { data } = await supabase
+    .from('assistant_memory')
+    .select('kind, phrase, meaning, uses')
+    .order('uses', { ascending: false })
+    .order('last_used_at', { ascending: false })
+    .limit(80);
+  const rows = (data ?? []) as { kind: string; phrase: string; meaning: string; uses: number }[];
+  return {
+    aliases: rows.filter((r) => r.kind === 'alias').slice(0, 40).map((r) => ({ phrase: r.phrase, meaning: r.meaning })),
+    history: rows.filter((r) => r.kind === 'phrase').slice(0, 30).map((r) => ({ phrase: r.phrase, meaning: r.meaning, uses: r.uses })),
+  };
+}
+
+// Розібрати команду: спершу вивчена фраза цього рекрутера, потім прості правила, потім AI
+export async function interpretCommand(command: string, pageIn: PageContext, done: string[] = []): Promise<InterpretResult> {
+  await requireSession();
+  const text = stripName(String(command ?? '')).slice(0, 500);
+  if (!text) return { error: 'Не почула команду. Спробуйте ще раз.' };
+  const page = trimPage(pageIn);
+  const supabase = await createClient();
+
+  if (!done.length) {
+    const norm = normalizePhrase(text);
+    const { data: learned } = await supabase
+      .from('assistant_memory')
+      .select('plan, meaning')
+      .eq('kind', 'phrase')
+      .eq('phrase', norm)
+      .not('plan', 'is', null)
+      .maybeSingle();
+    if (learned?.plan) {
+      const parsed = planSchema.safeParse({ say: '', steps: learned.plan });
+      if (parsed.success && parsed.data.steps.length) return { plan: parsed.data, source: 'memory' };
+    }
+    const rule = ruleCommand(text, page);
+    if (rule) return { plan: rule, source: 'rules' };
+  }
+
+  const memory = await loadMemory(supabase);
+  const ai = await planWithAI({ command: text, page, memory, done: done.slice(0, 10) });
+  if (ai.plan) return { plan: ai.plan, source: 'ai' };
+  if (ai.error !== 'no-key') return { error: ai.error };
+
+  // AI не підключено: «відкрий Мельник Анжела» — шукаємо кандидата або вакансію
+  const m = text.match(/^(відкрий|відкрити|покажи|знайди|перейди до|перейди на)\s+(.{2,100})$/i);
+  if (m) return { plan: { say: '', steps: [{ type: 'search', query: m[2], open: 'any' }] }, source: 'rules' };
+  return {
+    error: aiConfigured()
+      ? 'Не зрозуміла команду.'
+      : 'Цю команду я поки не розумію: потрібен AI-ключ (ANTHROPIC_API_KEY). Без нього працюють переходи по меню, пошук, «назад» і прокрутка.',
+  };
+}
+
+// ---------- Пошук кандидатів і вакансій за ім'ям (з урахуванням відмінків і порядку слів) ----------
+
+function stemWord(w: string): string {
+  return w.length > 5 ? w.slice(0, -2) : w.length > 3 ? w.slice(0, -1) : w;
+}
+
+async function searchSmart(query: string): Promise<QuickResult> {
+  const q = query.trim().replace(/\s+/g, ' ');
+  let r = await quickSearch(q);
+  if (r.candidates.length || r.vacancies.length) return r;
+  const parts = q.split(' ').filter((w) => w.length > 1);
+  if (parts.length > 1) {
+    r = await quickSearch(parts.slice().reverse().join(' '));
+    if (r.candidates.length || r.vacancies.length) return r;
+  }
+  // «Анжелу Мельник» → шукаємо за найдовшою основою і відбираємо, де є всі основи
+  const stems = parts.map((w) => stemWord(w.toLowerCase()));
+  const longest = stems.slice().sort((a, b) => b.length - a.length)[0];
+  if (!longest || longest.length < 2) return r;
+  r = await quickSearch(longest);
+  const hasAll = (s: string) => stems.every((st) => s.toLowerCase().includes(st));
+  return {
+    candidates: r.candidates.filter((c) => hasAll(`${c.name} ${c.position ?? ''} ${c.city ?? ''}`)),
+    vacancies: r.vacancies.filter((v) => hasAll(v.title)),
+    skills: r.skills,
+  };
+}
+
+function candidateFromPath(path: string): string | null {
+  const m = path.match(/^\/candidates\/([0-9a-f-]{36})/i);
+  return m && uuidSchema.safeParse(m[1]).success ? m[1] : null;
+}
+
+async function resolveCandidate(name: string | null | undefined, path: string): Promise<{ id?: string; name?: string; error?: string }> {
+  if (!name) {
+    const id = candidateFromPath(path);
+    return id ? { id } : { error: 'Скажіть, якому кандидату, або відкрийте його картку.' };
+  }
+  const r = await searchSmart(name);
+  if (!r.candidates.length) return { error: `Не знайшла кандидата «${name}».` };
+  if (r.candidates.length > 1) {
+    const exact = r.candidates.filter((c) => similarity(name, c.name) >= 0.99);
+    if (exact.length !== 1) return { error: `Знайшла кількох: ${r.candidates.slice(0, 3).map((c) => c.name).join(', ')}. Уточніть, кого саме.` };
+    return { id: exact[0].id, name: exact[0].name };
+  }
+  return { id: r.candidates[0].id, name: r.candidates[0].name };
+}
+
+export type StepResult = {
+  ok?: boolean;
+  say?: string;
+  navigate?: string;
+  results?: { label: string; sub?: string; href: string }[];
+  error?: string;
+};
+
+export async function runAssistantStep(stepIn: Step, path: string): Promise<StepResult> {
+  await requireSession();
+  const parsed = stepSchema.safeParse(stepIn);
+  if (!parsed.success) return { error: 'Невірна команда' };
+  const step = parsed.data;
+  const supabase = await createClient();
+  path = String(path ?? '/');
+
+  switch (step.type) {
+    case 'search': {
+      const r = await searchSmart(step.query);
+      const results = [
+        ...r.candidates.map((c) => ({ label: c.name, sub: [c.position, c.city].filter(Boolean).join(' · '), href: `/candidates/${c.id}` })),
+        ...r.vacancies.map((v) => ({ label: v.title, sub: 'Вакансія', href: `/vacancies/${v.id}` })),
+      ];
+      if (!results.length) return { ok: true, say: `Нічого не знайшла за запитом «${step.query}».` };
+      const open = step.open ?? 'any';
+      if (open === 'candidate' && r.candidates.length) return { ok: true, navigate: `/candidates/${r.candidates[0].id}`, say: r.candidates[0].name };
+      if (open === 'vacancy' && r.vacancies.length) return { ok: true, navigate: `/vacancies/${r.vacancies[0].id}`, say: r.vacancies[0].title };
+      if (results.length === 1) return { ok: true, navigate: results[0].href, say: results[0].label };
+      return { ok: true, results: results.slice(0, 10), say: `Знайшла ${results.length}. Оберіть потрібне.` };
+    }
+    case 'create_task': {
+      const fd = new FormData();
+      fd.set('body', step.body);
+      fd.set('date', step.date ?? '');
+      fd.set('time', step.time ?? '');
+      fd.set('remind', step.remind == null ? '' : String(step.remind));
+      const r = await createTask({}, fd);
+      return r.error ? { error: r.error } : { ok: true };
+    }
+    case 'add_note': {
+      const c = await resolveCandidate(step.candidate, path);
+      if (!c.id) return { error: c.error };
+      const r = await addQuickNote(c.id, null, step.body, step.key === true);
+      return r.error ? { error: r.error } : { ok: true };
+    }
+    case 'move_stage': {
+      const c = await resolveCandidate(step.candidate, path);
+      if (!c.id) return { error: c.error };
+      const { data: apps, error } = await supabase
+        .from('applications')
+        .select('id, stage_id, updated_at, vacancies!inner(id, title, pipeline_id)')
+        .eq('candidate_id', c.id)
+        .is('deleted_at', null)
+        .order('updated_at', { ascending: false });
+      if (error) return { error: translateError(error) };
+      type App = { id: string; stage_id: string; vacancies: { id: string; title: string; pipeline_id: string } };
+      let list = (apps ?? []) as unknown as App[];
+      if (!list.length) return { error: 'Кандидат ще не доданий у жодну вакансію.' };
+      if (step.vacancy) {
+        const best = list.map((a) => ({ a, s: similarity(step.vacancy!, a.vacancies.title) })).sort((x, y) => y.s - x.s)[0];
+        if (!best || best.s < 0.3) return { error: `Не знайшла вакансію «${step.vacancy}» у цього кандидата.` };
+        list = [best.a];
+      } else if (list.length > 1) {
+        // На сторінці вакансії — беремо саме її
+        const vid = path.match(/^\/vacancies\/([0-9a-f-]{36})/i)?.[1];
+        const onPage = vid ? list.filter((a) => a.vacancies.id === vid) : [];
+        if (onPage.length === 1) list = onPage;
+      }
+      const app = list[0];
+      const { data: stages } = await supabase
+        .from('pipeline_stages')
+        .select('id, name')
+        .eq('pipeline_id', app.vacancies.pipeline_id)
+        .eq('is_active', true)
+        .order('sort_order');
+      const best = ((stages ?? []) as { id: string; name: string }[])
+        .map((s) => ({ s, score: similarity(step.stage, s.name) }))
+        .sort((x, y) => y.score - x.score)[0];
+      if (!best || best.score < 0.5) return { error: `Не знайшла етап «${step.stage}».` };
+      if (best.s.id === app.stage_id) return { ok: true, say: `Кандидат уже на етапі «${best.s.name}».` };
+      const r = await moveApplication({ applicationId: app.id, stageId: best.s.id, comment: step.comment ?? null });
+      if (r.error) return { error: r.error };
+      return { ok: true, say: `Перемістила на етап «${best.s.name}» (${app.vacancies.title}).` };
+    }
+    case 'remember': {
+      const { error } = await supabase.rpc('assistant_remember', {
+        p_kind: 'alias',
+        p_phrase: normalizePhrase(step.phrase),
+        p_meaning: step.meaning,
+        p_plan: null,
+      });
+      return error ? { error: translateError(error) } : { ok: true };
+    }
+    default:
+      return { error: 'Цю дію виконує браузер' };
+  }
+}
+
+// Короткий опис того, що зробила команда (для навчання і списку в профілі)
+function describe(steps: Step[], say: string): string {
+  const parts = steps.map((s) => {
+    switch (s.type) {
+      case 'navigate': return `відкрити ${s.href}`;
+      case 'back': return 'назад';
+      case 'scroll': return `прокрутити ${s.dir}`;
+      case 'click': return `натиснути «${s.label ?? s.ref}»`;
+      case 'fill': return `ввести «${s.text.slice(0, 60)}» у «${s.label ?? s.ref}»`;
+      case 'search': return `пошук «${s.query}»`;
+      case 'create_task': return `задача «${s.body.slice(0, 60)}»${s.date ? ` на ${s.date}${s.time ? ` ${s.time}` : ''}` : ''}`;
+      case 'add_note': return `нотатка${s.candidate ? ` для ${s.candidate}` : ''}`;
+      case 'move_stage': return `етап «${s.stage}»${s.candidate ? ` для ${s.candidate}` : ''}${s.vacancy ? ` (${s.vacancy})` : ''}`;
+      case 'remember': return `запам'ятати «${s.phrase}»`;
+      case 'say': return 'відповідь';
+    }
+  });
+  return [parts.join(' → '), say].filter(Boolean).join(' | ').slice(0, 500);
+}
+
+// Навчання: виконана команда запам'ятовується за рекрутером. Стабільні команди (переходи, пошук)
+// потім виконуються миттєво без AI, решта — приклади його мови для AI.
+export async function learnCommand(command: string, stepsIn: Step[], say: string): Promise<void> {
+  await requireSession();
+  const phrase = normalizePhrase(String(command ?? ''));
+  if (phrase.length < 2) return;
+  const steps = (Array.isArray(stepsIn) ? stepsIn : []).flatMap((s) => {
+    const p = stepSchema.safeParse(s);
+    return p.success ? [p.data] : [];
+  });
+  if (!steps.length || steps.every((s) => s.type === 'remember')) return;
+  // Натискання запам'ятовуємо за назвою кнопки: номери елементів на сторінці щоразу інші
+  const replay = isReplayable(steps) ? steps.map((s) => (s.type === 'click' ? { type: 'click' as const, label: s.label } : s)) : null;
+  const supabase = await createClient();
+  await supabase.rpc('assistant_remember', {
+    p_kind: 'phrase',
+    p_phrase: phrase,
+    p_meaning: describe(steps, String(say ?? '').slice(0, 200)),
+    p_plan: replay,
+  });
+}
+
+// ---------- Пам'ять у профілі: переглянути і забути ----------
+
+export type MemoryRow = { id: string; kind: 'phrase' | 'alias'; phrase: string; meaning: string; uses: number; last_used_at: string; instant: boolean };
+
+export async function listAssistantMemory(): Promise<MemoryRow[]> {
+  await requireSession();
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from('assistant_memory')
+    .select('id, kind, phrase, meaning, uses, last_used_at, plan')
+    .order('kind')
+    .order('uses', { ascending: false })
+    .limit(400);
+  return ((data ?? []) as (Omit<MemoryRow, 'instant'> & { plan: unknown })[]).map(({ plan, ...r }) => ({ ...r, instant: plan != null }));
+}
+
+export async function forgetAssistantMemory(id: string | 'all'): Promise<{ error?: string }> {
+  await requireSession();
+  const supabase = await createClient();
+  const q = supabase.from('assistant_memory').delete();
+  const { error } = id === 'all' ? await q.not('id', 'is', null) : uuidSchema.safeParse(id).success ? await q.eq('id', id) : { error: null };
+  return error ? { error: translateError(error) } : {};
+}
