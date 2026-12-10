@@ -26,6 +26,7 @@ import { insertApplication } from '@/lib/applications';
 import { revalidatePath } from 'next/cache';
 import { candidateSchema } from '@/lib/validation';
 import { CANDIDATE_MAIL_BLOCKED } from '@/lib/candidate-mail';
+import { INVITE_BY_DEFAULT } from '@/lib/interviews';
 
 type Supa = Awaited<ReturnType<typeof createClient>>;
 
@@ -168,6 +169,10 @@ export type StepResult = {
   navigate?: string;
   results?: { label: string; sub?: string; href: string }[];
   error?: string;
+  // Крок чекає «Підтвердити» від рекрутера (перенесення на етап з листом кандидату)
+  needConfirm?: string;
+  // Набрати номер: клієнт відкриває tel:
+  dial?: { phone: string; name: string };
 };
 
 export async function runAssistantStep(stepIn: Step, path: string): Promise<StepResult> {
@@ -278,7 +283,28 @@ async function runStepInner(stepIn: Step, path: string): Promise<StepResult> {
       if (stage.contact_kind) {
         if (!step.date || !step.time) return { error: `Для етапу «${stage.name}» скажіть дату і час, наприклад: «на 10 грудня о 14:00».` };
         const { data: g } = await supabase.from('email_accounts').select('status').eq('user_id', session.userId).maybeSingle();
-        contact = { date: step.date, time: step.time, duration: step.duration ?? 60, location: null, meet: step.online === true, google: g?.status === 'active', inviteCandidate: false };
+        const google = g?.status === 'active';
+        // Етап, на якому кандидату надсилається лист-запрошення, — лише після «Підтвердити»
+        const mailStage = INVITE_BY_DEFAULT.includes(stage.contact_kind) || step.online === true;
+        if (mailStage && !step.confirmed) {
+          const when = `${step.date.slice(8, 10)}.${step.date.slice(5, 7)} о ${step.time}`;
+          const who = c.name ?? 'кандидата';
+          const mail = CANDIDATE_MAIL_BLOCKED
+            ? 'На цьому етапі кандидату надсилається лист, але зараз листи кандидатам вимкнено.'
+            : google
+              ? 'Кандидату буде надіслано лист-запрошення на email.'
+              : 'Лист кандидату не піде: Google не підключено.';
+          return { ok: true, needConfirm: `Перенести ${who} на етап «${stage.name}» на ${when}? ${mail} Підтвердити?` };
+        }
+        contact = {
+          date: step.date,
+          time: step.time,
+          duration: step.duration ?? 60,
+          location: null,
+          meet: step.online === true,
+          google,
+          inviteCandidate: google && mailStage && step.confirmed === true,
+        };
       }
       let reasonId: string | null = null;
       if (stage.kind === 'rejected' || stage.kind === 'withdrawn') {
@@ -296,6 +322,15 @@ async function runStepInner(stepIn: Step, path: string): Promise<StepResult> {
         ? `Призначила: ${stage.name.toLowerCase()} на ${step.date!.slice(8, 10)}.${step.date!.slice(5, 7)} о ${step.time}, вакансія «${app.vacancies.title}».`
         : `Перемістила на етап «${stage.name}», вакансія «${app.vacancies.title}».`;
       return { ok: true, say: `${said}${extra}` };
+    }
+    case 'call': {
+      const c = await resolveCandidate(step.candidate, path);
+      if (!c.id) return { error: c.error };
+      const { data: cand } = await supabase.from('candidates').select('full_name, phone').eq('id', c.id).maybeSingle();
+      const name = (cand?.full_name as string | undefined) ?? c.name ?? 'кандидат';
+      const phone = String(cand?.phone ?? '').replace(/[^\d+]/g, '');
+      if (phone.replace(/\D/g, '').length < 7) return { error: `У картці «${name}» немає номера телефону.` };
+      return { ok: true, dial: { phone, name }, say: `Набираю ${name}.` };
     }
     case 'edit_candidate': {
       const c = await resolveCandidate(step.candidate, path);
@@ -357,6 +392,7 @@ function describe(steps: Step[], say: string): string {
       case 'add_to_vacancy': return `у вакансію «${s.vacancy}»${s.candidate ? ` — ${s.candidate}` : ''}`;
       case 'move_stage': return `етап «${s.stage}»${s.candidate ? ` для ${s.candidate}` : ''}${s.vacancy ? ` (${s.vacancy})` : ''}${s.date ? ` ${s.date} ${s.time ?? ''}` : ''}`;
       case 'edit_candidate': return `змінити ${s.field} на «${s.value.slice(0, 60)}»${s.candidate ? ` (${s.candidate})` : ''}`;
+      case 'call': return `дзвінок${s.candidate ? ` ${s.candidate}` : ''}`;
       case 'send_email': return `лист${s.candidate ? ` для ${s.candidate}` : ''}`;
       case 'remember': return `запам'ятати «${s.phrase}»`;
       case 'say': return 'відповідь';

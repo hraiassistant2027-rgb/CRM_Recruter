@@ -455,6 +455,8 @@ export function ContactDialog({
   const [invite, setInvite] = useState(INVITE_BY_DEFAULT.includes(kind));
   const [comment, setComment] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
+  // Етап, на якому кандидату йде лист: перед збереженням — окреме «Підтвердити»
+  const [confirming, setConfirming] = useState<ContactInput | null>(null);
   const online = place.mode === 'online';
 
   return (
@@ -523,6 +525,26 @@ export function ContactDialog({
           )}
           {problem && <Alert>{problem}</Alert>}
         </div>
+        {confirming ? (
+          <div className="mt-6 space-y-3 rounded-lg border border-line bg-panel p-3" role="alertdialog" aria-labelledby="contact-confirm">
+            <p id="contact-confirm" className="text-sm">
+              Дійсно перенести <b>{pending.card.full_name}</b> на етап «{pending.stage.name}» ({confirming.date.split('-').reverse().join('.')} о {confirming.time})?{' '}
+              {confirming.inviteCandidate
+                ? CANDIDATE_MAIL_BLOCKED
+                  ? 'На цьому етапі кандидату надсилається лист, але зараз листи кандидатам вимкнено.'
+                  : 'Кандидату буде надіслано лист-запрошення на email.'
+                : 'На цьому етапі кандидату зазвичай надсилається лист; цього разу лист не піде.'}
+            </p>
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="secondary" onClick={() => setConfirming(null)}>
+                Назад
+              </Button>
+              <Button type="button" autoFocus onClick={() => onConfirm(confirming, comment)}>
+                Підтвердити
+              </Button>
+            </div>
+          </div>
+        ) : (
         <div className="mt-6 flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onCancel}>
             Скасувати
@@ -539,15 +561,20 @@ export function ContactDialog({
                 return;
               }
               const useGoogle = googleReady && (google || online);
-              onConfirm(
-                { date, time, duration, location: place.location, meet: online, google: useGoogle, inviteCandidate: useGoogle && invite },
-                comment,
-              );
+              const contact = { date, time, duration, location: place.location, meet: online, google: useGoogle, inviteCandidate: useGoogle && invite };
+              // Лист кандидату передбачений етапом або буде надісланий — спершу підтвердження
+              if (INVITE_BY_DEFAULT.includes(kind) || contact.inviteCandidate) {
+                setProblem(null);
+                setConfirming(contact);
+                return;
+              }
+              onConfirm(contact, comment);
             }}
           >
             Зберегти
           </Button>
         </div>
+        )}
       </div>
     </div>
   );

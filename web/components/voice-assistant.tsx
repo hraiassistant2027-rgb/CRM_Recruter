@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Loader2, Mic, Send, Square, Volume2, VolumeX, X } from 'lucide-react';
+import { Loader2, Mic, Phone, Send, Square, Volume2, VolumeX, X } from 'lucide-react';
 import { interpretCommand, learnCommand, runAssistantStep } from '@/app/(app)/assistant-actions';
 import { ASSISTANT_NAME, SERVER_STEPS, afterWakeWord, isRiskyLabel, type Plan, type Step } from '@/lib/assistant/plan';
 import { clickElement, collectPage, elementLabel, fillElement, findElement, scrollPage } from '@/lib/assistant/dom';
@@ -39,8 +39,8 @@ const MIC_ERRORS: Record<string, string> = {
 
 const EXAMPLES = ['Знайди Мельник Анжелу', 'Створи задачу передзвонити Іванову завтра о 10', 'Перемісти її на співбесіду', 'Відкрий календар', 'Запам’ятай: закупівельник — це вакансія Менеджер з закупівель'];
 
-const YES = /^(так|да|ага|звісно|підтверджую|давай|роби|окей|ok|yes)(?=$|[\s,.!])/i;
-const NO = /^(ні|нет|не треба|не потрібно|скасуй|відміна|стоп|no)(?=$|[\s,.!])/i;
+const YES = /^(так|да|ага|звісно|підтверджую|підтвердити|підтверди|підтверджено|давай|роби|окей|ok|yes)(?=$|[\s,.!])/i;
+const NO = /^(ні|нет|не треба|не потрібно|скасуй|скасувати|відміна|стоп|no)(?=$|[\s,.!])/i;
 
 type Status = 'idle' | 'listening' | 'thinking' | 'working';
 type Pending = { command: string; plan: Plan; source: string; question: string; rounds: number; done: string[]; executed: Step[] };
@@ -120,6 +120,7 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
   const [reply, setReply] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [results, setResults] = useState<Result[]>([]);
+  const [dial, setDial] = useState<{ phone: string; name: string } | null>(null);
   const [pending, setPending] = useState<Pending | null>(null);
   const [typed, setTyped] = useState('');
   const [muted, setMuted] = useState(false);
@@ -182,10 +183,30 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
       let spoken = plan.say;
       const facts: string[] = [];
       let refresh = false;
-      for (const step of plan.steps) {
+      for (let i = 0; i < plan.steps.length; i++) {
+        const step = plan.steps[i];
         if (SERVER_STEPS.has(step.type)) {
           const r = await runAssistantStep(step, `${location.pathname}${location.search}`);
           if (r.error) return fail(r.error);
+          // Етап з листом кандидату: питаємо «Підтвердити» і продовжуємо з цього ж кроку
+          if (r.needConfirm && step.type === 'move_stage') {
+            const rest: Plan = { ...plan, confirm: null, steps: [{ ...step, confirmed: true }, ...plan.steps.slice(i + 1)] };
+            if (refresh) router.refresh();
+            setPending({ command, plan: rest, source, question: r.needConfirm, rounds, done, executed });
+            setStatus('idle');
+            say(r.needConfirm);
+            if (viaVoice.current) setTimeout(() => startListening(true), 2600);
+            return;
+          }
+          if (r.dial) {
+            setDial(r.dial);
+            // На телефоні відкривається набір номера; якщо браузер не дозволить — лишається кнопка «Подзвонити»
+            try {
+              window.location.href = `tel:${r.dial.phone}`;
+            } catch {
+              /* кнопка нижче */
+            }
+          }
           if (r.say) facts.push(r.say);
           if (r.results?.length) setResults(r.results);
           if (r.navigate) {
@@ -271,6 +292,7 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
       setReply('');
       setError(null);
       setResults([]);
+      setDial(null);
 
       if (pending) {
         const p = pending;
@@ -551,12 +573,22 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
           {pending && (
             <div className="mb-2 flex gap-2">
               <button type="button" className="flex-1 rounded-xl bg-accent px-3 py-2 font-semibold text-on-accent hover:bg-accent-strong" onClick={() => { viaVoice.current = false; void run('так'); }}>
-                Так
+                Підтвердити
               </button>
               <button type="button" className="flex-1 rounded-xl border border-line px-3 py-2 font-semibold" onClick={() => { viaVoice.current = false; void run('ні'); }}>
-                Ні
+                Скасувати
               </button>
             </div>
+          )}
+
+          {dial && (
+            <a
+              href={`tel:${dial.phone}`}
+              className="mb-2 flex items-center justify-center gap-2 rounded-xl bg-accent px-3 py-2 font-semibold text-on-accent hover:bg-accent-strong"
+            >
+              <Phone className="h-4 w-4" />
+              Подзвонити: {dial.name} · {dial.phone}
+            </a>
           )}
 
           {results.length > 0 && (

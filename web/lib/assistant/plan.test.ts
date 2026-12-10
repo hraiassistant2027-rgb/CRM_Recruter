@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { afterWakeWord, bestMatchScore, cleanPlan, planFromToolCalls, isReplayable, isRiskyLabel, normalizePhrase, ruleCommand, similarity, stripName } from './plan';
+import { afterWakeWord, callTarget, bestMatchScore, cleanPlan, planFromToolCalls, isReplayable, isRiskyLabel, normalizePhrase, ruleCommand, similarity, stripName } from './plan';
 
 const menu = [
   { label: 'База кандидатів', href: '/candidates' },
@@ -121,5 +121,22 @@ describe('planFromToolCalls', () => {
     expect(p.confirm).toBe('Видалити?');
     expect(p.continue).toBe(true);
     expect(p.say).toBe('Готово');
+  });
+});
+
+describe('дзвінок кандидату', () => {
+  it('розпізнає «набери / подзвони кандидату …»', () => {
+    expect(callTarget('Кіра, набери кандидату Іваненко Марії')).toBe('Іваненко Марії');
+    expect(callTarget('подзвони Оношко Олені')).toBe('Оношко Олені');
+    expect(callTarget('зателефонуй кандидатці Петренко')).toBe('Петренко');
+    expect(callTarget('подзвони йому')).toBeNull();
+    expect(callTarget('відкрий календар')).toBeUndefined();
+  });
+  it('rule parser повертає крок call', () => {
+    expect(ruleCommand('подзвони кандидату Смірнову Олегу', { menu: [] })?.steps).toEqual([{ type: 'call', candidate: 'Смірнову Олегу' }]);
+  });
+  it('AI не може сам підтвердити перенесення', () => {
+    const p = planFromToolCalls('', [{ name: 'move_stage', input: { stage: 'офер', date: '2026-12-11', time: '10:00', confirmed: true } }]);
+    expect((p.steps[0] as { confirmed?: boolean }).confirmed).toBeUndefined();
   });
 });
