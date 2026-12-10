@@ -2,11 +2,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Loader2, Mic, Send, Sparkles, Square, Volume2, VolumeX, X } from 'lucide-react';
+import { Loader2, Mic, Send, Square, Volume2, VolumeX, X } from 'lucide-react';
 import { interpretCommand, learnCommand, runAssistantStep } from '@/app/(app)/assistant-actions';
-import { ASSISTANT_NAME, SERVER_STEPS, isRiskyLabel, type Plan, type Step } from '@/lib/assistant/plan';
+import { ASSISTANT_NAME, SERVER_STEPS, afterWakeWord, isRiskyLabel, type Plan, type Step } from '@/lib/assistant/plan';
 import { clickElement, collectPage, elementLabel, fillElement, findElement, scrollPage } from '@/lib/assistant/dom';
 import { TASKS_CHANGED } from '@/lib/tasks';
+import { KiraFace } from '@/components/kira-face';
 
 // Мінімальні типи Web Speech API (у стандартних типах TypeScript їх немає)
 type SpeechResult = { isFinal: boolean; 0: { transcript: string } };
@@ -46,10 +47,15 @@ type Pending = { command: string; plan: Plan; source: string; question: string; 
 type Result = { label: string; sub?: string; href: string };
 
 const MUTE_KEY = 'kt_kira_mute';
+const WAKE_KEY = 'kt_kira_wake';
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-function speak(text: string, muted: boolean) {
-  if (muted || !text || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+// Озвучити відповідь. onDone — коли договорила (щоб знову слухати «Кіра» і не почути саму себе)
+function speak(text: string, muted: boolean, onDone?: () => void) {
+  if (muted || !text || typeof window === 'undefined' || !('speechSynthesis' in window)) {
+    onDone?.();
+    return;
+  }
   try {
     window.speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
@@ -57,11 +63,43 @@ function speak(text: string, muted: boolean) {
     const voice = window.speechSynthesis.getVoices().find((v) => v.lang.toLowerCase().startsWith('uk'));
     if (voice) u.voice = voice;
     u.rate = 1.05;
+    let done = false;
+    const finish = () => {
+      if (!done) {
+        done = true;
+        onDone?.();
+      }
+    };
+    u.onend = finish;
+    u.onerror = finish;
+    setTimeout(finish, Math.min(15000, 1500 + text.length * 90));
     window.speechSynthesis.speak(u);
   } catch {
-    /* озвучення недоступне */
+    onDone?.();
   }
 }
+
+// Короткий сигнал «слухаю» після слова «Кіра»
+function chime() {
+  try {
+    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!Ctx) return;
+    const ctx = new Ctx();
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.frequency.value = 880;
+    g.gain.setValueAtTime(0.0001, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.15, ctx.currentTime + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.18);
+    o.connect(g).connect(ctx.destination);
+    o.start();
+    o.stop(ctx.currentTime + 0.2);
+    o.onended = () => void ctx.close();
+  } catch {
+    /* без звуку */
+  }
+}
+
 
 function describeStep(s: Step): string {
   switch (s.type) {
@@ -86,7 +124,12 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
   const [typed, setTyped] = useState('');
   const [muted, setMuted] = useState(false);
   const [micOk, setMicOk] = useState(true);
+  const [wakeOn, setWakeOn] = useState(false);
+  const [wakeActive, setWakeActive] = useState(false);
+  const [speaking, setSpeaking] = useState(false);
+  const [visible, setVisible] = useState(true);
   const rec = useRef<Recognition | null>(null);
+  const wakeRec = useRef<Recognition | null>(null);
   const viaVoice = useRef(false);
   const pathRef = useRef(pathname);
   pathRef.current = pathname;
@@ -96,19 +139,29 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
   useEffect(() => {
     setMicOk(!!recognitionCtor());
     setMuted(localStorage.getItem(MUTE_KEY) === '1');
+    setWakeOn(!!recognitionCtor() && localStorage.getItem(WAKE_KEY) === '1');
+    const onVis = () => setVisible(document.visibilityState === 'visible');
+    document.addEventListener('visibilitychange', onVis);
     // Голоси для озвучення завантажуються асинхронно
     if ('speechSynthesis' in window) window.speechSynthesis.getVoices();
+    return () => document.removeEventListener('visibilitychange', onVis);
   }, []);
 
   const say = useCallback((text: string) => {
     setReply(text);
-    if (viaVoice.current) speak(text, mutedRef.current);
+    if (text) {
+      setSpeaking(true);
+      speak(text, mutedRef.current, () => setSpeaking(false));
+    }
   }, []);
 
   const fail = useCallback((text: string) => {
     setError(text);
     setStatus('idle');
-    if (viaVoice.current) speak(text, mutedRef.current);
+    {
+      setSpeaking(true);
+      speak(text, mutedRef.current, () => setSpeaking(false));
+    }
   }, []);
 
   // Після переходу чекаємо, поки нова сторінка з'явиться
@@ -127,12 +180,13 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
     async (command: string, plan: Plan, source: string, rounds: number, done: string[], executed: Step[]): Promise<void> => {
       setStatus('working');
       let spoken = plan.say;
+      const facts: string[] = [];
       let refresh = false;
       for (const step of plan.steps) {
         if (SERVER_STEPS.has(step.type)) {
           const r = await runAssistantStep(step, `${location.pathname}${location.search}`);
           if (r.error) return fail(r.error);
-          if (r.say) spoken = r.say;
+          if (r.say) facts.push(r.say);
           if (r.results?.length) setResults(r.results);
           if (r.navigate) {
             router.push(r.navigate);
@@ -176,6 +230,8 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
       }
 
       setStatus('idle');
+      // Факти від сервера («Додала…», «Співбесіда на 10.12…») точніші за загальне «Готово»
+      if (facts.length) spoken = facts.join(' ');
       say(spoken || (executed.length ? 'Готово' : ''));
       if (executed.length) void learnCommand(command, executed, spoken);
     },
@@ -273,6 +329,13 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
       return;
     }
     if (rec.current) return stopListening();
+    // Слухання «Кіра» і запис команди не можуть працювати одночасно — спершу зупиняємо чергування
+    if (wakeRec.current) {
+      stopWake();
+      setStatus('listening');
+      setTimeout(() => startRef.current(forConfirm), 300);
+      return;
+    }
     if ('speechSynthesis' in window) window.speechSynthesis.cancel();
     setOpen(true);
     setError(null);
@@ -335,6 +398,102 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
 
   useEffect(() => () => rec.current?.abort(), []);
 
+  // ---------- Чергування: KIRA слухає своє ім'я, поки вкладка CRM відкрита ----------
+  function stopWake() {
+    const w = wakeRec.current;
+    wakeRec.current = null;
+    setWakeActive(false);
+    if (w) {
+      w.onend = null;
+      try {
+        w.abort();
+      } catch {
+        /* уже зупинено */
+      }
+    }
+  }
+
+  function startWake() {
+    const Ctor = recognitionCtor();
+    if (!Ctor || wakeRec.current || rec.current) return;
+    const w = new Ctor();
+    w.lang = 'uk-UA';
+    w.continuous = true;
+    w.interimResults = true;
+    let handled = -1;
+    w.onresult = (e) => {
+      wakeFails.current = 0;
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const res = e.results[i];
+        if (i <= handled) continue;
+        const text = res[0].transcript.trim();
+        const rest = afterWakeWord(text);
+        if (rest === null) continue;
+        // Почули «Кіра»: команда в тій самій фразі — виконуємо, лише ім'я — сигнал і слухаємо команду
+        if (res.isFinal) {
+          handled = i;
+          stopWake();
+          viaVoice.current = true;
+          if (rest.length >= 2) void runRef.current(rest);
+          else {
+            chime();
+            setTimeout(() => startRef.current(), 250);
+          }
+          return;
+        }
+      }
+    };
+    w.onerror = (e) => {
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+        setWakeOn(false);
+        localStorage.setItem(WAKE_KEY, '0');
+        setOpen(true);
+        setError(MIC_ERRORS[e.error]);
+      }
+    };
+    w.onend = () => {
+      // Браузер сам зупиняє запис після тиші — перезапускаємо, поки чергування увімкнене
+      if (wakeRec.current === w) {
+        wakeRec.current = null;
+        setWakeActive(false);
+        wakeFails.current += 1;
+        setWakeTick((t) => t + 1);
+      }
+    };
+    wakeRec.current = w;
+    try {
+      w.start();
+      setWakeActive(true);
+    } catch {
+      wakeRec.current = null;
+      setWakeActive(false);
+    }
+  }
+  const [wakeTick, setWakeTick] = useState(0);
+  const wakeFails = useRef(0);
+
+  // Слухаємо «Кіра», коли KIRA нічого не робить, не говорить і вкладка на екрані
+  const wakeWanted = wakeOn && visible && status === 'idle' && !speaking && !pending;
+  useEffect(() => {
+    if (!wakeWanted) {
+      stopWake();
+      return;
+    }
+    // Якщо браузер раз у раз обриває запис (немає інтернету) — пробуємо рідше, до 30 секунд
+    const t = setTimeout(() => startWake(), wakeTick ? Math.min(30_000, 400 * 2 ** Math.max(0, wakeFails.current - 3)) : 150);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wakeWanted, wakeTick]);
+
+  useEffect(() => () => stopWake(), []);
+
+  const toggleWake = () => {
+    const next = !wakeOn;
+    setWakeOn(next);
+    localStorage.setItem(WAKE_KEY, next ? '1' : '0');
+    if (!next) stopWake();
+  };
+
   const toggleMute = () => {
     const next = !muted;
     setMuted(next);
@@ -353,12 +512,8 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
           aria-label={ASSISTANT_NAME}
           className="fixed inset-x-3 bottom-[calc(9.5rem+env(safe-area-inset-bottom))] z-[55] max-h-[60vh] overflow-y-auto rounded-2xl border border-line bg-white p-4 text-sm text-ink shadow-2xl md:inset-x-auto md:bottom-24 md:right-6 md:w-[380px]"
         >
-          <div className="mb-2 flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-accent-strong" aria-hidden />
+          <div className="mb-1 flex items-center gap-2">
             <span className="font-bold tracking-wide">{ASSISTANT_NAME}</span>
-            <span className="text-xs text-ink-soft">
-              {listening ? 'слухаю…' : status === 'thinking' ? 'думаю…' : status === 'working' ? 'виконую…' : ''}
-            </span>
             <button type="button" onClick={toggleMute} className="ml-auto rounded-lg p-1.5 text-ink-soft hover:bg-panel" aria-label={muted ? 'Увімкнути голос' : 'Вимкнути голос'} title={muted ? 'Увімкнути голос' : 'Вимкнути голос'}>
               {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
             </button>
@@ -366,9 +521,15 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
               <X className="h-4 w-4" />
             </button>
           </div>
+          <div className="mb-3 flex flex-col items-center gap-1">
+            <KiraFace mood={listening ? 'listening' : busy ? 'thinking' : speaking ? 'speaking' : 'idle'} />
+            <span className="h-4 text-xs text-ink-soft">
+              {listening ? 'Слухаю…' : status === 'thinking' ? 'Думаю…' : status === 'working' ? 'Виконую…' : speaking ? '' : ''}
+            </span>
+          </div>
 
           {heard ? (
-            <p className="mb-2 rounded-xl bg-panel px-3 py-2 text-ink">«{heard}»</p>
+            <p className="mb-2 text-center text-ink-soft">«{heard}»</p>
           ) : !reply && !error ? (
             <div className="mb-2 text-ink-soft">
               <p className="mb-1.5">Скажіть або напишіть, що зробити. Наприклад:</p>
@@ -384,13 +545,8 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
             </div>
           ) : null}
 
-          {busy && (
-            <p className="mb-2 flex items-center gap-2 text-ink-soft">
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> {status === 'thinking' ? 'Розбираю команду…' : 'Виконую…'}
-            </p>
-          )}
-          {reply && !busy && <p className="mb-2 font-medium">{reply}</p>}
-          {error && <p className="mb-2 rounded-xl bg-danger-soft px-3 py-2 text-danger">{error}</p>}
+          {reply && !busy && <p className="mb-2 text-center text-base font-medium">{reply}</p>}
+          {error && <p className="mb-2 text-center text-base font-medium text-ink">{error}</p>}
 
           {pending && (
             <div className="mb-2 flex gap-2">
@@ -437,6 +593,18 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
               <Send className="h-4 w-4" />
             </button>
           </form>
+          {micOk && (
+            <label className="mt-3 flex cursor-pointer items-start gap-2 rounded-xl bg-panel px-3 py-2">
+              <input type="checkbox" checked={wakeOn} onChange={toggleWake} className="mt-0.5 h-4 w-4 accent-[var(--color-accent-strong)]" />
+              <span>
+                <span className="font-medium">Запускати словом «Кіра»</span>
+                <span className="block text-[11px] text-ink-soft">
+                  Скажіть «Кіра, …» без натискання кнопки. Працює, поки вкладка CRM відкрита на екрані (Chrome або Edge). На телефоні може працювати нестабільно.
+                  {wakeOn && wakeActive ? ' Зараз слухаю.' : ''}
+                </span>
+              </span>
+            </label>
+          )}
           <p className="mt-2 text-[11px] text-ink-soft">
             {micOk ? 'Alt+K — говорити з будь-якої сторінки. ' : ''}
             {ASSISTANT_NAME} запам’ятовує ваші команди, щоб наступного разу розуміти швидше. <Link href="/profile#kira" className="underline">Що я запам’ятала</Link>
@@ -449,12 +617,15 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
         onClick={() => (listening ? stopListening() : micOk ? startListening() : setOpen((o) => !o))}
         disabled={busy}
         aria-label={listening ? 'Зупинити запис' : `Сказати команду ${ASSISTANT_NAME}`}
-        title={`${ASSISTANT_NAME} — голосовий асистент (Alt+K)`}
+        title={wakeActive ? `${ASSISTANT_NAME} слухає своє ім'я — скажіть «Кіра, …»` : `${ASSISTANT_NAME} — голосовий асистент (Alt+K)`}
         className={`kira-fab fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] right-3 z-[55] flex h-14 w-14 items-center justify-center rounded-full shadow-xl transition md:bottom-6 md:right-6 ${
           listening ? 'animate-pulse bg-danger text-white' : 'bg-accent text-on-accent hover:scale-105 hover:bg-accent-strong'
         } disabled:opacity-80`}
       >
         {busy ? <Loader2 className="h-6 w-6 animate-spin" /> : listening ? <Square className="h-5 w-5" /> : <Mic className="h-6 w-6" />}
+        {wakeActive && !listening && !busy && (
+          <span className="absolute right-0.5 top-0.5 h-3.5 w-3.5 rounded-full border-2 border-white bg-emerald-500" aria-hidden title="Слухаю «Кіра»" />
+        )}
       </button>
     </div>
   );

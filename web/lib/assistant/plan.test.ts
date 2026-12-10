@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanPlan, isReplayable, isRiskyLabel, normalizePhrase, ruleCommand, similarity, stripName } from './plan';
+import { afterWakeWord, bestMatchScore, cleanPlan, planFromToolCalls, isReplayable, isRiskyLabel, normalizePhrase, ruleCommand, similarity, stripName } from './plan';
 
 const menu = [
   { label: 'База кандидатів', href: '/candidates' },
@@ -36,6 +36,9 @@ describe('ruleCommand', () => {
   it('незнайоме — віддає AI', () => {
     expect(ruleCommand('відкрий Мельник Анжелу', { menu })).toBeNull();
     expect(ruleCommand('створи задачу на завтра', { menu })).toBeNull();
+    expect(ruleCommand('знайди Оношко і додай у вакансію бухгалтер', { menu })).toBeNull();
+    expect(ruleCommand('знайди Оношко, додай у вакансію', { menu })).toBeNull();
+    expect(ruleCommand('знайди Оношко додай у вакансію бухгалтер', { menu })).toBeNull();
   });
 });
 
@@ -74,5 +77,46 @@ describe('cleanPlan', () => {
       { type: 'create_task', body: 'Передзвонити', date: '2026-12-10', time: '10:00', remind: 15 },
     ]);
     expect(p.confirm).toBeNull();
+  });
+});
+
+describe('слово «Кіра»', () => {
+  it('виділяє команду після імені', () => {
+    expect(afterWakeWord('Кіра, відкрий календар')).toBe('відкрий календар');
+    expect(afterWakeWord('ну кіра знайди Олену')).toBe('знайди Олену');
+    expect(afterWakeWord('Кіра')).toBe('');
+    expect(afterWakeWord('відкрий календар')).toBeNull();
+    expect(afterWakeWord('Кірання')).toBeNull();
+  });
+});
+
+describe('етапи і вакансії', () => {
+  it('«співбесіда» — перший етап співбесіди', () => {
+    const stages = ['Перший контакт', 'Співбесіда з рекрутером', 'Співбесіда з керівником', 'Повторна співбесіда'];
+    const best = (q: string) => stages.map((n) => ({ n, s: bestMatchScore(q, n) })).sort((a, b) => b.s - a.s)[0].n;
+    expect(best('співбесіду з керівником')).toBe('Співбесіда з керівником');
+    expect(best('повторну співбесіду')).toBe('Повторна співбесіда');
+    expect(bestMatchScore('бухгалтер', 'Бухгалтер (тест категорій)')).toBeGreaterThanOrEqual(6);
+  });
+});
+
+describe('planFromToolCalls', () => {
+  it('інструменти AI → кроки; підтвердження і «подивитись ще»', () => {
+    const p = planFromToolCalls('Готово', [
+      { name: 'add_to_vacancy', input: { candidate: 'Оношко', vacancy: 'бухгалтер' } },
+      { name: 'move_stage', input: { stage: 'співбесіда', date: '2026-12-10', time: '11:00' } },
+      { name: 'go_back', input: {} },
+      { name: 'ask_confirmation', input: { question: 'Видалити?' } },
+      { name: 'look_again', input: {} },
+      { name: 'unknown_tool', input: {} },
+    ]);
+    expect(p.steps).toEqual([
+      { type: 'add_to_vacancy', candidate: 'Оношко', vacancy: 'бухгалтер' },
+      { type: 'move_stage', stage: 'співбесіда', date: '2026-12-10', time: '11:00' },
+      { type: 'back' },
+    ]);
+    expect(p.confirm).toBe('Видалити?');
+    expect(p.continue).toBe(true);
+    expect(p.say).toBe('Готово');
   });
 });

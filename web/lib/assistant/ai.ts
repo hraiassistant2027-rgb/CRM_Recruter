@@ -1,6 +1,6 @@
 import 'server-only';
 import Anthropic from '@anthropic-ai/sdk';
-import { ASSISTANT_NAME, cleanPlan, type PageContext, type Plan } from '@/lib/assistant/plan';
+import { ASSISTANT_NAME, planFromToolCalls, type PageContext, type Plan } from '@/lib/assistant/plan';
 
 // Модель можна змінити змінною середовища ASSISTANT_MODEL (наприклад, claude-opus-5-5 — точніше, але повільніше і дорожче)
 export const DEFAULT_ASSISTANT_MODEL = 'claude-haiku-5-5'; // обрала Анна 09.12.2026: швидкість важливіша
@@ -24,73 +24,54 @@ export type RecruiterMemory = {
   history: { phrase: string; meaning: string; uses: number }[];
 };
 
-// Незмінна частина інструкції (кешується між запитами)
-const SYSTEM = `You are «${ASSISTANT_NAME}», the voice assistant inside a Ukrainian recruiting CRM (KAN Talent). A recruiter speaks or types a command in Ukrainian (sometimes Russian or surzhyk, often with speech-recognition errors). You turn it into a short plan of actions that the CRM executes for them, exactly as if they used the mouse, keyboard or touch.
+// Карта CRM: які розділи є і що в них роблять (щоб KIRA знала, куди йти по кнопки)
+const SITE_MAP = `CRM sections (paths) and what is done there:
+- "/" Дашборд / Мій стіл: today's tasks as stickers, own vacancies, recruiting KPIs.
+- "/candidates" База кандидатів: list with search field and filters (city, source, category, review). "/candidates/new" add a candidate manually; "/candidates/import" import resumes.
+- "/candidates/{id}" candidate card: contacts, resume (view/download/upload), notes (incl. key notes), personal-data consents, tags, "До перспективних", "Передати колезі", "Редагувати", "У кошик", adding to a vacancy, stage of each vacancy, emails, interviews. "/candidates/{id}/edit" edit form.
+- "/vacancies" Вакансії list; "/vacancies/new" new vacancy; "/vacancies/{id}" vacancy with its pipeline board (kanban by stages), add candidates from base / one resume / batch; "/vacancies/{id}/edit".
+- "/pipeline" Воронка рекрутингу: all recruiter pipelines, stage chips, candidate quick view with notes.
+- "/tasks" Мої задачі (personal tasks, reminders); "/calendar" Календар (interviews, meetings, task calendar).
+- "/talent-pool" Перспективні кандидати; "/cold-base" Холодна база; "/students" Студенти; "/resume-bank" Банк резюме (Google Drive folder search).
+- "/adaptation" Онбординг (30/60/90-day surveys); "/inbox" Комунікації (Gmail threads); "/templates" Шаблони листів; "/recruiters" Рекрутери; "/reports" Звіти, "/reports/analytics" Аналітика.
+- "/settings" Налаштування (users, roles, dictionaries, pipeline stages, job boards); "/builder" Конструктор CRM; "/profile" Мій профіль (Google connection, push notifications, KIRA memory).`;
 
-You receive: the current Kyiv date and time, the recruiter's personal memory (their own words/aliases and commands they used before), the current page (path, headings, visible text, the menu, and interactive elements, each with a ref like "e12"), and the command.
+// Незмінна частина інструкції (кешується між запитами разом з інструментами)
+const SYSTEM = `You are «${ASSISTANT_NAME}», the friendly female voice assistant inside a Ukrainian recruiting CRM (KAN Talent), like Siri for recruiters. A recruiter speaks or types a command in Ukrainian (sometimes Russian or surzhyk, often with speech-recognition errors: names may be misspelled). You carry it out by calling tools, exactly as the recruiter would with the mouse, keyboard or touch.
 
-Actions (the "steps" array, executed in order):
-- navigate {href}: open a CRM page. Use hrefs from the menu or from link elements; never invent external URLs. Useful paths: "/" home/desk, "/candidates", "/candidates/new", "/candidates?q=TEXT" (candidate list filtered), "/vacancies", "/pipeline", "/tasks", "/calendar", "/profile".
-- back: browser back. scroll {dir: up|down|top|bottom}.
-- click {ref, label}: press a button/link/tab/checkbox on the current page. Always copy the element's label too.
-- fill {ref, label, text, submit}: type text into an input/textarea, or choose an option in a select (text = option label). submit=true presses Enter / submits the form after typing. Use this for the page's search fields and filters.
-- search {query, open}: find candidates/vacancies across the CRM by name, phone, position or skill. open="candidate" opens the best candidate match, "vacancy" the best vacancy, "any" decides by itself (if exactly one hit it opens it, otherwise it shows the list).
-- create_task {body, date, time, remind}: the recruiter's personal task/reminder. date YYYY-MM-DD and time HH:MM in Kyiv time (resolve "завтра", "в п'ятницю", "через 2 години"); remind = minutes before (0 = at the time); null when not said. If a time is said, remind defaults to 15 unless they say otherwise.
-- add_note {candidate, body, key}: note on a candidate. candidate = the name; leave null to use the candidate open on the current page. key=true when they say it is key/important information.
-- move_stage {candidate, vacancy, stage, comment}: move a candidate to a pipeline stage (stage name as said, e.g. "співбесіда", "офер", "відмова"). candidate null = the one on the current page; vacancy null = their only/most recent vacancy.
-- remember {phrase, meaning}: when the recruiter teaches you a word ("запам'ятай: закупівельник — це вакансія Менеджер з закупівель") or when you resolve a personal nickname they used for a vacancy/candidate/page, save it.
-- say {text}: answer a question from what is on the screen (e.g. "скільки кандидатів на етапі співбесіди?"). Do not invent data you cannot see.
+You receive: the current Kyiv date and time, the recruiter's personal memory (their aliases and commands they used before), the current page (path, headings, visible text, menu, and interactive elements, each with a ref like "e12"), and the command.
 
-Rules:
-- Prefer the recruiter's memory: their aliases and earlier commands tell you what their words mean. Personal vocabulary beats general guesses.
-- Use refs only from the given element list. If the needed button is not on this page, first navigate there and set "continue": true — you will get the new page and the same command again with the steps already done.
-- Deleting, sending emails/messages, archiving, rejecting a candidate, signing out, or anything hard to undo: put a short Ukrainian yes/no question in "confirm" (e.g. "Видалити кандидата Мельник Анжела?"). Never invent such actions the recruiter did not ask for.
-- If the command is unclear or impossible, return no steps and ask a short clarifying question in "say".
-- "say" is spoken aloud: Ukrainian, at most one short sentence, no markdown, female first person is fine ("Відкрила", "Створила задачу на завтра о 10:00"). Do not repeat the command.
-- Fill every field of every step; use null for fields that do not apply to that step type.`;
+${SITE_MAP}
 
-const nullable = (type: string) => ({ type: [type, 'null'] });
+How to act:
+- Call the tools needed for the whole command, in the order they must run. Several tools in one answer are normal ("знайди Оношко і додай у вакансію бухгалтер" → add_to_vacancy with candidate "Оношко" and vacancy "бухгалтер"; no separate search needed).
+- Prefer the dedicated tools (search, create_task, add_note, add_to_vacancy, move_stage, edit_candidate, send_email) over clicking. Use click/fill for everything else that is on the screen (buttons, tabs, filters, forms, checkboxes, selects).
+- If the needed button is on another page, call navigate and then look_again: you will get the new page and the same command again with the steps already done.
+- Prefer the recruiter's memory: their aliases and earlier commands show what their words mean.
+- Before deleting, sending anything, rejecting a candidate, moving to trash, signing out, or anything hard to undo, call ask_confirmation with a short Ukrainian yes/no question together with the action tools; they run only after "так".
+- Also write a short spoken reply as text: Ukrainian, one short sentence, warm and natural like Siri, female first person ("Готово, додала Оношко у вакансію «Бухгалтер»", "Призначила співбесіду на 10 грудня о 14:00"). No markdown, do not repeat the command.
+- If you cannot do it, call no tools and say why in one sentence and what to say instead ("Не знайшла такої кнопки на цій сторінці. Повторіть, будь ласка, інакше."). If the command is unclear, ask one short question. Never invent data you cannot see.`;
 
-// Плоска схема кроку: так структурований вивід надійніший; зайві поля — null
-const STEP_JSON = {
-  type: 'object',
-  additionalProperties: false,
-  properties: {
-    type: { type: 'string', enum: ['navigate', 'back', 'scroll', 'click', 'fill', 'search', 'create_task', 'add_note', 'move_stage', 'remember', 'say'] },
-    href: nullable('string'),
-    dir: { type: ['string', 'null'], enum: ['up', 'down', 'top', 'bottom', null] },
-    ref: nullable('string'),
-    label: nullable('string'),
-    text: nullable('string'),
-    submit: nullable('boolean'),
-    query: nullable('string'),
-    open: { type: ['string', 'null'], enum: ['candidate', 'vacancy', 'any', null] },
-    body: nullable('string'),
-    date: nullable('string'),
-    time: nullable('string'),
-    remind: nullable('integer'),
-    candidate: nullable('string'),
-    vacancy: nullable('string'),
-    stage: nullable('string'),
-    comment: nullable('string'),
-    key: nullable('boolean'),
-    phrase: nullable('string'),
-    meaning: nullable('string'),
-  },
-  required: ['type', 'href', 'dir', 'ref', 'label', 'text', 'submit', 'query', 'open', 'body', 'date', 'time', 'remind', 'candidate', 'vacancy', 'stage', 'comment', 'key', 'phrase', 'meaning'],
-};
+const S = (description: string) => ({ type: 'string', description });
 
-const PLAN_JSON = {
-  type: 'object',
-  additionalProperties: false,
-  properties: {
-    say: { type: 'string' },
-    steps: { type: 'array', items: STEP_JSON },
-    confirm: nullable('string'),
-    continue: { type: 'boolean' },
-  },
-  required: ['say', 'steps', 'confirm', 'continue'],
-};
+// Інструменти KIRA: кожна дія — окремий інструмент (без strict, тож схеми не мають обмежень складності)
+const TOOLS: Anthropic.Beta.BetaToolUnion[] = [
+  { name: 'navigate', description: 'Open a CRM page by path (from the site map, menu or a link element). Never external URLs.', input_schema: { type: 'object', properties: { href: S('Path starting with /, e.g. /calendar or /candidates?q=Мельник') }, required: ['href'] } },
+  { name: 'go_back', description: 'Browser back.', input_schema: { type: 'object', properties: {} } },
+  { name: 'scroll', description: 'Scroll the page.', input_schema: { type: 'object', properties: { dir: { type: 'string', enum: ['up', 'down', 'top', 'bottom'] } }, required: ['dir'] } },
+  { name: 'click', description: 'Press a button, link, tab, checkbox or menu item on the current page.', input_schema: { type: 'object', properties: { ref: S('Element ref from the page, e.g. e12'), label: S('The element label, copied from the page') }, required: ['ref', 'label'] } },
+  { name: 'fill', description: 'Type text into an input/textarea, or choose an option in a select (text = option label). submit=true presses Enter / submits the form.', input_schema: { type: 'object', properties: { ref: S('Element ref'), label: S('Element label'), text: S('Text to type or option to choose'), submit: { type: 'boolean' } }, required: ['ref', 'label', 'text'] } },
+  { name: 'search', description: 'Find candidates or vacancies in the whole CRM by name, phone, position or skill, and open the result.', input_schema: { type: 'object', properties: { query: S('What to search'), open: { type: 'string', enum: ['candidate', 'vacancy', 'any'], description: 'candidate/vacancy: open best match of that kind; any: open if one hit, otherwise show the list' } }, required: ['query'] } },
+  { name: 'create_task', description: "Create the recruiter's personal task / reminder.", input_schema: { type: 'object', properties: { body: S('Task text'), date: S('YYYY-MM-DD, Kyiv'), time: S('HH:MM, Kyiv'), remind: { type: 'integer', description: 'Minutes before to remind (0 = at the time). Default 15 when a time is given.' } }, required: ['body'] } },
+  { name: 'add_note', description: 'Add a note to a candidate.', input_schema: { type: 'object', properties: { candidate: S('Candidate name; omit to use the candidate open on the page'), body: S('Note text'), key: { type: 'boolean', description: 'Key / important information' } }, required: ['body'] } },
+  { name: 'add_to_vacancy', description: 'Add a candidate to a vacancy (first pipeline stage).', input_schema: { type: 'object', properties: { candidate: S('Candidate name; omit for the candidate open on the page'), vacancy: S('Vacancy title as said, or resolved from aliases') }, required: ['vacancy'] } },
+  { name: 'move_stage', description: 'Move a candidate to a pipeline stage. Interview, polygraph, offer and start-of-work stages need date and time (this is how to schedule an interview). Rejection stages take a reason.', input_schema: { type: 'object', properties: { candidate: S('Candidate name; omit for the candidate open on the page'), vacancy: S('Vacancy title; omit if only one'), stage: S('Stage as said: співбесіда з рекрутером, співбесіда з керівником, поліграф, офер, працевлаштований, відмова, кандидат відмовився…'), date: S('YYYY-MM-DD'), time: S('HH:MM'), duration: { type: 'integer', description: 'Minutes, default 60' }, online: { type: 'boolean', description: 'Google Meet' }, reason: S('Rejection reason as said'), comment: S('Comment') }, required: ['stage'] } },
+  { name: 'edit_candidate', description: "Change one field of a candidate's card.", input_schema: { type: 'object', properties: { candidate: S('Candidate name; omit for the candidate open on the page'), field: { type: 'string', enum: ['full_name', 'phone', 'email', 'city', 'current_position', 'linkedin_url', 'desired_salary', 'experience_years', 'available_from', 'skills', 'summary'], description: 'skills = add skills (comma separated); available_from = YYYY-MM-DD; desired_salary and experience_years = numbers' }, value: S('New value') }, required: ['field', 'value'] } },
+  { name: 'send_email', description: 'Write an email to a candidate (opens the card to choose a template; always with ask_confirmation).', input_schema: { type: 'object', properties: { candidate: S('Candidate name; omit for the candidate open on the page'), purpose: S('What the email is about') } } },
+  { name: 'remember', description: "Save the recruiter's own word or nickname ('запам'ятай: закупівельник — це вакансія Менеджер з закупівель').", input_schema: { type: 'object', properties: { phrase: S('The word'), meaning: S('What it means') }, required: ['phrase', 'meaning'] } },
+  { name: 'ask_confirmation', description: 'Ask a yes/no question before risky actions; the other tools in this answer run only after "так".', input_schema: { type: 'object', properties: { question: S('Short Ukrainian question') }, required: ['question'] } },
+  { name: 'look_again', description: 'After navigate: look at the new page and continue the same command.', input_schema: { type: 'object', properties: {} } },
+];
 
 function kyivNow(): string {
   return new Intl.DateTimeFormat('uk-UA', {
@@ -137,20 +118,25 @@ export async function planWithAI(input: {
     const res = await anthropic().beta.messages.create({
       model,
       max_tokens: 4000,
-      system: [{ type: 'text', text: SYSTEM, cache_control: { type: 'ephemeral' } }],
+      system: [{ type: 'text', text: SYSTEM }],
+      tools: TOOLS,
+      tool_choice: { type: 'auto' },
+      cache_control: { type: 'ephemeral' },
       messages: [{ role: 'user', content: user }],
-      output_config: { effort: 'low', format: { type: 'json_schema', schema: PLAN_JSON } },
+      output_config: { effort: 'low' },
       ...(supportsFallbacks(model) ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const } : {}),
     });
-    if (res.stop_reason === 'refusal') return { error: 'Не можу виконати цю команду.' };
-    const text = res.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('');
-    return { plan: cleanPlan(JSON.parse(text)) };
+    if (res.stop_reason === 'refusal') return { error: 'Вибачте, цього я зробити не можу.' };
+    const text = res.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join(' ');
+    const calls = res.content.flatMap((b) => (b.type === 'tool_use' ? [{ name: b.name, input: b.input }] : []));
+    return { plan: planFromToolCalls(text, calls) };
   } catch (e) {
-    if (e instanceof Anthropic.AuthenticationError) return { error: 'AI-ключ недійсний — перевірте ANTHROPIC_API_KEY.' };
-    if (e instanceof Anthropic.RateLimitError) return { error: 'AI зараз перевантажений, спробуйте за хвилину.' };
-    if (e instanceof Anthropic.APIConnectionError) return { error: 'Немає зв’язку з AI. Спробуйте ще раз.' };
-    if (e instanceof Anthropic.APIError) return { error: `AI повернув помилку (${e.status ?? '—'}).` };
-    if (e instanceof SyntaxError) return { error: 'Не зрозуміла відповідь AI. Спробуйте сказати інакше.' };
-    throw e;
+    // Подробиці — у журнал сервера (Render → Logs), людині — зрозуміла фраза
+    if (e instanceof Anthropic.APIError) console.error('[KIRA] Claude API error', e.status, e.message);
+    else console.error('[KIRA] AI error', e);
+    if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) return { error: 'Не можу підключитися до свого «розуму»: перевірте ключ ANTHROPIC_API_KEY.' };
+    if (e instanceof Anthropic.RateLimitError) return { error: 'Зараз забагато запитів. Повторіть, будь ласка, за хвилину.' };
+    if (e instanceof Anthropic.APIConnectionError) return { error: 'Немає зв’язку. Повторіть, будь ласка.' };
+    return { error: 'Вибачте, не вийшло. Повторіть, будь ласка, запит.' };
   }
 }
