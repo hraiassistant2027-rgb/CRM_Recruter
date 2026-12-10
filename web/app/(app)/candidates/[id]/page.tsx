@@ -559,40 +559,6 @@ export default async function CandidatePage({
             {canUpload && <UploadResumeForm candidateId={id} />}
           </Card>
 
-          <Card>
-            <h2 className="mb-1 text-lg font-bold tracking-tight">Персональні дані</h2>
-            <p className="mb-3 text-xs text-ink-soft">Підстави обробки даних кандидата (ЗУ «Про захист персональних даних», GDPR)</p>
-            <ul className="mb-4 space-y-2">
-              {((consents.data ?? []) as Consent[]).map((x) => (
-                <li key={x.id} className="rounded-lg border border-line p-3 text-sm">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-medium">{LEGAL_BASIS_LABELS[x.legal_basis] ?? x.legal_basis}</span>
-                    {x.withdrawn_at ? (
-                      <Badge tone="danger">відкликано {formatDate(x.withdrawn_at)}</Badge>
-                    ) : x.expires_at && new Date(x.expires_at) <= new Date() ? (
-                      <Badge tone="warn">строк минув</Badge>
-                    ) : (
-                      <Badge tone="ok">чинна</Badge>
-                    )}
-                  </div>
-                  <div className="mt-1 text-xs text-ink-soft">
-                    {x.source} · з {formatDate(x.given_at)}
-                    {x.expires_at ? ` до ${formatDate(x.expires_at)}` : ''}
-                  </div>
-                  {!x.withdrawn_at && canUpdate && <WithdrawConsentButton id={x.id} candidateId={id} />}
-                </li>
-              ))}
-            </ul>
-            {canUpdate && (
-              <details>
-                <summary className="cursor-pointer text-sm underline">Додати підставу</summary>
-                <div className="mt-3">
-                  <ConsentForm candidateId={id} />
-                </div>
-              </details>
-            )}
-          </Card>
-
           {canApps && (interviews.length > 0 || schedulable.length > 0) && (
             <Card>
               <h2 className="mb-3 text-lg font-bold tracking-tight">Співбесіди</h2>
@@ -757,6 +723,40 @@ export default async function CandidatePage({
               )}
             </Card>
           )}
+
+          <Card>
+            <h2 className="mb-1 text-lg font-bold tracking-tight">Персональні дані</h2>
+            <p className="mb-3 text-xs text-ink-soft">Підстави обробки даних кандидата (ЗУ «Про захист персональних даних», GDPR)</p>
+            <ul className="mb-4 space-y-2">
+              {((consents.data ?? []) as Consent[]).map((x) => (
+                <li key={x.id} className="rounded-lg border border-line p-3 text-sm">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-medium">{LEGAL_BASIS_LABELS[x.legal_basis] ?? x.legal_basis}</span>
+                    {x.withdrawn_at ? (
+                      <Badge tone="danger">відкликано {formatDate(x.withdrawn_at)}</Badge>
+                    ) : x.expires_at && new Date(x.expires_at) <= new Date() ? (
+                      <Badge tone="warn">строк минув</Badge>
+                    ) : (
+                      <Badge tone="ok">чинна</Badge>
+                    )}
+                  </div>
+                  <div className="mt-1 text-xs text-ink-soft">
+                    {x.source} · з {formatDate(x.given_at)}
+                    {x.expires_at ? ` до ${formatDate(x.expires_at)}` : ''}
+                  </div>
+                  {!x.withdrawn_at && canUpdate && <WithdrawConsentButton id={x.id} candidateId={id} />}
+                </li>
+              ))}
+            </ul>
+            {canUpdate && (
+              <details>
+                <summary className="cursor-pointer text-sm underline">Додати підставу</summary>
+                <div className="mt-3">
+                  <ConsentForm candidateId={id} />
+                </div>
+              </details>
+            )}
+          </Card>
         </div>
       </div>
       {preview}

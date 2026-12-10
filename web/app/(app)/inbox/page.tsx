@@ -1,17 +1,20 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Mail, MailOpen } from 'lucide-react';
+import { Mail, MailOpen, PenLine } from 'lucide-react';
 import { requirePermission } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { Badge, Card, PageHeader } from '@/components/ui';
 import { SyncEmailsButton } from '@/components/email-thread';
 import { formatDate } from '@/lib/candidates';
+import { can } from '@/lib/permissions';
+import { FreeEmailComposer } from '@/components/free-email-composer';
 
 export const metadata: Metadata = { title: 'Комунікації' };
 
 type Msg = {
   id: string;
-  candidate_id: string;
+  candidate_id: string | null;
+  to_emails: string[] | null;
   direction: 'in' | 'out';
   subject: string | null;
   snippet: string | null;
@@ -28,23 +31,25 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
   const supabase = await createClient();
   let q = supabase
     .from('email_messages')
-    .select('id, candidate_id, direction, subject, snippet, status, sent_at, received_at, created_at')
+    .select('id, candidate_id, to_emails, direction, subject, snippet, status, sent_at, received_at, created_at')
     .order('created_at', { ascending: false })
     .limit(100);
   if (only === 'in') q = q.eq('direction', 'in');
-  const [{ data }, { data: account }] = await Promise.all([
+  const [{ data }, { data: account }, { data: me }] = await Promise.all([
     q,
     supabase.from('email_accounts').select('google_email, status, last_sync_at').eq('user_id', session.userId).maybeSingle(),
+    supabase.from('profiles').select('full_name').eq('id', session.userId).maybeSingle(),
   ]);
   const messages = (data ?? []) as Msg[];
-  const ids = [...new Set(messages.map((m) => m.candidate_id))];
+  const ids = [...new Set(messages.map((m) => m.candidate_id).filter((x): x is string => !!x))];
   const { data: candidates } = ids.length ? await supabase.from('candidates').select('id, full_name').in('id', ids) : { data: [] };
   const nameOf = new Map(((candidates ?? []) as { id: string; full_name: string }[]).map((c) => [c.id, c.full_name]));
   const ready = account?.status === 'active';
+  const canSend = can(session.permissions, 'email.send');
 
   return (
     <>
-      <PageHeader title="Комунікації" description="Листування з кандидатами: надіслані листи і відповіді" />
+      <PageHeader title="Комунікації" description="Листування з кандидатами та будь-якими адресатами: надіслані листи і відповіді" />
       <Card className="mb-4">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="text-sm">
@@ -74,9 +79,32 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
         </div>
       </Card>
 
+      {canSend && (
+        <Card className="mb-4">
+          {ready ? (
+            <details>
+              <summary className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-accent px-5 py-2.5 text-sm font-medium text-on-accent hover:bg-accent-strong">
+                <PenLine className="h-4 w-4" aria-hidden /> Новий лист
+              </summary>
+              <div className="mt-4">
+                <FreeEmailComposer fromEmail={account!.google_email} signature={me?.full_name ?? ''} />
+              </div>
+            </details>
+          ) : (
+            <p className="text-sm text-ink-soft">
+              Щоб писати листи будь-кому з CRM, підключіть Gmail у{' '}
+              <Link href="/profile" className="underline">
+                профілі
+              </Link>
+              .
+            </p>
+          )}
+        </Card>
+      )}
+
       {messages.length === 0 ? (
         <Card>
-          <p className="text-sm text-ink-soft">Листів ще немає. Надішліть лист кандидату з його картки або натисніть «Оновити з Gmail».</p>
+          <p className="text-sm text-ink-soft">Листів ще немає. Натисніть «Новий лист», надішліть лист кандидату з його картки або натисніть «Оновити з Gmail».</p>
         </Card>
       ) : (
         <ul className="divide-y divide-line overflow-hidden rounded-3xl bg-white shadow-card">
@@ -84,10 +112,18 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
             <li key={m.id} className={`px-4 py-3 text-sm ${m.direction === 'in' ? 'bg-accent-soft/20' : ''}`}>
               <div className="flex flex-wrap items-center gap-2 text-xs text-ink-soft">
                 {m.direction === 'in' ? <MailOpen className="h-3.5 w-3.5" aria-hidden /> : <Mail className="h-3.5 w-3.5" aria-hidden />}
-                <Link href={`/candidates/${m.candidate_id}`} className="font-medium text-ink hover:underline">
-                  {nameOf.get(m.candidate_id) ?? 'Кандидат'}
-                </Link>
-                <span>{m.direction === 'in' ? 'відповів(-ла)' : 'лист кандидату'}</span>
+                {m.candidate_id ? (
+                  <>
+                    <Link href={`/candidates/${m.candidate_id}`} className="font-medium text-ink hover:underline">
+                      {nameOf.get(m.candidate_id) ?? 'Кандидат'}
+                    </Link>
+                    <span>{m.direction === 'in' ? 'відповів(-ла)' : 'лист кандидату'}</span>
+                  </>
+                ) : (
+                  <span className="min-w-0 break-all">
+                    лист на <span className="font-medium text-ink">{(m.to_emails ?? []).join(', ') || '—'}</span>
+                  </span>
+                )}
                 <span>· {formatDate(m.sent_at ?? m.received_at ?? m.created_at, true)}</span>
                 {m.status === 'failed' && <Badge tone="danger">не надіслано</Badge>}
               </div>
