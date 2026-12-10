@@ -1,20 +1,24 @@
 'use client';
 
-// Анімований персонаж KIRA. У спокої — статичний кадр (10 КБ); коли слухає, думає чи говорить —
-// анімація (WebP ~80 КБ, вантажиться лише коли відкрита панель).
+// Персонаж KIRA. Статичний кадр (11 КБ), а коли KIRA прийняла команду — один раз повертає голову
+// й підморгує (WebP 50 КБ, програється один раз і зупиняється на спокійному кадрі).
 export type KiraMood = 'idle' | 'listening' | 'thinking' | 'speaking';
 
 export const KIRA_STILL = '/kira/kira-still.webp';
-export const KIRA_ANIMATED = '/kira/kira.webp';
+export const KIRA_WINK = '/kira/kira-wink.webp';
 
-export function KiraFace({ mood, size = 112, animate = true }: { mood: KiraMood; size?: number; animate?: boolean }) {
+// play — лічильник прийнятих команд: кожне нове значення програє підморгування ще раз
+export function KiraFace({ mood, play = 0, size = 112 }: { mood: KiraMood; play?: number; size?: number }) {
   return (
     <div className={`kira-avatar kira-${mood}`} style={{ width: size, height: size }} aria-hidden>
       <span className="kira-ring" />
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      {animate && <img src={KIRA_ANIMATED} alt="" className="kira-avatar-img kira-avatar-anim" width={size} height={size} decoding="async" />}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={KIRA_STILL} alt="" className="kira-avatar-img kira-avatar-still" width={size} height={size} />
+      {play > 0 && (
+        // Новий src для кожної команди — інакше браузер не почне анімацію спочатку
+        // eslint-disable-next-line @next/next/no-img-element
+        <img key={play} src={`${KIRA_WINK}?n=${play}`} alt="" className="kira-avatar-img kira-avatar-anim" width={size} height={size} decoding="async" />
+      )}
     </div>
   );
 }

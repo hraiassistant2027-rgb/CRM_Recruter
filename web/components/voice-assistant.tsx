@@ -128,6 +128,8 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
   const [wakeOn, setWakeOn] = useState(false);
   const [wakeActive, setWakeActive] = useState(false);
   const [speaking, setSpeaking] = useState(false);
+  // Скільки команд KIRA прийняла — щоразу один раз підморгує
+  const [winks, setWinks] = useState(0);
   const [visible, setVisible] = useState(true);
   const rec = useRef<Recognition | null>(null);
   const wakeRec = useRef<Recognition | null>(null);
@@ -288,6 +290,7 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
       const command = raw.trim();
       if (!command) return;
       setOpen(true);
+      setWinks((n) => n + 1);
       setHeard(command);
       setReply('');
       setError(null);
@@ -544,7 +547,7 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
             </button>
           </div>
           <div className="mb-3 flex flex-col items-center gap-1">
-            <KiraFace mood={listening ? 'listening' : busy ? 'thinking' : speaking ? 'speaking' : 'idle'} />
+            <KiraFace mood={listening ? 'listening' : busy ? 'thinking' : speaking ? 'speaking' : 'idle'} play={winks} />
             <span className="h-4 text-xs text-ink-soft">
               {listening ? 'Слухаю…' : status === 'thinking' ? 'Думаю…' : status === 'working' ? 'Виконую…' : speaking ? '' : ''}
             </span>
