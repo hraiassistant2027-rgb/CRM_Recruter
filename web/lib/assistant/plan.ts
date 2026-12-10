@@ -56,6 +56,8 @@ export const stepSchema = z.discriminatedUnion('type', [
     duration: z.number().int().min(5).max(480).optional().nullable(),
     online: z.boolean().optional().nullable(),
     reason: optStr(200), // причина відмови
+    // Рекрутер уже підтвердив перенесення на етап, де кандидату йде лист
+    confirmed: z.boolean().optional().nullable(),
   }),
   z.object({
     type: z.literal('edit_candidate'),
@@ -64,6 +66,8 @@ export const stepSchema = z.discriminatedUnion('type', [
     value: z.string().trim().max(2000),
   }),
   z.object({ type: z.literal('send_email'), candidate: optStr(200), purpose: optStr(300) }),
+  // Набрати номер кандидата (на телефоні відкривається дзвінок)
+  z.object({ type: z.literal('call'), candidate: optStr(200) }),
   z.object({ type: z.literal('remember'), phrase: str(300), meaning: str(500) }),
   z.object({ type: z.literal('say'), text: str(1000) }),
 ]);
@@ -106,13 +110,18 @@ export function planFromToolCalls(text: string, calls: { name: string; input: un
     if (c.name === 'ask_confirmation') confirm = typeof input.question === 'string' ? input.question : 'Підтверджуєте?';
     else if (c.name === 'look_again') cont = true;
     else if (c.name === 'go_back') steps.push({ type: 'back' });
-    else steps.push({ ...input, type: c.name });
+    else {
+      // Підтвердження перенесення дає лише сам рекрутер кнопкою, не AI
+      const { confirmed: _ignored, ...rest } = input;
+      void _ignored;
+      steps.push({ ...rest, type: c.name });
+    }
   }
   return cleanPlan({ say: text.trim(), steps, confirm, continue: cont });
 }
 
 // Кроки, що виконуються на сервері (з правами користувача, RLS)
-export const SERVER_STEPS = new Set<Step['type']>(['search', 'create_task', 'add_note', 'add_to_vacancy', 'move_stage', 'edit_candidate', 'send_email', 'remember']);
+export const SERVER_STEPS = new Set<Step['type']>(['search', 'create_task', 'add_note', 'add_to_vacancy', 'move_stage', 'edit_candidate', 'send_email', 'call', 'remember']);
 
 // Небезпечні або «зовнішні» дії — лише після підтвердження
 const RISKY = /видал|delete|кошик|надісл|надіш|відправ|send|архів|скасув|відхил|звільн|вийти|sign ?out|заблок|очист|стерти|remove|прибра/i;
@@ -225,9 +234,24 @@ export function isCompound(text: string): boolean {
   return COMPOUND.test(stripName(text).replace(/^[^\s]+\s/, ' '));
 }
 
+// «Набери / подзвони кандидату Іваненко Марії» → ім'я кандидата; null — кандидат з відкритої картки;
+// undefined — це не команда дзвінка
+const CALL_VERB = /^(набери|набрати|наберіть|подзвони|подзвонити|подзвоніть|зателефонуй|зателефонувати|зателефонуйте|дзвони|виклич)(\s|$)/i;
+export function callTarget(text: string): string | null | undefined {
+  const words = stripName(text).trim().replace(/[.,!?]+$/, '').split(/\s+/).filter(Boolean);
+  if (!words.length || !CALL_VERB.test(words[0])) return undefined;
+  let rest = words.slice(1);
+  if (rest[0] && /^(кандидат|кандидатц|кандидатк|на номер|номер)/i.test(rest[0])) rest = rest.slice(1);
+  if (rest[0] && /^(йому|їй|цьому|цій|кандидату)$/i.test(rest[0])) rest = rest.slice(1);
+  const name = rest.join(' ').trim();
+  return name.length >= 2 ? name.slice(0, 200) : null;
+}
+
 export function ruleCommand(text: string, ctx: Pick<PageContext, 'menu'>): Plan | null {
   const t = normalizePhrase(text);
   if (!t) return null;
+  const call = callTarget(text);
+  if (call !== undefined) return { say: '', steps: [{ type: 'call', candidate: call }] };
   if (isCompound(text)) return null;
   if (/^(назад|повернись|поверни назад|крок назад)$/.test(t)) return { say: 'Повертаюсь назад', steps: [{ type: 'back' }] };
   for (const [re, dir] of SCROLL) if (re.test(t)) return { say: '', steps: [{ type: 'scroll', dir }] };
