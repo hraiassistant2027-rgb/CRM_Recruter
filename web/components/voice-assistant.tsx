@@ -2,12 +2,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Loader2, Mic, Phone, Send, Square, Volume2, VolumeX, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, Loader2, Mic, Phone, Send, Volume2, VolumeX, X } from 'lucide-react';
 import { interpretCommand, learnCommand, runAssistantStep } from '@/app/(app)/assistant-actions';
 import { ASSISTANT_NAME, SERVER_STEPS, afterWakeWord, isRiskyLabel, type Plan, type Step } from '@/lib/assistant/plan';
 import { clickElement, collectPage, elementLabel, fillElement, findElement, scrollPage } from '@/lib/assistant/dom';
 import { TASKS_CHANGED } from '@/lib/tasks';
-import { KIRA_STILL, KiraFace } from '@/components/kira-face';
+import { KiraFace } from '@/components/kira-face';
 
 // Мінімальні типи Web Speech API (у стандартних типах TypeScript їх немає)
 type SpeechResult = { isFinal: boolean; 0: { transcript: string } };
@@ -48,6 +48,10 @@ type Result = { label: string; sub?: string; href: string };
 
 const MUTE_KEY = 'kt_kira_mute';
 const WAKE_KEY = 'kt_kira_wake';
+const COMPACT_KEY = 'kt_kira_compact';
+// «ОК» (або «дякую, все») завершує розмову
+const END = /^(ок|окей|о кей|оукей|ok|okay|все|усе|дякую|дякую,? все|бувай|до побачення|на сьогодні все)[.!]*$/i;
+const IS_MOBILE = () => typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 // Озвучити відповідь. onDone — коли договорила (щоб знову слухати «Кіра» і не почути саму себе)
@@ -131,9 +135,22 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
   // Скільки команд KIRA прийняла — щоразу один раз підморгує
   const [winks, setWinks] = useState(0);
   const [visible, setVisible] = useState(true);
-  const rec = useRef<Recognition | null>(null);
-  const wakeRec = useRef<Recognition | null>(null);
-  const viaVoice = useRef(false);
+  const [session, setSession] = useState(false);
+  const [compact, setCompact] = useState(false);
+  const [history, setHistory] = useState<{ q: string; a: string }[]>([]);
+  const [earTick, setEarTick] = useState(0);
+  const ear = useRef<Recognition | null>(null);
+  const mode = useRef<'wake' | 'session'>('wake');
+  const sessionRef = useRef(false);
+  const carry = useRef(''); // початок фрази з попереднього запису (телефон перезапускає запис після пауз)
+  const current = useRef('');
+  const submitTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastSpeech = useRef(0);
+  const earFails = useRef(0);
+  const pendingRef = useRef<Pending | null>(null);
+  const busyRef = useRef(false);
+  const speakingRef = useRef(false);
+  const lastQA = useRef({ q: '', a: '' });
   const pathRef = useRef(pathname);
   pathRef.current = pathname;
   const mutedRef = useRef(muted);
@@ -143,6 +160,7 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
     setMicOk(!!recognitionCtor());
     setMuted(localStorage.getItem(MUTE_KEY) === '1');
     setWakeOn(!!recognitionCtor() && localStorage.getItem(WAKE_KEY) === '1');
+    setCompact(localStorage.getItem(COMPACT_KEY) === '1');
     const onVis = () => setVisible(document.visibilityState === 'visible');
     document.addEventListener('visibilitychange', onVis);
     // Голоси для озвучення завантажуються асинхронно
@@ -152,6 +170,7 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
 
   const say = useCallback((text: string) => {
     setReply(text);
+    lastQA.current.a = text;
     if (text) {
       setSpeaking(true);
       speak(text, mutedRef.current, () => setSpeaking(false));
@@ -160,6 +179,7 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
 
   const fail = useCallback((text: string) => {
     setError(text);
+    lastQA.current.a = text;
     setStatus('idle');
     {
       setSpeaking(true);
@@ -197,7 +217,6 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
             setPending({ command, plan: rest, source, question: r.needConfirm, rounds, done, executed });
             setStatus('idle');
             say(r.needConfirm);
-            if (viaVoice.current) setTimeout(() => startListening(true), 2600);
             return;
           }
           if (r.dial) {
@@ -271,7 +290,6 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
         setPending({ command, plan, source, question, rounds, done, executed });
         setStatus('idle');
         say(question);
-        if (viaVoice.current) setTimeout(() => startListening(true), 1800);
         return;
       }
       if (!plan.steps.length) {
@@ -291,6 +309,12 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
       if (!command) return;
       setOpen(true);
       setWinks((n) => n + 1);
+      // Попередній запит і відповідь — в історію розмови
+      if (lastQA.current.q && lastQA.current.a) {
+        const prev = { ...lastQA.current };
+        setHistory((h) => [...h, prev].slice(-6));
+      }
+      lastQA.current = { q: command, a: '' };
       setHeard(command);
       setReply('');
       setError(null);
@@ -325,198 +349,259 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
   const runRef = useRef(run);
   runRef.current = run;
 
-  const stopListening = () => {
-    const r = rec.current;
-    if (!r) return;
-    try {
-      r.stop();
-    } catch {
-      /* уже зупинено */
-    }
-    setTimeout(() => {
-      if (rec.current === r) {
-        try {
-          r.abort();
-        } catch {
-          /* уже зупинено */
-        }
-        rec.current = null;
-        setStatus((s) => (s === 'listening' ? 'idle' : s));
-      }
-    }, 1500);
-  };
+  // ---------- Голос: одне «вухо» і для імені «Кіра», і для розмови ----------
+  // Розмова: «Кіра» → команди одна за одною (довгі теж) → «ОК» завершує. Далі знову чекає «Кіра».
+  const heardText = () => `${carry.current} ${current.current}`.replace(/\s+/g, ' ').trim();
 
-  function startListening(forConfirm = false) {
-    const Ctor = recognitionCtor();
-    if (!Ctor) {
-      setOpen(true);
-      setError('Цей браузер не розпізнає мовлення. Напишіть команду в поле нижче (найкраще працює Chrome або Edge).');
-      return;
-    }
-    if (rec.current) return stopListening();
-    // Слухання «Кіра» і запис команди не можуть працювати одночасно — спершу зупиняємо чергування
-    if (wakeRec.current) {
-      stopWake();
-      setStatus('listening');
-      setTimeout(() => startRef.current(forConfirm), 300);
-      return;
-    }
-    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-    setOpen(true);
-    setError(null);
-    if (!forConfirm) {
-      setHeard('');
-      setReply('');
-      setResults([]);
-    }
-    viaVoice.current = true;
-    const r = new Ctor();
-    r.lang = 'uk-UA';
-    r.continuous = false; // одна команда — запис зупиняється сам після паузи
-    r.interimResults = true;
-    let finalText = '';
-    r.onresult = (e) => {
-      let interim = '';
-      finalText = '';
-      for (let i = 0; i < e.results.length; i++) {
-        const res = e.results[i];
-        if (res.isFinal) finalText += `${res[0].transcript} `;
-        else interim += res[0].transcript;
-      }
-      setHeard(`${finalText}${interim}`.trim());
-    };
-    r.onerror = (e) => {
-      if (e.error === 'no-speech') setError(forConfirm ? null : 'Не почула жодного слова. Натисніть мікрофон і говоріть одразу.');
-      else if (e.error !== 'aborted') setError(MIC_ERRORS[e.error] ?? 'Не вдалося розпізнати мовлення. Спробуйте ще раз.');
-    };
-    r.onend = () => {
-      if (rec.current === r) rec.current = null;
-      setStatus((s) => (s === 'listening' ? 'idle' : s));
-      const text = finalText.trim();
-      if (text) void runRef.current(text);
-    };
-    rec.current = r;
-    try {
-      r.start();
-      setStatus('listening');
-    } catch {
-      rec.current = null;
-      setError('Не вдалося увімкнути мікрофон. Спробуйте ще раз.');
+  function clearSubmit() {
+    if (submitTimer.current) {
+      clearTimeout(submitTimer.current);
+      submitTimer.current = null;
     }
   }
-  const startRef = useRef(startListening);
-  startRef.current = startListening;
 
-  // Alt+K — говорити з KIRA з будь-якої сторінки; Esc — закрити
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyK') {
-        e.preventDefault();
-        startRef.current();
-      } else if (e.key === 'Escape' && open && !rec.current) {
-        setOpen(false);
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open]);
-
-  useEffect(() => () => rec.current?.abort(), []);
-
-  // ---------- Чергування: KIRA слухає своє ім'я, поки вкладка CRM відкрита ----------
-  function stopWake() {
-    const w = wakeRec.current;
-    wakeRec.current = null;
+  function stopEar() {
+    const r = ear.current;
+    ear.current = null;
     setWakeActive(false);
-    if (w) {
-      w.onend = null;
+    if (r) {
+      r.onend = null;
+      r.onresult = null;
+      r.onerror = null;
       try {
-        w.abort();
+        r.abort();
       } catch {
         /* уже зупинено */
       }
     }
   }
 
-  function startWake() {
+  function beginSession(withCommand = false) {
+    clearSubmit();
+    sessionRef.current = true;
+    setSession(true);
+    setOpen(true);
+    setError(null);
+    setResults([]);
+    setWinks((n) => n + 1);
+    lastSpeech.current = Date.now();
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    if (!withCommand) {
+      chime();
+      setHeard('');
+      setReply('');
+    }
+  }
+
+  function endSession(quiet = false) {
+    clearSubmit();
+    sessionRef.current = false;
+    setSession(false);
+    stopEar();
+    carry.current = '';
+    current.current = '';
+    setStatus((s) => (s === 'listening' ? 'idle' : s));
+    // Остання пара «запит — відповідь» іде в історію, прощання — ні
+    if (lastQA.current.q && lastQA.current.a) {
+      const prev = { ...lastQA.current };
+      setHistory((h) => [...h, prev].slice(-6));
+    }
+    lastQA.current = { q: '', a: '' };
+    if (!quiet) {
+      setHeard('');
+      say('Добре. Кличте, коли знадоблюсь.');
+      lastQA.current = { q: '', a: '' };
+    }
+  }
+
+  // Пауза після фрази — команда сказана повністю
+  function submitHeard() {
+    clearSubmit();
+    const text = heardText();
+    carry.current = '';
+    current.current = '';
+    stopEar(); // поки думає й відповідає — не слухаємо, щоб не почути саму себе
+    const cmd = (afterWakeWord(text) ?? text).trim();
+    if (!cmd) {
+      setEarTick((t) => t + 1); // лише «Кіра» — слухаємо далі
+      return;
+    }
+    if (!pendingRef.current && END.test(cmd)) return endSession();
+    lastSpeech.current = Date.now();
+    void runRef.current(cmd);
+  }
+
+  function startEar(kind: 'wake' | 'session') {
     const Ctor = recognitionCtor();
-    if (!Ctor || wakeRec.current || rec.current) return;
-    const w = new Ctor();
-    w.lang = 'uk-UA';
-    w.continuous = true;
-    w.interimResults = true;
-    let handled = -1;
-    w.onresult = (e) => {
-      wakeFails.current = 0;
-      for (let i = e.resultIndex; i < e.results.length; i++) {
-        const res = e.results[i];
-        if (i <= handled) continue;
-        const text = res[0].transcript.trim();
+    if (!Ctor || ear.current) return;
+    const r = new Ctor();
+    r.lang = 'uk-UA';
+    // На телефонах безперервний режим дублює слова — там запис перезапускається після кожної паузи
+    r.continuous = !IS_MOBILE();
+    r.interimResults = true;
+    mode.current = kind;
+    current.current = '';
+    let afterName = false; // розмову почато ім'ям у цьому ж записі — беремо лише те, що після «Кіра»
+    let got = false;
+    r.onresult = (e) => {
+      got = true;
+      earFails.current = 0;
+      let text = '';
+      for (let i = 0; i < e.results.length; i++) text += `${e.results[i][0].transcript} `;
+      text = text.trim();
+      if (mode.current === 'wake') {
         const rest = afterWakeWord(text);
-        if (rest === null) continue;
-        // Почули «Кіра»: команда в тій самій фразі — виконуємо, лише ім'я — сигнал і слухаємо команду
-        if (res.isFinal) {
-          handled = i;
-          stopWake();
-          viaVoice.current = true;
-          if (rest.length >= 2) void runRef.current(rest);
-          else {
-            chime();
-            setTimeout(() => startRef.current(), 250);
-          }
-          return;
-        }
+        if (rest === null) return;
+        // Почули «Кіра» — прокидаємось одразу, не чекаючи кінця фрази
+        mode.current = 'session';
+        afterName = true;
+        setWakeActive(false);
+        beginSession(rest.length >= 2);
       }
+      current.current = afterName ? (afterWakeWord(text) ?? '') : text;
+      lastSpeech.current = Date.now();
+      const all = heardText();
+      if (all) {
+        setHeard(all);
+        setReply('');
+        setError(null);
+      }
+      setStatus('listening');
+      clearSubmit();
+      const last = e.results[e.results.length - 1];
+      if (all) submitTimer.current = setTimeout(submitHeard, last?.isFinal ? 1300 : 2600);
     };
-    w.onerror = (e) => {
+    r.onerror = (e) => {
       if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
         setWakeOn(false);
         localStorage.setItem(WAKE_KEY, '0');
+        endSession(true);
         setOpen(true);
         setError(MIC_ERRORS[e.error]);
+      } else if (e.error === 'audio-capture' || e.error === 'network') {
+        if (sessionRef.current) setError(MIC_ERRORS[e.error]);
       }
     };
-    w.onend = () => {
-      // Браузер сам зупиняє запис після тиші — перезапускаємо, поки чергування увімкнене
-      if (wakeRec.current === w) {
-        wakeRec.current = null;
-        setWakeActive(false);
-        wakeFails.current += 1;
-        setWakeTick((t) => t + 1);
-      }
-    };
-    wakeRec.current = w;
-    try {
-      w.start();
-      setWakeActive(true);
-    } catch {
-      wakeRec.current = null;
+    r.onend = () => {
+      if (ear.current !== r) return;
+      ear.current = null;
       setWakeActive(false);
+      if (!got) earFails.current += 1;
+      // Фраза ще не відправлена — зберігаємо, наступний запис її продовжить
+      if (mode.current === 'session') {
+        carry.current = heardText();
+        current.current = '';
+      }
+      setEarTick((t) => t + 1);
+    };
+    ear.current = r;
+    try {
+      r.start();
+      if (kind === 'wake') setWakeActive(true);
+      else setStatus((s) => (s === 'idle' ? 'listening' : s));
+    } catch {
+      ear.current = null;
+      earFails.current += 1;
     }
   }
-  const [wakeTick, setWakeTick] = useState(0);
-  const wakeFails = useRef(0);
 
-  // Слухаємо «Кіра», коли KIRA нічого не робить, не говорить і вкладка на екрані
-  const wakeWanted = wakeOn && visible && status === 'idle' && !speaking && !pending;
-  useEffect(() => {
-    if (!wakeWanted) {
-      stopWake();
+  // Кнопка KIRA і Alt+K: почати розмову або завершити її
+  function toggleSession() {
+    if (!recognitionCtor()) {
+      setOpen((o) => !o);
+      setError('Цей браузер не розпізнає мовлення. Напишіть команду в поле нижче (найкраще працює Chrome або Edge).');
       return;
     }
+    if (sessionRef.current) return endSession(true);
+    stopEar();
+    beginSession();
+  }
+  const toggleRef = useRef(toggleSession);
+  toggleRef.current = toggleSession;
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyK') {
+        e.preventDefault();
+        toggleRef.current();
+      } else if (e.key === 'Escape' && open) {
+        if (sessionRef.current) toggleRef.current();
+        else setOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open]);
+
+  const busyNow = status === 'thinking' || status === 'working';
+  // Що зараз має слухати «вухо»: розмову (поки KIRA не думає й не говорить) або лише ім'я
+  const earWanted: 'wake' | 'session' | null = !visible
+    ? null
+    : session
+      ? !busyNow && !speaking
+        ? 'session'
+        : null
+      : wakeOn && status === 'idle' && !speaking && !pending
+        ? 'wake'
+        : null;
+  useEffect(() => {
+    if (!earWanted) {
+      if (ear.current) {
+        // фраза в розмові не втрачається: її відправить таймер
+        if (mode.current === 'session' && heardText()) return;
+        stopEar();
+      }
+      return;
+    }
+    if (ear.current) {
+      if (mode.current === earWanted) return;
+      stopEar();
+    }
     // Якщо браузер раз у раз обриває запис (немає інтернету) — пробуємо рідше, до 30 секунд
-    const t = setTimeout(() => startWake(), wakeTick ? Math.min(30_000, 400 * 2 ** Math.max(0, wakeFails.current - 3)) : 150);
+    const delay = Math.min(30_000, earTick ? 250 * 2 ** Math.max(0, earFails.current - 3) : 120);
+    const t = setTimeout(() => startEar(earWanted), delay);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [wakeWanted, wakeTick]);
+  }, [earWanted, earTick]);
 
-  useEffect(() => () => stopWake(), []);
+  // Розмова сама завершується після 45 секунд тиші, щоб мікрофон не лишався увімкненим
+  useEffect(() => {
+    if (!session) return;
+    const t = setInterval(() => {
+      if (!sessionRef.current || busyRef.current || speakingRef.current || pendingRef.current) {
+        lastSpeech.current = Math.max(lastSpeech.current, Date.now() - 1000);
+        return;
+      }
+      if (Date.now() - lastSpeech.current > 45_000 && !heardText()) {
+        endSession(true);
+        setStatus('idle');
+        setReply('Розмову завершено. Скажіть «Кіра», щоб почати знову.');
+      }
+    }, 3000);
+    return () => clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session]);
+
+  useEffect(
+    () => () => {
+      clearSubmit();
+      stopEar();
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
 
   const toggleWake = () => {
     const next = !wakeOn;
     setWakeOn(next);
     localStorage.setItem(WAKE_KEY, next ? '1' : '0');
-    if (!next) stopWake();
+    if (!next && mode.current === 'wake') stopEar();
+  };
+
+  const toggleCompact = () => {
+    const next = !compact;
+    setCompact(next);
+    localStorage.setItem(COMPACT_KEY, next ? '1' : '0');
   };
 
   const toggleMute = () => {
@@ -528,6 +613,11 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
 
   const busy = status === 'thinking' || status === 'working';
   const listening = status === 'listening';
+  pendingRef.current = pending;
+  busyRef.current = busy;
+  speakingRef.current = speaking;
+  const mood = listening ? 'listening' : busy ? 'thinking' : speaking ? 'speaking' : 'idle';
+  const asleep = !session && !busy && !speaking && !listening;
 
   return (
     <div data-kira className="print:hidden">
@@ -538,30 +628,72 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
           className="fixed inset-x-3 bottom-[calc(9.5rem+env(safe-area-inset-bottom))] z-[55] max-h-[60vh] overflow-y-auto rounded-2xl border border-line bg-white p-4 text-sm text-ink shadow-2xl md:inset-x-auto md:bottom-24 md:right-6 md:w-[380px]"
         >
           <div className="mb-1 flex items-center gap-2">
+            {compact && <KiraFace mood={mood} play={winks} size={40} />}
             <span className="font-bold tracking-wide">{ASSISTANT_NAME}</span>
-            <button type="button" onClick={toggleMute} className="ml-auto rounded-lg p-1.5 text-ink-soft hover:bg-panel" aria-label={muted ? 'Увімкнути голос' : 'Вимкнути голос'} title={muted ? 'Увімкнути голос' : 'Вимкнути голос'}>
+            {compact && (
+              <span className="min-w-0 truncate text-xs text-ink-soft">
+                {listening ? 'Слухаю…' : status === 'thinking' ? 'Думаю…' : status === 'working' ? 'Виконую…' : session ? 'Говоріть' : ''}
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={toggleCompact}
+              className="ml-auto rounded-lg p-1.5 text-ink-soft hover:bg-panel"
+              aria-label={compact ? 'Розгорнути панель' : 'Згорнути панель'}
+              title={compact ? 'Розгорнути: історія запитів і рядок для введення' : 'Згорнути історію запитів і рядок для введення'}
+              aria-expanded={!compact}
+            >
+              {compact ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+            </button>
+            <button type="button" onClick={toggleMute} className="rounded-lg p-1.5 text-ink-soft hover:bg-panel" aria-label={muted ? 'Увімкнути голос' : 'Вимкнути голос'} title={muted ? 'Увімкнути голос' : 'Вимкнути голос'}>
               {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
             </button>
-            <button type="button" onClick={() => setOpen(false)} className="rounded-lg p-1.5 text-ink-soft hover:bg-panel" aria-label="Закрити">
+            <button
+              type="button"
+              onClick={() => {
+                if (sessionRef.current) endSession(true);
+                setOpen(false);
+              }}
+              className="rounded-lg p-1.5 text-ink-soft hover:bg-panel"
+              aria-label="Закрити"
+            >
               <X className="h-4 w-4" />
             </button>
           </div>
-          <div className="mb-3 flex flex-col items-center gap-1">
-            <KiraFace mood={listening ? 'listening' : busy ? 'thinking' : speaking ? 'speaking' : 'idle'} play={winks} />
-            <span className="h-4 text-xs text-ink-soft">
-              {listening ? 'Слухаю…' : status === 'thinking' ? 'Думаю…' : status === 'working' ? 'Виконую…' : speaking ? '' : ''}
-            </span>
-          </div>
+          {!compact && (
+            <div className="mb-3 flex flex-col items-center gap-1">
+              <KiraFace mood={mood} play={winks} />
+              <span className="h-4 text-xs text-ink-soft">
+                {listening ? 'Слухаю…' : status === 'thinking' ? 'Думаю…' : status === 'working' ? 'Виконую…' : ''}
+              </span>
+            </div>
+          )}
+          {session && (
+            <p className="mb-2 rounded-xl bg-accent-soft/60 px-3 py-1.5 text-center text-xs text-ink">
+              Говоріть команди одна за одною. Скажіть <b>«ОК»</b>, щоб завершити розмову.
+            </p>
+          )}
+
+          {!compact && history.length > 0 && (
+            <ul className="mb-2 max-h-36 space-y-1.5 overflow-y-auto rounded-xl bg-panel px-3 py-2 text-xs" aria-label="Історія запитів">
+              {history.map((h, i) => (
+                <li key={i}>
+                  <span className="text-ink-soft">«{h.q}»</span>
+                  <span className="block">{h.a}</span>
+                </li>
+              ))}
+            </ul>
+          )}
 
           {heard ? (
             <p className="mb-2 text-center text-ink-soft">«{heard}»</p>
-          ) : !reply && !error ? (
+          ) : !reply && !error && !compact && !session ? (
             <div className="mb-2 text-ink-soft">
               <p className="mb-1.5">Скажіть або напишіть, що зробити. Наприклад:</p>
               <ul className="space-y-1">
                 {EXAMPLES.map((ex) => (
                   <li key={ex}>
-                    <button type="button" className="text-left text-accent-strong hover:underline" onClick={() => { viaVoice.current = false; void run(ex); }}>
+                    <button type="button" className="text-left text-accent-strong hover:underline" onClick={() => { void run(ex); }}>
                       {ex}
                     </button>
                   </li>
@@ -575,10 +707,10 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
 
           {pending && (
             <div className="mb-2 flex gap-2">
-              <button type="button" className="flex-1 rounded-xl bg-accent px-3 py-2 font-semibold text-on-accent hover:bg-accent-strong" onClick={() => { viaVoice.current = false; void run('так'); }}>
+              <button type="button" className="flex-1 rounded-xl bg-accent px-3 py-2 font-semibold text-on-accent hover:bg-accent-strong" onClick={() => { void run('так'); }}>
                 Підтвердити
               </button>
-              <button type="button" className="flex-1 rounded-xl border border-line px-3 py-2 font-semibold" onClick={() => { viaVoice.current = false; void run('ні'); }}>
+              <button type="button" className="flex-1 rounded-xl border border-line px-3 py-2 font-semibold" onClick={() => { void run('ні'); }}>
                 Скасувати
               </button>
             </div>
@@ -607,11 +739,12 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
             </ul>
           )}
 
+          {!compact && (
+            <>
           <form
             className="mt-2 flex gap-2"
             onSubmit={(e) => {
               e.preventDefault();
-              viaVoice.current = false;
               const t = typed;
               setTyped('');
               void run(t);
@@ -634,44 +767,40 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
               <span>
                 <span className="font-medium">Запускати словом «Кіра»</span>
                 <span className="block text-[11px] text-ink-soft">
-                  Скажіть «Кіра, …» без натискання кнопки. Працює, поки вкладка CRM відкрита на екрані (Chrome або Edge). На телефоні може працювати нестабільно.
+                  Скажіть «Кіра» — і говоріть команди одна за одною, «ОК» завершує розмову. Працює, поки вкладка CRM відкрита на екрані (Chrome або Edge).
                   {wakeOn && wakeActive ? ' Зараз слухаю.' : ''}
                 </span>
               </span>
             </label>
           )}
           <p className="mt-2 text-[11px] text-ink-soft">
-            {micOk ? 'Alt+K — говорити з будь-якої сторінки. ' : ''}
+            {micOk ? 'Alt+K або кнопка — почати чи завершити розмову. ' : ''}
             {ASSISTANT_NAME} запам’ятовує ваші команди, щоб наступного разу розуміти швидше. <Link href="/profile#kira" className="underline">Що я запам’ятала</Link>
           </p>
+            </>
+          )}
         </div>
       )}
 
       <button
         type="button"
-        onClick={() => (listening ? stopListening() : micOk ? startListening() : setOpen((o) => !o))}
-        disabled={busy}
-        aria-label={listening ? 'Зупинити запис' : `Сказати команду ${ASSISTANT_NAME}`}
-        title={wakeActive ? `${ASSISTANT_NAME} слухає своє ім'я — скажіть «Кіра, …»` : `${ASSISTANT_NAME} — голосовий асистент (Alt+K)`}
-        className={`kira-fab fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] right-3 z-[55] flex h-14 w-14 items-center justify-center rounded-full shadow-xl transition md:bottom-6 md:right-6 ${
-          listening ? 'animate-pulse bg-danger text-white' : busy ? 'bg-accent text-on-accent' : 'bg-[#0b1030] p-0.5 ring-2 ring-[#6d8cff] hover:scale-105'
-        } disabled:opacity-80`}
+        onClick={toggleSession}
+        aria-label={session ? `Завершити розмову з ${ASSISTANT_NAME}` : `Сказати команду ${ASSISTANT_NAME}`}
+        aria-pressed={session}
+        title={session ? 'Завершити розмову (або скажіть «ОК»)' : wakeActive ? `${ASSISTANT_NAME} спить і чекає своє ім'я — скажіть «Кіра»` : `${ASSISTANT_NAME} — голосовий асистент (Alt+K)`}
+        className={`kira-fab fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] right-3 z-[55] flex h-14 w-14 items-center justify-center rounded-full bg-[#0b1030] shadow-xl transition hover:scale-105 md:bottom-6 md:right-6`}
       >
-        {busy ? (
-          <Loader2 className="h-6 w-6 animate-spin" />
-        ) : listening ? (
-          <Square className="h-5 w-5" />
-        ) : (
-          <>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={KIRA_STILL} alt="" className="h-full w-full rounded-full object-cover" width={56} height={56} />
-            <span className="absolute -bottom-0.5 -left-0.5 flex h-5 w-5 items-center justify-center rounded-full border-2 border-white bg-accent text-on-accent" aria-hidden>
-              <Mic className="h-3 w-3" />
-            </span>
-          </>
-        )}
-        {wakeActive && !listening && !busy && (
-          <span className="absolute right-0.5 top-0.5 h-3.5 w-3.5 rounded-full border-2 border-white bg-emerald-500" aria-hidden title="Слухаю «Кіра»" />
+        <KiraFace mood={asleep ? 'sleeping' : mood} play={asleep ? 0 : winks} size={52} />
+        <span
+          className={`absolute -bottom-0.5 -left-0.5 flex h-5 w-5 items-center justify-center rounded-full border-2 border-white ${
+            listening ? 'animate-pulse bg-danger text-white' : 'bg-accent text-on-accent'
+          }`}
+          aria-hidden
+        >
+          {busy ? <Loader2 className="h-3 w-3 animate-spin" /> : <Mic className="h-3 w-3" />}
+        </span>
+        {wakeActive && asleep && (
+          <span className="absolute right-0.5 top-0.5 h-3.5 w-3.5 rounded-full border-2 border-white bg-emerald-500" aria-hidden title="Чекаю «Кіра»" />
         )}
       </button>
     </div>

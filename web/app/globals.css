@@ -1356,6 +1356,9 @@ html:is([data-ui='neo'], [data-ui='carbon'], [data-ui='carbonblue']) .bottom-tab
 .kira-listening .kira-ring { box-shadow: 0 0 0 3px #34d399, 0 0 22px 4px rgb(52 211 153 / 0.55); animation: kira-glow 1.2s ease-in-out infinite; }
 .kira-thinking .kira-ring { animation: kira-glow 0.8s ease-in-out infinite; }
 .kira-speaking .kira-ring { box-shadow: 0 0 0 3px #8b7bff, 0 0 26px 6px rgb(139 123 255 / 0.6); animation: kira-glow 0.6s ease-in-out infinite alternate; }
+/* Сплячий режим на кнопці: очі заплющені, світіння згасло */
+.kira-sleeping .kira-ring { box-shadow: 0 0 0 2px #4b5578; animation: none; opacity: 0.8; }
+.kira-sleeping .kira-avatar-img { filter: saturate(0.7) brightness(0.88); }
 @keyframes kira-glow { 0%, 100% { opacity: 0.65; transform: scale(1); } 50% { opacity: 1; transform: scale(1.04); } }
 @media (prefers-reduced-motion: reduce) {
   .kira-avatar .kira-ring { animation: none !important; }
