@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { ChevronDown, ChevronUp, Loader2, Mic, Phone, Send, Volume2, VolumeX, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, Loader2, Mic, Minus, Phone, Send, Volume2, VolumeX, X } from 'lucide-react';
 import { interpretCommand, learnCommand, runAssistantStep } from '@/app/(app)/assistant-actions';
 import { ASSISTANT_NAME, SERVER_STEPS, afterWakeWord, isRiskyLabel, type Plan, type Step } from '@/lib/assistant/plan';
 import { clickElement, collectPage, elementLabel, fillElement, findElement, scrollPage } from '@/lib/assistant/dom';
@@ -49,8 +49,19 @@ type Result = { label: string; sub?: string; href: string };
 const MUTE_KEY = 'kt_kira_mute';
 const WAKE_KEY = 'kt_kira_wake';
 const COMPACT_KEY = 'kt_kira_compact';
+const MINI_KEY = 'kt_kira_mini'; // розмова без вікна — лише іконка в куточку
+const BRIEF_KEY = 'kt_kira_brief'; // голосом лише «Готово», подробиці — текстом
 // «ОК» (або «дякую, все») завершує розмову
-const END = /^(ок|окей|о кей|оукей|ok|okay|все|усе|дякую|дякую,? все|бувай|до побачення|на сьогодні все)[.!]*$/i;
+const END = /^(ок|окей|о кей|оукей|ok|okay|все|усе|дякую|дякую все|спасибі|бувай|до побачення|на сьогодні все|спи|засинай)$/i;
+// «Дякую, Кіра» теж присипляє: ім'я і розділові знаки не враховуємо
+function isEnd(text: string): boolean {
+  const t = text.toLowerCase().replace(/[.,!?;:]/g, ' ').replace(/(^|\s)(кіра|кира|kira|кіро|кіру)(?=\s|$)/g, ' ').replace(/\s+/g, ' ').trim();
+  return END.test(t);
+}
+// Фраза явно не закінчена («перемісти у вакансію наступних кандидатів…») — чекаємо продовження довше
+const UNFINISHED = /(наступн\S*|таких|такі|такого|кандидат(ів|ам|и)|список|перелік|до|в|у|на|і|й|та|для|з|із|про|що|які|кого|кому|а також|ще)$/i;
+const BRIEF_ON = /^(відповідай|говори|кажи)\s+(коротко|коротше|стисло)/i;
+const BRIEF_OFF = /^(відповідай|говори|кажи|розповідай)\s+(повністю|детально|докладно)/i;
 const IS_MOBILE = () => typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -83,15 +94,16 @@ function speak(text: string, muted: boolean, onDone?: () => void) {
   }
 }
 
-// Короткий сигнал «слухаю» після слова «Кіра»
-function chime() {
+// Короткий сигнал «слухаю» після слова «Кіра»; down — «засинаю»
+function chime(down = false) {
   try {
     const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!Ctx) return;
     const ctx = new Ctx();
     const o = ctx.createOscillator();
     const g = ctx.createGain();
-    o.frequency.value = 880;
+    o.frequency.setValueAtTime(down ? 660 : 880, ctx.currentTime);
+    if (down) o.frequency.exponentialRampToValueAtTime(440, ctx.currentTime + 0.18);
     g.gain.setValueAtTime(0.0001, ctx.currentTime);
     g.gain.exponentialRampToValueAtTime(0.15, ctx.currentTime + 0.02);
     g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.18);
@@ -137,6 +149,14 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
   const [visible, setVisible] = useState(true);
   const [session, setSession] = useState(false);
   const [compact, setCompact] = useState(false);
+  const [mini, setMini] = useState(false);
+  const [brief, setBrief] = useState(false);
+  const miniRef = useRef(false);
+  miniRef.current = mini;
+  const briefRef = useRef(false);
+  briefRef.current = brief;
+  // Незакінчена команда, на яку KIRA перепитала: наступні слова — її продовження
+  const followUp = useRef('');
   const [history, setHistory] = useState<{ q: string; a: string }[]>([]);
   const [earTick, setEarTick] = useState(0);
   const ear = useRef<Recognition | null>(null);
@@ -161,6 +181,8 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
     setMuted(localStorage.getItem(MUTE_KEY) === '1');
     setWakeOn(!!recognitionCtor() && localStorage.getItem(WAKE_KEY) === '1');
     setCompact(localStorage.getItem(COMPACT_KEY) === '1');
+    setMini(localStorage.getItem(MINI_KEY) === '1');
+    setBrief(localStorage.getItem(BRIEF_KEY) === '1');
     const onVis = () => setVisible(document.visibilityState === 'visible');
     document.addEventListener('visibilitychange', onVis);
     // Голоси для озвучення завантажуються асинхронно
@@ -168,13 +190,19 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
     return () => document.removeEventListener('visibilitychange', onVis);
   }, []);
 
-  const say = useCallback((text: string) => {
+  // success — задачу виконано: у режимі «коротко» голосом лише «Готово», подробиці — текстом
+  const say = useCallback((text: string, success = false) => {
     setReply(text);
     lastQA.current.a = text;
     if (text) {
       setSpeaking(true);
-      speak(text, mutedRef.current, () => setSpeaking(false));
+      speak(success && briefRef.current ? 'Готово' : text, mutedRef.current, () => setSpeaking(false));
     }
+  }, []);
+
+  // Вікно відкривається, лише якщо його не згорнуто в іконку
+  const showPanel = useCallback(() => {
+    if (!miniRef.current) setOpen(true);
   }, []);
 
   const fail = useCallback((text: string) => {
@@ -274,7 +302,7 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
       setStatus('idle');
       // Факти від сервера («Додала…», «Співбесіда на 10.12…») точніші за загальне «Готово»
       if (facts.length) spoken = facts.join(' ');
-      say(spoken || (executed.length ? 'Готово' : ''));
+      say(spoken || (executed.length ? 'Готово' : ''), executed.length > 0);
       if (executed.length) void learnCommand(command, executed, spoken);
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -294,7 +322,10 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
       }
       if (!plan.steps.length) {
         setStatus('idle');
-        say(plan.say || 'Не зрозуміла, що зробити. Скажіть інакше.');
+        const q = plan.ask || plan.say || 'Не зрозуміла, що зробити. Скажіть інакше.';
+        // KIRA перепитала — наступна фраза доповнює цю ж команду, а не нова задача
+        if (plan.ask || /\?\s*$/.test(q)) followUp.current = command;
+        say(q);
         return;
       }
       return execute(command, plan, source, rounds, done, executed);
@@ -305,10 +336,23 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
 
   const run = useCallback(
     async (raw: string) => {
-      const command = raw.trim();
+      let command = raw.trim();
       if (!command) return;
-      setOpen(true);
+      showPanel();
       setWinks((n) => n + 1);
+      if (BRIEF_ON.test(command) || BRIEF_OFF.test(command)) {
+        const on = BRIEF_ON.test(command);
+        setBrief(on);
+        localStorage.setItem(BRIEF_KEY, on ? '1' : '0');
+        briefRef.current = on;
+        setHeard(command);
+        say(on ? 'Добре, відповідатиму коротко.' : 'Добре, розповідатиму повністю.');
+        return;
+      }
+      if (followUp.current && !pending) {
+        command = `${followUp.current} ${command}`.slice(0, 500);
+        followUp.current = '';
+      }
       // Попередній запит і відповідь — в історію розмови
       if (lastQA.current.q && lastQA.current.a) {
         const prev = { ...lastQA.current };
@@ -343,7 +387,7 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
         fail('Щось пішло не так. Спробуйте ще раз.');
       }
     },
-    [pending, menu, execute, proceed, say, fail],
+    [pending, menu, execute, proceed, say, fail, showPanel],
   );
 
   const runRef = useRef(run);
@@ -380,7 +424,7 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
     clearSubmit();
     sessionRef.current = true;
     setSession(true);
-    setOpen(true);
+    showPanel();
     setError(null);
     setResults([]);
     setWinks((n) => n + 1);
@@ -407,10 +451,13 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
       setHistory((h) => [...h, prev].slice(-6));
     }
     lastQA.current = { q: '', a: '' };
+    followUp.current = '';
     if (!quiet) {
+      // «Дякую» / «ОК» — засинає одразу, без довгих прощань
+      chime(true);
       setHeard('');
-      say('Добре. Кличте, коли знадоблюсь.');
-      lastQA.current = { q: '', a: '' };
+      setError(null);
+      setReply('Сплю. Скажіть «Кіра», щоб розбудити.');
     }
   }
 
@@ -421,12 +468,13 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
     carry.current = '';
     current.current = '';
     stopEar(); // поки думає й відповідає — не слухаємо, щоб не почути саму себе
+    if (!pendingRef.current && isEnd(text)) return endSession();
     const cmd = (afterWakeWord(text) ?? text).trim();
     if (!cmd) {
       setEarTick((t) => t + 1); // лише «Кіра» — слухаємо далі
       return;
     }
-    if (!pendingRef.current && END.test(cmd)) return endSession();
+    if (!pendingRef.current && isEnd(text)) return endSession();
     lastSpeech.current = Date.now();
     void runRef.current(cmd);
   }
@@ -469,7 +517,8 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
       setStatus('listening');
       clearSubmit();
       const last = e.results[e.results.length - 1];
-      if (all) submitTimer.current = setTimeout(submitHeard, last?.isFinal ? 1300 : 2600);
+      const wait = UNFINISHED.test(all.replace(/[.,!?…:;-]+$/, '').trim()) ? 4000 : last?.isFinal ? 1300 : 2600;
+      if (all) submitTimer.current = setTimeout(submitHeard, wait);
     };
     r.onerror = (e) => {
       if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
@@ -479,6 +528,7 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
         setOpen(true);
         setError(MIC_ERRORS[e.error]);
       } else if (e.error === 'audio-capture' || e.error === 'network') {
+        earFails.current += 1; // лише справжні збої сповільнюють перезапуск
         if (sessionRef.current) setError(MIC_ERRORS[e.error]);
       }
     };
@@ -486,7 +536,8 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
       if (ear.current !== r) return;
       ear.current = null;
       setWakeActive(false);
-      if (!got) earFails.current += 1;
+      // Тиша — не збій: браузер сам зупиняє запис, перезапускаємо одразу, щоб «Кіра» чулося миттєво
+      if (got) earFails.current = 0;
       // Фраза ще не відправлена — зберігаємо, наступний запис її продовжить
       if (mode.current === 'session') {
         carry.current = heardText();
@@ -512,7 +563,17 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
       setError('Цей браузер не розпізнає мовлення. Напишіть команду в поле нижче (найкраще працює Chrome або Edge).');
       return;
     }
-    if (sessionRef.current) return endSession(true);
+    if (sessionRef.current) {
+      // Під час розмови кнопка показує або ховає вікно; завершити — «дякую» або хрестик
+      if (open) {
+        setOpen(false);
+      } else {
+        setMini(false);
+        localStorage.setItem(MINI_KEY, '0');
+        setOpen(true);
+      }
+      return;
+    }
     stopEar();
     beginSession();
   }
@@ -525,8 +586,8 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
         e.preventDefault();
         toggleRef.current();
       } else if (e.key === 'Escape' && open) {
-        if (sessionRef.current) toggleRef.current();
-        else setOpen(false);
+        if (sessionRef.current) endSession(true);
+        setOpen(false);
       }
     };
     window.addEventListener('keydown', onKey);
@@ -558,7 +619,7 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
       stopEar();
     }
     // Якщо браузер раз у раз обриває запис (немає інтернету) — пробуємо рідше, до 30 секунд
-    const delay = Math.min(30_000, earTick ? 250 * 2 ** Math.max(0, earFails.current - 3) : 120);
+    const delay = Math.min(30_000, earFails.current > 2 ? 250 * 2 ** (earFails.current - 2) : 80);
     const t = setTimeout(() => startEar(earWanted), delay);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -596,6 +657,18 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
     setWakeOn(next);
     localStorage.setItem(WAKE_KEY, next ? '1' : '0');
     if (!next && mode.current === 'wake') stopEar();
+  };
+
+  const minimize = () => {
+    setMini(true);
+    localStorage.setItem(MINI_KEY, '1');
+    setOpen(false);
+  };
+
+  const toggleBrief = () => {
+    const next = !brief;
+    setBrief(next);
+    localStorage.setItem(BRIEF_KEY, next ? '1' : '0');
   };
 
   const toggleCompact = () => {
@@ -645,6 +718,15 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
             >
               {compact ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
             </button>
+            <button
+              type="button"
+              onClick={minimize}
+              className="rounded-lg p-1.5 text-ink-soft hover:bg-panel"
+              aria-label="Згорнути в іконку"
+              title="Згорнути в іконку — розмова продовжиться без вікна. Показати знову: натисніть на KIRA"
+            >
+              <Minus className="h-4 w-4" />
+            </button>
             <button type="button" onClick={toggleMute} className="rounded-lg p-1.5 text-ink-soft hover:bg-panel" aria-label={muted ? 'Увімкнути голос' : 'Вимкнути голос'} title={muted ? 'Увімкнути голос' : 'Вимкнути голос'}>
               {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
             </button>
@@ -670,9 +752,19 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
           )}
           {session && (
             <p className="mb-2 rounded-xl bg-accent-soft/60 px-3 py-1.5 text-center text-xs text-ink">
-              Говоріть команди одна за одною. Скажіть <b>«ОК»</b>, щоб завершити розмову.
+              Говоріть команди одна за одною. <b>«Дякую»</b> або <b>«ОК»</b> — KIRA засне.
             </p>
           )}
+          <div className="mb-2 flex justify-center">
+            <div className="inline-flex rounded-full bg-panel p-0.5 text-xs" role="group" aria-label="Як відповідати голосом">
+              <button type="button" onClick={() => brief && toggleBrief()} aria-pressed={!brief} className={`rounded-full px-3 py-1 ${!brief ? 'bg-white font-semibold shadow-sm' : 'text-ink-soft'}`} title="Голосом розповідає, що зробила">
+                Відповідати повністю
+              </button>
+              <button type="button" onClick={() => !brief && toggleBrief()} aria-pressed={brief} className={`rounded-full px-3 py-1 ${brief ? 'bg-white font-semibold shadow-sm' : 'text-ink-soft'}`} title="Голосом лише «Готово», що зроблено — текстом">
+                Коротко
+              </button>
+            </div>
+          </div>
 
           {!compact && history.length > 0 && (
             <ul className="mb-2 max-h-36 space-y-1.5 overflow-y-auto rounded-xl bg-panel px-3 py-2 text-xs" aria-label="Історія запитів">
@@ -767,14 +859,14 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
               <span>
                 <span className="font-medium">Запускати словом «Кіра»</span>
                 <span className="block text-[11px] text-ink-soft">
-                  Скажіть «Кіра» — і говоріть команди одна за одною, «ОК» завершує розмову. Працює, поки вкладка CRM відкрита на екрані (Chrome або Edge).
+                  Скажіть «Кіра» — і говоріть команди одна за одною, «Дякую» або «ОК» — KIRA засне. Працює, поки вкладка CRM відкрита на екрані (Chrome або Edge).
                   {wakeOn && wakeActive ? ' Зараз слухаю.' : ''}
                 </span>
               </span>
             </label>
           )}
           <p className="mt-2 text-[11px] text-ink-soft">
-            {micOk ? 'Alt+K або кнопка — почати чи завершити розмову. ' : ''}
+            {micOk ? 'Alt+K або кнопка — почати розмову; під час розмови кнопка показує чи ховає вікно. ' : ''}
             {ASSISTANT_NAME} запам’ятовує ваші команди, щоб наступного разу розуміти швидше. <Link href="/profile#kira" className="underline">Що я запам’ятала</Link>
           </p>
             </>
@@ -785,9 +877,9 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
       <button
         type="button"
         onClick={toggleSession}
-        aria-label={session ? `Завершити розмову з ${ASSISTANT_NAME}` : `Сказати команду ${ASSISTANT_NAME}`}
+        aria-label={session ? (open ? `Сховати вікно ${ASSISTANT_NAME}` : `Показати вікно ${ASSISTANT_NAME}`) : `Сказати команду ${ASSISTANT_NAME}`}
         aria-pressed={session}
-        title={session ? 'Завершити розмову (або скажіть «ОК»)' : wakeActive ? `${ASSISTANT_NAME} спить і чекає своє ім'я — скажіть «Кіра»` : `${ASSISTANT_NAME} — голосовий асистент (Alt+K)`}
+        title={session ? 'Показати / сховати вікно. Завершити розмову — скажіть «Дякую»' : wakeActive ? `${ASSISTANT_NAME} спить і чекає своє ім'я — скажіть «Кіра»` : `${ASSISTANT_NAME} — голосовий асистент (Alt+K)`}
         className={`kira-fab fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] right-3 z-[55] flex h-14 w-14 items-center justify-center rounded-full bg-[#0b1030] shadow-xl transition hover:scale-105 md:bottom-6 md:right-6`}
       >
         <KiraFace mood={asleep ? 'sleeping' : mood} play={asleep ? 0 : winks} size={52} />

@@ -77,13 +77,14 @@ export const planSchema = z.object({
   say: z.string().max(600).default(''),
   steps: z.array(stepSchema).max(8).default([]),
   confirm: z.string().max(300).optional().nullable(), // питання, якщо дію треба підтвердити
+  ask: z.string().max(300).optional().nullable(), // команда не закінчена — перепитати; відповідь доповнить її
   continue: z.boolean().optional().nullable(), // після переходу на іншу сторінку — подивитись знову і продовжити
 });
 export type Plan = z.infer<typeof planSchema>;
 
 // Прибираємо null-поля і перевіряємо кожен крок; невалідні кроки відкидаємо
 export function cleanPlan(raw: unknown): Plan {
-  const r = (raw ?? {}) as { say?: unknown; steps?: unknown; confirm?: unknown; continue?: unknown };
+  const r = (raw ?? {}) as { say?: unknown; steps?: unknown; confirm?: unknown; continue?: unknown; ask?: unknown };
   const steps: Step[] = [];
   for (const s of Array.isArray(r.steps) ? r.steps : []) {
     const obj = Object.fromEntries(Object.entries((s ?? {}) as Record<string, unknown>).filter(([, v]) => v !== null && v !== ''));
@@ -96,6 +97,7 @@ export function cleanPlan(raw: unknown): Plan {
     steps: steps.slice(0, 8),
     confirm: typeof r.confirm === 'string' && r.confirm.trim() ? r.confirm.slice(0, 300) : null,
     continue: r.continue === true,
+    ask: typeof r.ask === 'string' && r.ask.trim() ? r.ask.slice(0, 300) : null,
   });
 }
 
@@ -103,12 +105,14 @@ export function cleanPlan(raw: unknown): Plan {
 // крім службових: ask_confirmation (питання «так/ні») і look_again (подивитись на нову сторінку і продовжити).
 export function planFromToolCalls(text: string, calls: { name: string; input: unknown }[]): Plan {
   let confirm: string | null = null;
+  let ask: string | null = null;
   let cont = false;
   const steps: unknown[] = [];
   for (const c of calls) {
     const input = (c.input && typeof c.input === 'object' ? c.input : {}) as Record<string, unknown>;
     if (c.name === 'ask_confirmation') confirm = typeof input.question === 'string' ? input.question : 'Підтверджуєте?';
     else if (c.name === 'look_again') cont = true;
+    else if (c.name === 'need_more_info') ask = typeof input.question === 'string' ? input.question : 'Уточніть, будь ласка.';
     else if (c.name === 'go_back') steps.push({ type: 'back' });
     else {
       // Підтвердження перенесення дає лише сам рекрутер кнопкою, не AI
@@ -117,7 +121,7 @@ export function planFromToolCalls(text: string, calls: { name: string; input: un
       steps.push({ ...rest, type: c.name });
     }
   }
-  return cleanPlan({ say: text.trim(), steps, confirm, continue: cont });
+  return cleanPlan({ say: text.trim(), steps, confirm, continue: cont, ask });
 }
 
 // Кроки, що виконуються на сервері (з правами користувача, RLS)
