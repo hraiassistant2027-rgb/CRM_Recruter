@@ -7,7 +7,7 @@ import { interpretCommand, learnCommand, runAssistantStep } from '@/app/(app)/as
 import { ASSISTANT_NAME, SERVER_STEPS, afterWakeWord, isRiskyLabel, type Plan, type Step } from '@/lib/assistant/plan';
 import { clickElement, collectPage, elementLabel, fillElement, findElement, scrollPage } from '@/lib/assistant/dom';
 import { TASKS_CHANGED } from '@/lib/tasks';
-import { KiraFace } from '@/components/kira-face';
+import { KIRA_STILL, KiraFace } from '@/components/kira-face';
 
 // Мінімальні типи Web Speech API (у стандартних типах TypeScript їх немає)
 type SpeechResult = { isFinal: boolean; 0: { transcript: string } };
@@ -651,10 +651,22 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
         aria-label={listening ? 'Зупинити запис' : `Сказати команду ${ASSISTANT_NAME}`}
         title={wakeActive ? `${ASSISTANT_NAME} слухає своє ім'я — скажіть «Кіра, …»` : `${ASSISTANT_NAME} — голосовий асистент (Alt+K)`}
         className={`kira-fab fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] right-3 z-[55] flex h-14 w-14 items-center justify-center rounded-full shadow-xl transition md:bottom-6 md:right-6 ${
-          listening ? 'animate-pulse bg-danger text-white' : 'bg-accent text-on-accent hover:scale-105 hover:bg-accent-strong'
+          listening ? 'animate-pulse bg-danger text-white' : busy ? 'bg-accent text-on-accent' : 'bg-[#0b1030] p-0.5 ring-2 ring-[#6d8cff] hover:scale-105'
         } disabled:opacity-80`}
       >
-        {busy ? <Loader2 className="h-6 w-6 animate-spin" /> : listening ? <Square className="h-5 w-5" /> : <Mic className="h-6 w-6" />}
+        {busy ? (
+          <Loader2 className="h-6 w-6 animate-spin" />
+        ) : listening ? (
+          <Square className="h-5 w-5" />
+        ) : (
+          <>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={KIRA_STILL} alt="" className="h-full w-full rounded-full object-cover" width={56} height={56} />
+            <span className="absolute -bottom-0.5 -left-0.5 flex h-5 w-5 items-center justify-center rounded-full border-2 border-white bg-accent text-on-accent" aria-hidden>
+              <Mic className="h-3 w-3" />
+            </span>
+          </>
+        )}
         {wakeActive && !listening && !busy && (
           <span className="absolute right-0.5 top-0.5 h-3.5 w-3.5 rounded-full border-2 border-white bg-emerald-500" aria-hidden title="Слухаю «Кіра»" />
         )}
