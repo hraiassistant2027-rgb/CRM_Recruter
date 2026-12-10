@@ -66,6 +66,8 @@ export const stepSchema = z.discriminatedUnion('type', [
     value: z.string().trim().max(2000),
   }),
   z.object({ type: z.literal('send_email'), candidate: optStr(200), purpose: optStr(300) }),
+  // Написати чернетку листа (тему й текст складає KIRA) у форму листа на картці кандидата. Нічого не надсилає
+  z.object({ type: z.literal('draft_email'), candidate: optStr(200), subject: z.string().trim().max(300), body: z.string().trim().min(1).max(5000) }),
   // Набрати номер кандидата (на телефоні відкривається дзвінок)
   z.object({ type: z.literal('call'), candidate: optStr(200) }),
   z.object({ type: z.literal('remember'), phrase: str(300), meaning: str(500) }),
@@ -125,7 +127,7 @@ export function planFromToolCalls(text: string, calls: { name: string; input: un
 }
 
 // Кроки, що виконуються на сервері (з правами користувача, RLS)
-export const SERVER_STEPS = new Set<Step['type']>(['search', 'create_task', 'add_note', 'add_to_vacancy', 'move_stage', 'edit_candidate', 'send_email', 'call', 'remember']);
+export const SERVER_STEPS = new Set<Step['type']>(['search', 'create_task', 'add_note', 'add_to_vacancy', 'move_stage', 'edit_candidate', 'send_email', 'draft_email', 'call', 'remember']);
 
 // Небезпечні або «зовнішні» дії — лише після підтвердження
 const RISKY = /видал|delete|кошик|надісл|надіш|відправ|send|архів|скасув|відхил|звільн|вийти|sign ?out|заблок|очист|стерти|remove|прибра/i;

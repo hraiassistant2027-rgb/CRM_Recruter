@@ -144,6 +144,10 @@ export function elementLabel(el: HTMLElement): string {
 
 export function clickElement(el: HTMLElement) {
   el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  // Розкривний блок («Написати лист») уже відкритий — повторне натискання закрило б його. Команда «відкрий/напиши» його не закриває
+  const summary = el.closest('summary');
+  const details = summary?.parentElement;
+  if (summary && details instanceof HTMLDetailsElement && details.open && !/закри|згорн|сховай/i.test(summary.textContent ?? '')) return;
   if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) el.focus();
   el.click();
 }
@@ -186,6 +190,28 @@ export function fillElement(el: HTMLElement, text: string, submit: boolean): str
       for (const type of ['keydown', 'keyup'] as const) el.dispatchEvent(new KeyboardEvent(type, { key: 'Enter', code: 'Enter', bubbles: true }));
     }
   }
+  return null;
+}
+
+// Відкрити форму листа на картці кандидата (не закриваючи, якщо вже відкрита) і вписати тему й текст
+export function fillEmailDraft(subject: string, body: string): string | null {
+  let bodyEl = document.getElementById('mail-body') as HTMLTextAreaElement | null;
+  if (!bodyEl) {
+    const details = Array.from(document.querySelectorAll('details')).find((d) => /написати лист/i.test(d.querySelector('summary')?.textContent ?? ''));
+    if (details) details.open = true;
+    bodyEl = document.getElementById('mail-body') as HTMLTextAreaElement | null;
+  }
+  if (!bodyEl) {
+    const hint = Array.from(document.querySelectorAll('p')).find((p) => /додайте email|підключіть google/i.test(p.textContent ?? ''));
+    return hint ? `Не можу написати лист: ${hint.textContent!.trim().replace(/\.$/, '').toLowerCase()}.` : 'Не знайшла форму листа на картці кандидата.';
+  }
+  // Форма є в сторінці й тоді, коли згорнута, — розгортаємо її (лише відкриваємо, ніколи не закриваємо)
+  const holder = bodyEl.closest('details');
+  if (holder && !holder.open) holder.open = true;
+  const subjectEl = document.getElementById('mail-subject') as HTMLInputElement | null;
+  if (subjectEl && subject) setNativeValue(subjectEl, subject);
+  setNativeValue(bodyEl, body);
+  bodyEl.scrollIntoView({ block: 'center', behavior: 'smooth' });
   return null;
 }
 

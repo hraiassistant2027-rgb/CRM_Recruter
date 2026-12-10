@@ -173,6 +173,8 @@ export type StepResult = {
   needConfirm?: string;
   // Набрати номер: клієнт відкриває tel:
   dial?: { phone: string; name: string };
+  // Чернетка листа: клієнт відкриває форму листа на картці і вписує тему й текст
+  draft?: { subject: string; body: string };
 };
 
 export async function runAssistantStep(stepIn: Step, path: string): Promise<StepResult> {
@@ -363,6 +365,19 @@ async function runStepInner(stepIn: Step, path: string): Promise<StepResult> {
       if (!c.id) return { error: c.error };
       return { ok: true, navigate: `/candidates/${c.id}#email`, say: 'Відкрила картку кандидата — оберіть шаблон листа і перевірте текст перед відправкою.' };
     }
+    case 'draft_email': {
+      const c = await resolveCandidate(step.candidate, path);
+      if (!c.id) return { error: c.error };
+      const target = `/candidates/${c.id}`;
+      return {
+        ok: true,
+        navigate: path.split('?')[0].replace(/\/$/, '') === target ? undefined : target,
+        draft: { subject: step.subject, body: step.body },
+        say: CANDIDATE_MAIL_BLOCKED
+          ? 'Написала чернетку листа — перевірте текст. Надсилання кандидатам поки вимкнене.'
+          : 'Написала чернетку листа — перевірте текст і натисніть «Переглянути», щоб надіслати.',
+      };
+    }
     case 'remember': {
       const { error } = await supabase.rpc('assistant_remember', {
         p_kind: 'alias',
@@ -393,6 +408,7 @@ function describe(steps: Step[], say: string): string {
       case 'move_stage': return `етап «${s.stage}»${s.candidate ? ` для ${s.candidate}` : ''}${s.vacancy ? ` (${s.vacancy})` : ''}${s.date ? ` ${s.date} ${s.time ?? ''}` : ''}`;
       case 'edit_candidate': return `змінити ${s.field} на «${s.value.slice(0, 60)}»${s.candidate ? ` (${s.candidate})` : ''}`;
       case 'call': return `дзвінок${s.candidate ? ` ${s.candidate}` : ''}`;
+      case 'draft_email': return `чернетка листа${s.candidate ? ` для ${s.candidate}` : ''}`;
       case 'send_email': return `лист${s.candidate ? ` для ${s.candidate}` : ''}`;
       case 'remember': return `запам'ятати «${s.phrase}»`;
       case 'say': return 'відповідь';

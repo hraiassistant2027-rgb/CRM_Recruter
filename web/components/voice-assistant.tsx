@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { ChevronDown, ChevronUp, Loader2, Mic, Minus, Phone, Send, Volume2, VolumeX, X } from 'lucide-react';
 import { interpretCommand, learnCommand, runAssistantStep } from '@/app/(app)/assistant-actions';
 import { ASSISTANT_NAME, SERVER_STEPS, afterWakeWord, isRiskyLabel, type Plan, type Step } from '@/lib/assistant/plan';
-import { clickElement, collectPage, elementLabel, fillElement, findElement, scrollPage } from '@/lib/assistant/dom';
+import { clickElement, collectPage, elementLabel, fillElement, fillEmailDraft, findElement, scrollPage } from '@/lib/assistant/dom';
 import { TASKS_CHANGED } from '@/lib/tasks';
 import { KiraFace } from '@/components/kira-face';
 
@@ -262,8 +262,17 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
             router.push(r.navigate);
             await waitForPath(r.navigate);
           }
+          if (r.draft) {
+            // Форма листа з'являється після переходу на картку — даємо їй відмалюватися
+            let err: string | null = 'Не знайшла форму листа на картці кандидата.';
+            for (let k = 0; k < 10 && err; k++) {
+              err = fillEmailDraft(r.draft.subject, r.draft.body);
+              if (err) await sleep(300);
+            }
+            if (err) return fail(err);
+          }
           if (step.type === 'create_task') window.dispatchEvent(new Event(TASKS_CHANGED));
-          if (step.type !== 'search' && step.type !== 'remember') refresh = true;
+          if (step.type !== 'search' && step.type !== 'remember' && step.type !== 'draft_email') refresh = true;
         } else if (step.type === 'navigate') {
           router.push(step.href);
           await waitForPath(step.href);
@@ -458,6 +467,7 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
       setHeard('');
       setError(null);
       setReply('Сплю. Скажіть «Кіра», щоб розбудити.');
+      setOpen(false); // «Дякую» — вікно ховається, лишається лише спляча KIRA в куточку
     }
   }
 
