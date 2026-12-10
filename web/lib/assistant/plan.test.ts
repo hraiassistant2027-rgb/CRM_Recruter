@@ -8,6 +8,7 @@ const menu = [
   { label: 'Календар', href: '/calendar' },
   { label: 'Воронка рекрутингу', href: '/pipeline' },
   { label: 'Звіти та аналітика', href: '/reports' },
+  { label: 'Онбординг', href: '/adaptation' },
 ];
 
 describe('normalizePhrase', () => {
@@ -26,6 +27,8 @@ describe('ruleCommand', () => {
     expect(ruleCommand('відкрий перспективних кандидатів', { menu })?.steps).toEqual([{ type: 'navigate', href: '/talent-pool' }]);
     expect(ruleCommand('покажи аналітику', { menu })?.steps).toEqual([{ type: 'navigate', href: '/reports' }]);
     expect(ruleCommand('Календар', { menu })?.steps).toEqual([{ type: 'navigate', href: '/calendar' }]);
+    expect(ruleCommand('Кіра зайди в розділ адаптацію', { menu })?.steps).toEqual([{ type: 'navigate', href: '/adaptation' }]);
+    expect(ruleCommand('перейди в розділ головна', { menu })?.steps).toEqual([{ type: 'navigate', href: '/' }]);
   });
   it('назад, прокрутка, пошук', () => {
     expect(ruleCommand('назад', { menu })?.steps[0]).toEqual({ type: 'back' });

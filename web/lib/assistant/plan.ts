@@ -211,6 +211,16 @@ const SCROLL: [RegExp, 'up' | 'down' | 'top' | 'bottom'][] = [
 // Складена команда («знайди … і додай у вакансію …») — завжди для AI, правила її не розберуть
 const COMPOUND = /(^|\s)(і|й|та|а потім|потім|після цього|and)\s|[,;]|(^|\s)(додай|признач|перемісти|переведи|створи|зміни|напиши|надішли|видали|постав)(\s|$)/iu;
 
+// Як люди називають розділи інакше, ніж у меню
+const SYNONYMS: [RegExp, string][] = [
+  [/^(адаптаці\S*|онбординг\S*|опитуван\S*)$/, '/adaptation'],
+  [/^(пошт\S*|лист\S*|комунікаці\S*|gmail)$/, '/inbox'],
+  [/^(аналітик\S*|звіт\S*|статистик\S*)$/, '/reports'],
+  [/^(профіл\S*|мій профіль|налаштування профілю)$/, '/profile'],
+  [/^(задач\S*|мої задачі|справ\S*)$/, '/tasks'],
+  [/^(кандидат\S*|баз\S* кандидатів|баз\S*)$/, '/candidates'],
+];
+
 export function isCompound(text: string): boolean {
   return COMPOUND.test(stripName(text).replace(/^[^\s]+\s/, ' '));
 }
@@ -225,7 +235,14 @@ export function ruleCommand(text: string, ctx: Pick<PageContext, 'menu'>): Plan 
 
   const nav = t.match(NAV_VERBS);
   if (nav) {
-    const target = t.slice(nav[0].length).replace(/^(розділ|сторінку|сторінка|меню|вкладку)\s+/, '');
+    const target = t.slice(nav[0].length).replace(/^(розділ|сторінку|сторінка|меню|вкладку|пункт)\s+/, '');
+    const home = /^(головн\S*|домашн\S*|дашборд\S*|мій стіл|на мій стіл|стіл)$/.test(target);
+    if (home) return { say: 'Головна', steps: [{ type: 'navigate', href: '/' }] };
+    const syn = SYNONYMS.find(([re]) => re.test(target));
+    if (syn) {
+      const m = ctx.menu.find((x) => x.href === syn[1]);
+      if (m) return { say: m.label, steps: [{ type: 'navigate', href: m.href }] };
+    }
     const m = bestMenu(target, ctx.menu);
     if (m) return { say: m.label, steps: [{ type: 'navigate', href: m.href }] };
     return null; // можливо, це кандидат або вакансія — вирішить AI
