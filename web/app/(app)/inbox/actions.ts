@@ -332,3 +332,92 @@ export async function syncRecentEmails(): Promise<FormState> {
     return { error: googleError(e) };
   }
 }
+
+// ---------------------------------------------------------------------
+// Лист на будь-яку адресу (кнопка «Новий лист» у «Комунікаціях»)
+// ---------------------------------------------------------------------
+const EMAIL_RE = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
+
+function parseAddresses(raw: string): { list: string[]; bad: string[] } {
+  const parts = raw
+    .split(/[,;\s]+/)
+    .map((a) => a.trim().replace(/^<|>$/g, ''))
+    .filter(Boolean);
+  const list = [...new Set(parts.map((a) => a.toLowerCase()))];
+  return { list: list.filter((a) => EMAIL_RE.test(a)), bad: list.filter((a) => !EMAIL_RE.test(a)) };
+}
+
+export async function sendFreeEmail(input: { to: string; subject: string; body: string }): Promise<FormState> {
+  const { list: to, bad } = parseAddresses(input.to ?? '');
+  if (bad.length) return { error: `Невірна адреса: ${bad.slice(0, 3).join(', ')}` };
+  if (!to.length) return { error: 'Вкажіть адресу отримувача' };
+  if (to.length > 20) return { error: 'Не більше 20 адрес в одному листі' };
+  const subject = (input.subject ?? '').trim().slice(0, 300);
+  const text = (input.body ?? '').replace(/\r/g, '').trim().slice(0, 50_000);
+  if (!subject) return { error: 'Вкажіть тему листа' };
+  if (!text) return { error: 'Лист порожній' };
+
+  const supabase = await createClient();
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) return { error: 'Сесія завершилася' };
+
+  // Якщо адреса належить кандидату з бази — лист прив'язуємо до його картки,
+  // а поки листи кандидатам вимкнено на час тестування, не надсилаємо.
+  const admin = createAdminClient();
+  const { data: known } = await admin.from('candidates').select('id, email_norm').in('email_norm', to).is('deleted_at', null);
+  const candidateRows = (known ?? []) as { id: string; email_norm: string }[];
+  if (candidateRows.length && CANDIDATE_MAIL_BLOCKED) {
+    return { error: `${CANDIDATE_MAIL_BLOCKED_MSG}. Адреса ${candidateRows[0].email_norm} належить кандидату з бази.` };
+  }
+  let candidateId: string | null = null;
+  if (candidateRows.length === 1 && to.length === 1) {
+    const { data: visible } = await supabase.from('candidates').select('id').eq('id', candidateRows[0].id).maybeSingle();
+    candidateId = visible?.id ?? null;
+  }
+
+  let session: GoogleSession;
+  try {
+    session = await googleSession(auth.user.id);
+  } catch (e) {
+    return { error: googleError(e) };
+  }
+  const { data: me } = await supabase.from('profiles').select('full_name').eq('id', auth.user.id).maybeSingle();
+  const html = textToHtml(text);
+
+  const messageId = crypto.randomUUID();
+  const { error: insertError } = await supabase.from('email_messages').insert({
+    id: messageId,
+    candidate_id: candidateId,
+    account_id: session.accountId,
+    direction: 'out',
+    from_email: session.email,
+    to_emails: to,
+    subject,
+    body_html: html,
+    body_text: text,
+    snippet: text.slice(0, 200),
+    status: 'queued',
+  });
+  if (insertError) return { error: translateError(insertError) };
+
+  try {
+    const raw = buildRawEmail({ fromEmail: session.email, fromName: me?.full_name, to: to.join(', '), subject, text, html });
+    const sent = await googleFetch<{ id: string; threadId: string }>(session, `${GMAIL}/messages/send`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ raw }),
+    });
+    await admin
+      .from('email_messages')
+      .update({ status: 'sent', gmail_message_id: sent.id, gmail_thread_id: sent.threadId, sent_at: new Date().toISOString() })
+      .eq('id', messageId);
+  } catch (e) {
+    await admin.from('email_messages').update({ status: 'failed', error: googleError(e).slice(0, 500) }).eq('id', messageId);
+    revalidatePath('/inbox');
+    return { error: `Лист не надіслано: ${googleError(e)}` };
+  }
+  await supabase.rpc('log_event', { p_action: 'email_sent', p_entity: 'email_messages', p_entity_id: messageId, p_details: { free: true } });
+  revalidatePath('/inbox');
+  if (candidateId) revalidatePath(`/candidates/${candidateId}`);
+  return { ok: `Лист надіслано на ${to.join(', ')}` };
+}
