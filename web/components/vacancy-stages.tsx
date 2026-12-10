@@ -2,6 +2,7 @@
 import { useState, useTransition } from 'react';
 import { setVacancyStage } from '@/app/(app)/vacancies/actions';
 import { setCategoryStage } from '@/app/(app)/settings/pipeline/actions';
+import type { VacancyCategory } from '@/lib/vacancies';
 
 type S = { id: string; name: string; color: string; kind: string };
 
@@ -15,7 +16,7 @@ export function VacancyStages({
   open = false,
 }: {
   vacancyId?: string;
-  category?: 'worker' | 'office';
+  category?: VacancyCategory;
   stages: S[];
   hidden: string[];
   open?: boolean;

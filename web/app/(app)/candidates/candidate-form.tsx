@@ -8,7 +8,7 @@ import { FIELD_LABELS, type ResumeFields } from '@/lib/resume-parse';
 import { Alert, Button, Field, Input, Select } from '@/components/ui';
 import { CustomFieldInputs } from '@/components/custom-field-inputs';
 import { fieldsForCategory, type FieldDef } from '@/lib/custom-fields';
-import { CATEGORY_LABELS } from '@/lib/vacancies';
+import { CATEGORY_LABELS, type VacancyCategory } from '@/lib/vacancies';
 import { LEGAL_BASIS_LABELS, MATCH_LABELS, type CandidateRow } from '@/lib/candidates';
 
 type Source = { id: string; name: string };
@@ -25,7 +25,7 @@ export function CandidateForm({
   defaultCategory,
 }: {
   customFields?: FieldDef[];
-  defaultCategory?: 'worker' | 'office';
+  defaultCategory?: VacancyCategory;
   sources: Source[];
   candidate?: CandidateRow;
   vacancyId?: string;

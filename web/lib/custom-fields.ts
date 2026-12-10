@@ -1,3 +1,4 @@
+import type { VacancyCategory } from './vacancies';
 // Власні поля карток (етап 8): опис полів зберігається в таблиці fields, значення — у колонці custom картки.
 
 export type FieldDef = {
@@ -11,7 +12,7 @@ export type FieldDef = {
   show_in_list: boolean;
   sort_order: number;
   archived_at: string | null;
-  category?: 'worker' | 'office' | null;
+  category?: VacancyCategory | null;
 };
 
 export type CustomValue = string | number | boolean | string[] | null;
