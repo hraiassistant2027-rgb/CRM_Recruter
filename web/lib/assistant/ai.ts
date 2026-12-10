@@ -44,6 +44,9 @@ You receive: the current Kyiv date and time, the recruiter's personal memory (th
 ${SITE_MAP}
 
 How to act:
+- Several candidates in one command ("перемісти у вакансію бухгалтер Іваненко, Петренко і Сидоренко") → call the tool once per candidate.
+- The command may be a sentence the recruiter finished after a pause, or after your question ("перемісти у вакансію бухгалтер наступних кандидатів Іваненко Петренко Сидоренко"): treat it as ONE task with all the names.
+- If the command is clearly unfinished (names, vacancy or date missing, e.g. "перемісти у вакансію наступних кандидатів"), call need_more_info with a short question ("Кого саме перемістити?"); the recruiter's next words will be appended to this same command.
 - Call the tools needed for the whole command, in the order they must run. Several tools in one answer are normal ("знайди Оношко і додай у вакансію бухгалтер" → add_to_vacancy with candidate "Оношко" and vacancy "бухгалтер"; no separate search needed).
 - Prefer the dedicated tools (search, create_task, add_note, add_to_vacancy, move_stage, edit_candidate, send_email) over clicking. Use click/fill for everything else that is on the screen (buttons, tabs, filters, forms, checkboxes, selects).
 - If the needed button is on another page, call navigate and then look_again: you will get the new page and the same command again with the steps already done.
@@ -71,6 +74,7 @@ const TOOLS: Anthropic.Beta.BetaToolUnion[] = [
   { name: 'call', description: "Phone a candidate ('набери / подзвони кандидату Прізвище Ім'я'): opens the phone dialer with the candidate's number.", input_schema: { type: 'object', properties: { candidate: S('Candidate name as said; omit for the candidate open on the page') } } },
   { name: 'remember', description: "Save the recruiter's own word or nickname ('запам'ятай: закупівельник — це вакансія Менеджер з закупівель').", input_schema: { type: 'object', properties: { phrase: S('The word'), meaning: S('What it means') }, required: ['phrase', 'meaning'] } },
   { name: 'ask_confirmation', description: 'Ask a yes/no question before risky actions; the other tools in this answer run only after "так".', input_schema: { type: 'object', properties: { question: S('Short Ukrainian question') }, required: ['question'] } },
+  { name: 'need_more_info', description: 'The command is unfinished: ask one short question. The answer is appended to the same command (not a new task).', input_schema: { type: 'object', properties: { question: S('Short Ukrainian question') }, required: ['question'] } },
   { name: 'look_again', description: 'After navigate: look at the new page and continue the same command.', input_schema: { type: 'object', properties: {} } },
 ];
 

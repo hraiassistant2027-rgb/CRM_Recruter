@@ -140,3 +140,11 @@ describe('дзвінок кандидату', () => {
     expect((p.steps[0] as { confirmed?: boolean }).confirmed).toBeUndefined();
   });
 });
+
+describe('перепитування', () => {
+  it('need_more_info → ask', () => {
+    const p = planFromToolCalls('', [{ name: 'need_more_info', input: { question: 'Кого саме?' } }]);
+    expect(p.ask).toBe('Кого саме?');
+    expect(p.steps).toEqual([]);
+  });
+});
