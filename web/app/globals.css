@@ -607,15 +607,17 @@ html[data-ui='faina'] [data-theme='homehub'] .stats-title svg {
   to { background-position: 260% 0; }
 }
 
-/* Перехід між сторінками: вміст плавно з’являється знизу */
+/* Перехід між сторінками: вміст плавно з’являється знизу.
+   Лише backwards (не both): після анімації transform не лишається, інакше кожна картка стає окремим
+   «шаром» і накриває підказки, меню й вікна з сусідніх блоків та бокового меню */
 .page-in {
-  animation: kt-page-in 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: kt-page-in 0.35s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 /* Модулі сторінки виринають по черзі */
 .page-in > *,
 .page-in > * > .space-y-5 > *,
 .page-in .grid > .shadow-card {
-  animation: kt-rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: kt-rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 .page-in > *:nth-child(2) { animation-delay: 0.05s; }
 .page-in > *:nth-child(3) { animation-delay: 0.1s; }
@@ -755,7 +757,7 @@ select:focus-visible {
 }
 .banner-mini {
   transform-origin: left top;
-  animation: kt-banner-shrink 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: kt-banner-shrink 0.6s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 .banner-mini:hover {
   transform: scale(1.06);
@@ -767,7 +769,7 @@ select:focus-visible {
 .page-in .shadow-card,
 .page-in .rounded-3xl.bg-white,
 .page-in table {
-  animation: kt-rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: kt-rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 .page-in .grid > :nth-child(2) { animation-delay: 0.04s; }
 .page-in .grid > :nth-child(3) { animation-delay: 0.08s; }

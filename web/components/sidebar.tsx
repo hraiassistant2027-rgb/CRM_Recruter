@@ -167,7 +167,7 @@ export function Sidebar({
   return (
     <>
       {/* Ноутбук: постійне бокове меню */}
-      <aside className={`sidebar-shell sticky top-0 hidden h-screen shrink-0 flex-col p-3 transition-[width] duration-200 lg:flex ${mini ? 'w-[5.25rem]' : 'w-64'}`}>
+      <aside className={`sidebar-shell sticky top-0 z-40 hidden h-screen shrink-0 flex-col p-3 transition-[width] duration-200 lg:flex ${mini ? 'w-[5.25rem]' : 'w-64'}`}>
         <div className={`sidebar-card flex h-full flex-col rounded-3xl bg-white shadow-card ${mini ? 'px-2 py-3' : 'p-3'}`}>
           <div className="mb-5 border-b border-line pb-4">
             <WorkspaceLogo workspace={workspace} workspaces={workspaces} mini={mini} />
