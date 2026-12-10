@@ -1,14 +1,15 @@
 // Довідники і типи для вакансій та воронки
 
 // Категорії вакансій і кандидатів: окремі воронки, поля картки й аналітика
-export const VACANCY_CATEGORIES = ['worker', 'office'] as const;
+export const VACANCY_CATEGORIES = ['worker', 'office', 'itr'] as const;
 export type VacancyCategory = (typeof VACANCY_CATEGORIES)[number];
 export const CATEGORY_LABELS: Record<VacancyCategory, string> = {
   worker: 'Робочі спеціальності',
   office: 'Офісні',
+  itr: 'ІТР (інженерно-технічні)',
 };
-export const CATEGORY_SHORT: Record<VacancyCategory, string> = { worker: 'Робоча', office: 'Офісна' };
-export const isCategory = (v: unknown): v is VacancyCategory => v === 'worker' || v === 'office';
+export const CATEGORY_SHORT: Record<VacancyCategory, string> = { worker: 'Робоча', office: 'Офісна', itr: 'ІТР' };
+export const isCategory = (v: unknown): v is VacancyCategory => (VACANCY_CATEGORIES as readonly unknown[]).includes(v);
 
 export const VACANCY_STATUS_LABELS: Record<string, string> = {
   draft: 'Чернетка',

@@ -1,5 +1,6 @@
 // Аналітика рекрутингу (етап 7): фільтри і типи результату analytics_report()
 import { addDays, kyivToday } from './vacancy-report';
+import { isCategory } from './vacancies';
 
 export type AnalyticsFilters = { from: string; to: string; recruiter: string; entity: string; project: string; cls: string; category: string; preset: string };
 
@@ -52,7 +53,7 @@ export function readAnalyticsFilters(sp: Record<string, string | string[] | unde
     entity: UUID.test(one('entity')) ? one('entity') : '',
     project: UUID.test(one('project')) ? one('project') : '',
     cls: ['A', 'B', 'C', 'D'].includes(one('cls')) ? one('cls') : '',
-    category: one('category') === 'worker' || one('category') === 'office' ? one('category') : '',
+    category: isCategory(one('category')) ? one('category') : '',
   };
 }
 

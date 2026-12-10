@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { VACANCY_CATEGORIES } from './vacancies';
 
 const LETTER = /[A-Za-zА-Яа-яІіЇїЄєҐґ]/;
 const DIGIT = /\d/;
@@ -206,7 +207,7 @@ export const vacancySchema = z
     salary_currency: z.enum(['UAH', 'USD', 'EUR'], { message: 'Оберіть валюту' }),
     priority: z.enum(VACANCY_PRIORITIES, { message: 'Оберіть пріоритет' }),
     status: z.enum(VACANCY_STATUSES, { message: 'Оберіть статус' }),
-    category: z.enum(['worker', 'office'], { message: 'Оберіть категорію: робоча чи офісна' }),
+    category: z.enum(VACANCY_CATEGORIES, { message: 'Оберіть категорію: робоча, офісна чи ІТР' }),
     opened_at: z
       .string()
       .trim()

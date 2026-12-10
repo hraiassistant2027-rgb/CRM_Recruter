@@ -1,6 +1,7 @@
 import 'server-only';
 import type { createClient } from '@/lib/supabase/server';
 import { buildReport, kyivToday, shortName, type ReportApplication, type ReportInterview, type ReportVacancy } from './vacancy-report';
+import { isCategory } from './vacancies';
 
 type Supa = Awaited<ReturnType<typeof createClient>>;
 
@@ -30,7 +31,7 @@ export function readFilters(sp: Record<string, string | string[] | undefined>): 
     project: UUID.test(one('project')) ? one('project') : '',
     recruiter: UUID.test(one('recruiter')) ? one('recruiter') : '',
     cls: ['A', 'B', 'C', 'D'].includes(one('cls')) ? one('cls') : '',
-    category: one('category') === 'worker' || one('category') === 'office' ? one('category') : '',
+    category: isCategory(one('category')) ? one('category') : '',
     from: DATE.test(one('from')) ? one('from') : '',
     to: DATE.test(one('to')) ? one('to') : '',
   };

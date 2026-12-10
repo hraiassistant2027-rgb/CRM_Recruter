@@ -1,3 +1,4 @@
+import type { VacancyCategory } from './vacancies';
 // Довідники і форматування для розділу «База кандидатів»
 
 export const LEGAL_BASIS_LABELS: Record<string, string> = {
@@ -74,7 +75,7 @@ export type CandidateRow = {
   summary: string | null;
   owner_id: string | null;
   review_status: string;
-  category?: 'worker' | 'office' | null;
+  category?: VacancyCategory | null;
   custom: Record<string, string | number | boolean | string[] | null> | null;
   created_at: string;
   updated_at: string;

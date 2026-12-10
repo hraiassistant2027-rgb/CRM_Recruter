@@ -5,6 +5,7 @@ import { can } from '@/lib/permissions';
 import { createClient } from '@/lib/supabase/server';
 import { isWorkspaceCode } from '@/lib/workspace';
 import { uuidSchema } from '@/lib/validation';
+import { isCategory } from '@/lib/vacancies';
 import type { Overview } from '@/components/dashboard-types';
 
 // Дані воронки, відмов і джерел для одного блоку дашборда (фільтр «Для вакансії» без перезавантаження сторінки)
@@ -48,7 +49,7 @@ export async function loadHrKpis(ws: string, from: string, to: string, category 
   if (!from || !to || !isDate(from) || !isDate(to)) return { error: 'Вкажіть період' };
   if (from > to) return { error: 'Дата «з» пізніше за дату «по»' };
   const sb = await createClient({ workspace: ws });
-  const { data, error } = await sb.rpc('hr_kpis', { p_from: from, p_to: to, p_category: category === 'worker' || category === 'office' ? category : null });
+  const { data, error } = await sb.rpc('hr_kpis', { p_from: from, p_to: to, p_category: isCategory(category) ? category : null });
   if (error || !data) return { error: 'Не вдалося оновити показники' };
   return { data: data as HrKpis };
 }

@@ -2,7 +2,7 @@
 import { enrichCandidate, describeEnrich } from '@/lib/resume-enrich';
 import { parseResumeStructure } from '@/lib/resume-structure';
 import { CUSTOM_MARKER, fieldsForCategory, readCustomValues, type CustomValues } from '@/lib/custom-fields';
-import { isCategory } from '@/lib/vacancies';
+import { isCategory, type VacancyCategory } from '@/lib/vacancies';
 import { loadFields } from '@/lib/custom-fields-load';
 import { createHash, randomUUID } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
@@ -47,8 +47,8 @@ function readCandidate(formData: FormData) {
 }
 
 // Власні поля картки (конструктор): перевірка і злиття зі збереженими значеннями
-// Категорія кандидата (робочий / офісний) — лише якщо поле є у формі; порожнє значення = не визначено
-function readCategory(formData: FormData): { category?: 'worker' | 'office' | null } {
+// Категорія кандидата (робочий / офісний / ІТР) — лише якщо поле є у формі; порожнє значення = не визначено
+function readCategory(formData: FormData): { category?: VacancyCategory | null } {
   if (!formData.has('category')) return {};
   const v = formData.get('category');
   return { category: isCategory(v) ? v : null };

@@ -93,7 +93,7 @@ export function HrKpisPanel({ ws, initial, today, compact }: { ws: string; initi
           <BarChart3 className="h-5 w-5 text-accent-strong" aria-hidden /> Ключові показники HR
         </h2>
         <div className="flex rounded-xl border border-field-line bg-field p-0.5 text-sm" role="group" aria-label="Категорія вакансій">
-          {[['', 'Усі'], ['worker', 'Робочі'], ['office', 'Офісні']].map(([key, label]) => (
+          {[['', 'Усі'], ['worker', 'Робочі'], ['office', 'Офісні'], ['itr', 'ІТР']].map(([key, label]) => (
             <button
               key={key || 'all'}
               type="button"
