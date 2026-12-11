@@ -19,6 +19,9 @@ import { VacancyStages } from '@/components/vacancy-stages';
 import { VacancySuggestions } from '@/components/vacancy-suggestions';
 import { AddCandidate } from './add-candidate';
 import { loadBoard } from '../load';
+import { loadAdData } from '../../ad-costs/load';
+import { money, statsMap, vacancyCosts } from '@/lib/ad-costs';
+import { kyivToday } from '@/lib/vacancy-report';
 
 export const metadata: Metadata = { title: 'Вакансія' };
 
@@ -72,6 +75,13 @@ export default async function VacancyPage({
     ? await supabase.from('sources').select('id, name').eq('is_active', true).order('sort_order')
     : { data: [] };
   const manager = (v.hiring_manager_id && userName.get(v.hiring_manager_id)) || v.hiring_manager_name;
+  // Витрати на пошук цієї вакансії (публікації на сайтах і в газетах)
+  const ad = can(p, 'ad_costs.read')
+    ? await loadAdData().then((d) => {
+        const stats = statsMap(d.invoices, d.publications, kyivToday());
+        return vacancyCosts([{ id: v.id, title: v.title, category: v.category, status: v.status, recruiter_id: v.recruiter_id, opened_at: v.opened_at, closed_at: v.closed_at }], d.publications, d.hires, stats)[0] ?? null;
+      })
+    : undefined;
 
   return (
     <>
@@ -134,6 +144,24 @@ export default async function VacancyPage({
           {customFields.length > 0 && (
             <div className="mt-4 border-t border-line pt-4">
               <CustomFieldValues fields={customFields} values={v.custom} />
+            </div>
+          )}
+          {ad !== undefined && (
+            <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line pt-4 text-sm">
+              <span className="font-semibold">Витрати на пошук:</span>
+              {ad ? (
+                <>
+                  <span>{ad.publications} публ. · <b className="tabular-nums">{money(ad.cost)}</b></span>
+                  <span className="text-ink-soft">
+                    ціна найму: <b className="tabular-nums text-ink">{ad.costPerHire == null ? 'ще немає найму' : money(ad.costPerHire)}</b>
+                  </span>
+                </>
+              ) : (
+                <span className="text-ink-soft">публікацій ще не записано</span>
+              )}
+              <Link href="/ad-costs?tab=publications" className="text-accent-strong underline">
+                {canEdit ? 'записати публікацію' : 'докладніше'}
+              </Link>
             </div>
           )}
         </Card>

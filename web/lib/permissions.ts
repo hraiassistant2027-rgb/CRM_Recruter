@@ -51,6 +51,7 @@ export const SYSTEM_ROUTES: Record<string, string> = {
   inbox: '/inbox',
   recruiters: '/recruiters',
   reports: '/reports',
+  ad_costs: '/ad-costs',
   templates: '/templates',
   settings: '/settings',
   builder: '/builder',
