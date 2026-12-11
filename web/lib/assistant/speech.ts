@@ -73,7 +73,9 @@ function withStress(word: string): string {
   return word[0] !== lower[0] ? out[0].toUpperCase() + out.slice(1) : out;
 }
 
-export function prepareSpeech(input: string): string {
+// stress=true — ставити знаки наголосу (U+0301). Більшість браузерних голосів (Chrome, Google) їх не розуміють
+// і ламають слово навпіл, тому за замовчуванням наголоси прибираємо.
+export function prepareSpeech(input: string, opts: { stress?: boolean } = {}): string {
   let t = ` ${input} `;
   // «10.12.2026» / «10.12» → «10 грудня»
   t = t.replace(/(^|[^\d.])(\d{1,2})\.(\d{1,2})(?:\.(\d{2,4}))?(?![\d.]\d)/g, (m, pre, d, mo, y) => {
@@ -89,7 +91,8 @@ export function prepareSpeech(input: string): string {
     return `${sp}${p} ${hourWord(hh)}${mm === '00' ? '' : ` ${Number(mm) < 10 ? `нуль ${Number(mm)}` : Number(mm)}`}`;
   });
   for (const [re, to] of SAY_AS) t = t.replace(re, to);
-  t = t.replace(/[\p{L}'’]+/gu, (w) => withStress(w));
+  if (opts.stress) t = t.replace(/[\p{L}'’]+/gu, (w) => withStress(w));
+  else t = t.replace(/\u0301/g, '');
   // Лапки й тире синтезатор інколи читає вголос
   t = t.replace(/[«»"“”]/g, '').replace(/\s—\s/g, ', ');
   return t.replace(/\s+/g, ' ').trim();

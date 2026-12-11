@@ -95,35 +95,85 @@ function pickVoice(): SpeechSynthesisVoice | undefined {
   return (chosen && list.find((v) => v.voiceURI === chosen)) || list[0];
 }
 
+// Хмарний український голос (якщо на сервері є ключ) — надійніший за браузерний:
+// у Chrome на Windows українського голосу часто немає, і текст читає англійський голос
+let cloudTts = false;
+let cloudAudio: HTMLAudioElement | null = null;
+const CLOUD = 'cloud';
+
+function stopSpeech() {
+  try {
+    window.speechSynthesis?.cancel();
+  } catch {}
+  if (cloudAudio) {
+    cloudAudio.pause();
+    cloudAudio = null;
+  }
+}
+
+function useCloud(): boolean {
+  if (!cloudTts) return false;
+  const chosen = typeof localStorage !== 'undefined' ? localStorage.getItem(VOICE_KEY) : null;
+  return !chosen || chosen === CLOUD;
+}
+
+// Браузерний голос
+function speakBrowser(text: string, finish: () => void) {
+  if (!('speechSynthesis' in window)) return finish();
+  const u = new SpeechSynthesisUtterance(prepareSpeech(text));
+  u.lang = 'uk-UA';
+  const voice = pickVoice();
+  if (voice) u.voice = voice;
+  u.rate = 1.05;
+  u.onend = finish;
+  u.onerror = finish;
+  window.speechSynthesis.speak(u);
+}
+
 // Озвучити відповідь. onDone — коли договорила (щоб знову слухати «Кіра» і не почути саму себе)
 function speak(text: string, muted: boolean, onDone?: () => void) {
-  if (muted || !text || typeof window === 'undefined' || !('speechSynthesis' in window)) {
+  if (muted || !text || typeof window === 'undefined') {
     onDone?.();
     return;
   }
+  let done = false;
+  const finish = () => {
+    if (!done) {
+      done = true;
+      onDone?.();
+    }
+  };
   try {
-    window.speechSynthesis.cancel();
-    // Дати, час, абревіатури — словами; наголоси в словах, де голоси помиляються
-    const u = new SpeechSynthesisUtterance(prepareSpeech(text));
-    u.lang = 'uk-UA';
-    const voice = pickVoice();
-    if (voice) u.voice = voice;
-    u.rate = 1.05;
-    let done = false;
-    const finish = () => {
-      if (!done) {
-        done = true;
-        onDone?.();
-      }
-    };
-    u.onend = finish;
-    u.onerror = finish;
+    stopSpeech();
     // Запасний таймер — якщо браузер не повідомив про кінець. Не раніше, ніж вона справді договорить,
     // інакше мікрофон увімкнеться посеред фрази і телефон перемкне звук у «режим дзвінка»
-    setTimeout(finish, Math.min(30000, 3000 + text.length * 110));
-    window.speechSynthesis.speak(u);
+    setTimeout(finish, Math.min(30000, 4000 + text.length * 110));
+    if (!useCloud()) return speakBrowser(text, finish);
+    const audio = new Audio();
+    cloudAudio = audio;
+    let fellBack = false;
+    const fallback = () => {
+      if (fellBack || done || cloudAudio !== audio) return;
+      fellBack = true;
+      cloudAudio = null;
+      speakBrowser(text, finish);
+    };
+    fetch('/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) })
+      .then((r) => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status)))))
+      .then((blob) => {
+        if (cloudAudio !== audio) return; // вже почали іншу фразу
+        const url = URL.createObjectURL(blob);
+        audio.src = url;
+        audio.onended = () => {
+          URL.revokeObjectURL(url);
+          finish();
+        };
+        audio.onerror = fallback;
+        return audio.play();
+      })
+      .catch(fallback);
   } catch {
-    onDone?.();
+    finish();
   }
 }
 
@@ -185,6 +235,8 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
   const [mini, setMini] = useState(false);
   const [brief, setBrief] = useState(false);
   const [voices, setVoices] = useState<{ uri: string; name: string }[]>([]);
+  const [cloudOn, setCloudOn] = useState(false);
+  const [voicesLoaded, setVoicesLoaded] = useState(false);
   const [voiceUri, setVoiceUri] = useState('');
   const miniRef = useRef(false);
   miniRef.current = mini;
@@ -222,6 +274,16 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
     document.addEventListener('visibilitychange', onVis);
     // Голоси для озвучення завантажуються асинхронно — оновлюємо список, коли браузер їх віддасть
     const loadVoices = () => setVoices(ukVoices().map((v) => ({ uri: v.voiceURI, name: v.name })));
+    // Чи є на сервері хмарний український голос
+    fetch('/api/tts')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j: { enabled?: boolean } | null) => {
+        cloudTts = !!j?.enabled;
+        setCloudOn(cloudTts);
+      })
+      .catch(() => {});
+    // Браузер віддає голоси із запізненням — підказку «немає українського голосу» показуємо не одразу
+    const loadedTimer = setTimeout(() => setVoicesLoaded(true), 2500);
     setVoiceUri(localStorage.getItem(VOICE_KEY) ?? '');
     if ('speechSynthesis' in window) {
       loadVoices();
@@ -229,6 +291,7 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
     }
     return () => {
       document.removeEventListener('visibilitychange', onVis);
+      clearTimeout(loadedTimer);
       if ('speechSynthesis' in window) window.speechSynthesis.removeEventListener?.('voiceschanged', loadVoices);
     };
   }, []);
@@ -481,7 +544,7 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
     setResults([]);
     setWinks((n) => n + 1);
     lastSpeech.current = Date.now();
-    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    stopSpeech();
     if (!withCommand) {
       chime();
       setHeard('');
@@ -734,7 +797,7 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
     const next = !muted;
     setMuted(next);
     localStorage.setItem(MUTE_KEY, next ? '1' : '0');
-    if (next && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+    if (next) stopSpeech();
   };
 
   const busy = status === 'thinking' || status === 'working';
@@ -906,30 +969,35 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
               <Send className="h-4 w-4" />
             </button>
           </form>
-          {(
-            voices.length > 1 ? (
-              <label className="mt-3 flex items-center gap-2 rounded-xl bg-panel px-3 py-2 text-xs">
-                <span className="shrink-0 font-medium">Голос KIRA</span>
-                <select
-                  value={voiceUri}
-                  onChange={(e) => {
-                    setVoiceUri(e.target.value);
-                    if (e.target.value) localStorage.setItem(VOICE_KEY, e.target.value);
-                    else localStorage.removeItem(VOICE_KEY);
-                    speak('Привіт! Я Кіра. Так звучить мій голос.', false);
-                  }}
-                  className="min-w-0 flex-1 rounded-lg border border-field-line bg-white px-2 py-1"
-                  aria-label="Голос KIRA"
-                >
-                  <option value="">Найкращий автоматично ({voices[0].name})</option>
-                  {voices.map((v) => (
-                    <option key={v.uri} value={v.uri}>
-                      {v.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ) : null
+          {voices.length + (cloudOn ? 1 : 0) > 1 ? (
+            <label className="mt-3 flex items-center gap-2 rounded-xl bg-panel px-3 py-2 text-xs">
+              <span className="shrink-0 font-medium">Голос KIRA</span>
+              <select
+                value={voiceUri}
+                onChange={(e) => {
+                  setVoiceUri(e.target.value);
+                  if (e.target.value) localStorage.setItem(VOICE_KEY, e.target.value);
+                  else localStorage.removeItem(VOICE_KEY);
+                  speak('Привіт! Я Кіра. Так звучить мій голос.', false);
+                }}
+                className="min-w-0 flex-1 rounded-lg border border-field-line bg-white px-2 py-1"
+                aria-label="Голос KIRA"
+              >
+                <option value="">Найкращий автоматично ({cloudOn ? 'хмарний український' : voices[0].name})</option>
+                {cloudOn && <option value="cloud">Хмарний український голос (Google)</option>}
+                {voices.map((v) => (
+                  <option key={v.uri} value={v.uri}>
+                    {v.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+          {!cloudOn && voicesLoaded && voices.length === 0 && !muted && (
+            <p className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-[11px] text-amber-900" role="note">
+              У цьому браузері немає українського голосу, тому KIRA звучить «з акцентом». Відкрийте CRM у Microsoft Edge (там є голос «Polina») або
+              попросіть адміністратора підключити хмарний український голос.
+            </p>
           )}
           {micOk && (
             <label className="mt-3 flex cursor-pointer items-start gap-2 rounded-xl bg-panel px-3 py-2">
