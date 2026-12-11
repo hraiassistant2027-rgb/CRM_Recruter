@@ -9,19 +9,20 @@ import { firstIssue, uuidSchema } from '@/lib/validation';
 import type { FormState } from '@/lib/form-state';
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Вкажіть дату');
-const optDate = z.union([date, z.literal('')]).transform((v) => v || null);
-const optText = (max: number) => z.string().trim().max(max).transform((v) => v || null);
+const blank = (v: unknown) => (v == null ? '' : v);
+const optDate = z.preprocess(blank, z.union([date, z.literal('')])).transform((v) => v || null);
+const optText = (max: number) => z.preprocess(blank, z.string().trim().max(max)).transform((v) => v || null);
 
 const invoiceSchema = z
   .object({
     id: z.union([uuidSchema, z.literal('')]).optional(),
     source_id: uuidSchema,
-    legal_entity_id: z.union([uuidSchema, z.literal('')]).transform((v) => v || null),
+    legal_entity_id: z.preprocess(blank, z.union([uuidSchema, z.literal('')])).transform((v) => v || null),
     number: optText(100),
     amount: z.coerce.number({ message: 'Вкажіть суму' }).positive('Сума має бути більше нуля').max(100_000_000),
     paid_on: date,
     kind: z.enum(['package', 'subscription']),
-    publications: z.union([z.coerce.number().int('Кількість публікацій — ціле число').min(1, 'Щонайменше 1 публікація').max(100000), z.literal('')]),
+    publications: z.preprocess(blank, z.union([z.literal(''), z.coerce.number().int('Кількість публікацій — ціле число').min(1, 'Щонайменше 1 публікація').max(100000)])),
     valid_until: optDate,
     period_from: optDate,
     period_to: optDate,
