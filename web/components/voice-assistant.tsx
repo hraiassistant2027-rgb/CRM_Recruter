@@ -99,7 +99,13 @@ function pickVoice(): SpeechSynthesisVoice | undefined {
 // у Chrome на Windows українського голосу часто немає, і текст читає англійський голос
 let cloudTts = false;
 let cloudAudio: HTMLAudioElement | null = null;
+let cloudError = '';
 const CLOUD = 'cloud';
+
+// Повідомити панель, яким голосом KIRA щойно говорила (і чому не хмарним, якщо він не спрацював)
+function reportVoice(kind: 'cloud' | 'browser', detail = '') {
+  window.dispatchEvent(new CustomEvent('kira-voice', { detail: { kind, detail } }));
+}
 
 function stopSpeech() {
   try {
@@ -127,6 +133,7 @@ function speakBrowser(text: string, finish: () => void) {
   u.rate = 1.05;
   u.onend = finish;
   u.onerror = finish;
+  reportVoice('browser', voice ? voice.name : '');
   window.speechSynthesis.speak(u);
 }
 
@@ -152,14 +159,20 @@ function speak(text: string, muted: boolean, onDone?: () => void) {
     const audio = new Audio();
     cloudAudio = audio;
     let fellBack = false;
-    const fallback = () => {
+    const fallback = (err?: unknown) => {
       if (fellBack || done || cloudAudio !== audio) return;
+      cloudError = err instanceof Error ? err.message : 'не вдалося відтворити звук';
       fellBack = true;
       cloudAudio = null;
       speakBrowser(text, finish);
+      reportVoice('browser', `${pickVoice()?.name ?? ''}|${cloudError}`);
     };
     fetch('/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) })
-      .then((r) => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status)))))
+      .then(async (r) => {
+        if (r.ok) return r.blob();
+        const j = (await r.json().catch(() => null)) as { error?: string } | null;
+        throw new Error(j?.error || `помилка сервера ${r.status}`);
+      })
       .then((blob) => {
         if (cloudAudio !== audio) return; // вже почали іншу фразу
         const url = URL.createObjectURL(blob);
@@ -168,10 +181,12 @@ function speak(text: string, muted: boolean, onDone?: () => void) {
           URL.revokeObjectURL(url);
           finish();
         };
-        audio.onerror = fallback;
+        audio.onerror = () => fallback();
+        cloudError = '';
+        reportVoice('cloud');
         return audio.play();
       })
-      .catch(fallback);
+      .catch((e) => fallback(e));
   } catch {
     finish();
   }
@@ -237,6 +252,7 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
   const [voices, setVoices] = useState<{ uri: string; name: string }[]>([]);
   const [cloudOn, setCloudOn] = useState(false);
   const [voicesLoaded, setVoicesLoaded] = useState(false);
+  const [voiceInfo, setVoiceInfo] = useState<{ kind: 'cloud' | 'browser'; name: string; error: string } | null>(null);
   const [voiceUri, setVoiceUri] = useState('');
   const miniRef = useRef(false);
   miniRef.current = mini;
@@ -282,6 +298,12 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
         setCloudOn(cloudTts);
       })
       .catch(() => {});
+    const onVoice = (e: Event) => {
+      const d = (e as CustomEvent<{ kind: 'cloud' | 'browser'; detail: string }>).detail;
+      const [name, error = ''] = d.detail.split('|');
+      setVoiceInfo({ kind: d.kind, name, error });
+    };
+    window.addEventListener('kira-voice', onVoice);
     // Браузер віддає голоси із запізненням — підказку «немає українського голосу» показуємо не одразу
     const loadedTimer = setTimeout(() => setVoicesLoaded(true), 2500);
     setVoiceUri(localStorage.getItem(VOICE_KEY) ?? '');
@@ -292,6 +314,7 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
     return () => {
       document.removeEventListener('visibilitychange', onVis);
       clearTimeout(loadedTimer);
+      window.removeEventListener('kira-voice', onVoice);
       if ('speechSynthesis' in window) window.speechSynthesis.removeEventListener?.('voiceschanged', loadVoices);
     };
   }, []);
@@ -969,7 +992,7 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
               <Send className="h-4 w-4" />
             </button>
           </form>
-          {voices.length + (cloudOn ? 1 : 0) > 1 ? (
+          {voices.length > 1 || cloudOn ? (
             <label className="mt-3 flex items-center gap-2 rounded-xl bg-panel px-3 py-2 text-xs">
               <span className="shrink-0 font-medium">Голос KIRA</span>
               <select
@@ -993,6 +1016,14 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
               </select>
             </label>
           ) : null}
+          {voiceInfo && !muted && (
+            <p className={`mt-2 rounded-xl px-3 py-2 text-[11px] ${voiceInfo.error ? 'bg-red-50 text-red-900' : 'bg-panel text-ink-soft'}`} role="status">
+              {voiceInfo.kind === 'cloud'
+                ? 'Зараз говорить: хмарний український голос Google.'
+                : `Зараз говорить: голос браузера${voiceInfo.name ? ` «${voiceInfo.name}»` : ' (українського немає — звучить з акцентом)'}.`}
+              {voiceInfo.error ? ` Хмарний голос не спрацював: ${voiceInfo.error}` : ''}
+            </p>
+          )}
           {!cloudOn && voicesLoaded && voices.length === 0 && !muted && (
             <p className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-[11px] text-amber-900" role="note">
               У цьому браузері немає українського голосу, тому KIRA звучить «з акцентом». Відкрийте CRM у Microsoft Edge (там є голос «Polina») або
