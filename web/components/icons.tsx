@@ -17,6 +17,7 @@ import {
   SquareKanban,
   UserCheck,
   Users,
+  Wallet,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -39,6 +40,7 @@ const ICONS: Record<string, LucideIcon> = {
   snowflake: Snowflake,
   'heart-handshake': HeartHandshake,
   'graduation-cap': GraduationCap,
+  wallet: Wallet,
 };
 
 export function MenuIcon({ name, className }: { name: string | null; className?: string }) {
