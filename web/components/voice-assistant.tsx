@@ -65,6 +65,35 @@ const BRIEF_OFF = /^(відповідай|говори|кажи|розповід
 const IS_MOBILE = () => typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+const VOICE_KEY = 'kt_kira_voice';
+
+// Українські голоси браузера, найкращі — першими. Браузер може віддати список у різному порядку
+// або спершу «синтетичний» локальний голос — тому не беремо перший-ліпший.
+function ukVoices(): SpeechSynthesisVoice[] {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return [];
+  const score = (v: SpeechSynthesisVoice) => {
+    const n = v.name.toLowerCase();
+    let sc = 0;
+    if (/natural|neural|online|premium|enhanced|wavenet/.test(n)) sc += 6; // «живі» голоси (Edge, Chrome, Apple)
+    if (/google/.test(n)) sc += 4;
+    if (!v.localService) sc += 2;
+    if (/polina|поліна|lesya|леся|natalia|наталія|female|жін/.test(n)) sc += 1;
+    if (/espeak|robot|compact/.test(n)) sc -= 8;
+    if (v.lang.toLowerCase() === 'uk-ua') sc += 1;
+    return sc;
+  };
+  return window.speechSynthesis
+    .getVoices()
+    .filter((v) => v.lang.toLowerCase().startsWith('uk'))
+    .sort((a, b) => score(b) - score(a));
+}
+
+function pickVoice(): SpeechSynthesisVoice | undefined {
+  const list = ukVoices();
+  const chosen = typeof localStorage !== 'undefined' ? localStorage.getItem(VOICE_KEY) : null;
+  return (chosen && list.find((v) => v.voiceURI === chosen)) || list[0];
+}
+
 // Озвучити відповідь. onDone — коли договорила (щоб знову слухати «Кіра» і не почути саму себе)
 function speak(text: string, muted: boolean, onDone?: () => void) {
   if (muted || !text || typeof window === 'undefined' || !('speechSynthesis' in window)) {
@@ -75,7 +104,7 @@ function speak(text: string, muted: boolean, onDone?: () => void) {
     window.speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
     u.lang = 'uk-UA';
-    const voice = window.speechSynthesis.getVoices().find((v) => v.lang.toLowerCase().startsWith('uk'));
+    const voice = pickVoice();
     if (voice) u.voice = voice;
     u.rate = 1.05;
     let done = false;
@@ -87,7 +116,9 @@ function speak(text: string, muted: boolean, onDone?: () => void) {
     };
     u.onend = finish;
     u.onerror = finish;
-    setTimeout(finish, Math.min(15000, 1500 + text.length * 90));
+    // Запасний таймер — якщо браузер не повідомив про кінець. Не раніше, ніж вона справді договорить,
+    // інакше мікрофон увімкнеться посеред фрази і телефон перемкне звук у «режим дзвінка»
+    setTimeout(finish, Math.min(30000, 3000 + text.length * 110));
     window.speechSynthesis.speak(u);
   } catch {
     onDone?.();
@@ -151,6 +182,8 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
   const [compact, setCompact] = useState(false);
   const [mini, setMini] = useState(false);
   const [brief, setBrief] = useState(false);
+  const [voices, setVoices] = useState<{ uri: string; name: string }[]>([]);
+  const [voiceUri, setVoiceUri] = useState('');
   const miniRef = useRef(false);
   miniRef.current = mini;
   const briefRef = useRef(false);
@@ -185,9 +218,17 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
     setBrief(localStorage.getItem(BRIEF_KEY) === '1');
     const onVis = () => setVisible(document.visibilityState === 'visible');
     document.addEventListener('visibilitychange', onVis);
-    // Голоси для озвучення завантажуються асинхронно
-    if ('speechSynthesis' in window) window.speechSynthesis.getVoices();
-    return () => document.removeEventListener('visibilitychange', onVis);
+    // Голоси для озвучення завантажуються асинхронно — оновлюємо список, коли браузер їх віддасть
+    const loadVoices = () => setVoices(ukVoices().map((v) => ({ uri: v.voiceURI, name: v.name })));
+    setVoiceUri(localStorage.getItem(VOICE_KEY) ?? '');
+    if ('speechSynthesis' in window) {
+      loadVoices();
+      window.speechSynthesis.addEventListener?.('voiceschanged', loadVoices);
+    }
+    return () => {
+      document.removeEventListener('visibilitychange', onVis);
+      if ('speechSynthesis' in window) window.speechSynthesis.removeEventListener?.('voiceschanged', loadVoices);
+    };
   }, []);
 
   // success — задачу виконано: у режимі «коротко» голосом лише «Готово», подробиці — текстом
@@ -863,6 +904,31 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
               <Send className="h-4 w-4" />
             </button>
           </form>
+          {(
+            voices.length > 1 ? (
+              <label className="mt-3 flex items-center gap-2 rounded-xl bg-panel px-3 py-2 text-xs">
+                <span className="shrink-0 font-medium">Голос KIRA</span>
+                <select
+                  value={voiceUri}
+                  onChange={(e) => {
+                    setVoiceUri(e.target.value);
+                    if (e.target.value) localStorage.setItem(VOICE_KEY, e.target.value);
+                    else localStorage.removeItem(VOICE_KEY);
+                    speak('Привіт! Я Кіра. Так звучить мій голос.', false);
+                  }}
+                  className="min-w-0 flex-1 rounded-lg border border-field-line bg-white px-2 py-1"
+                  aria-label="Голос KIRA"
+                >
+                  <option value="">Найкращий автоматично ({voices[0].name})</option>
+                  {voices.map((v) => (
+                    <option key={v.uri} value={v.uri}>
+                      {v.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null
+          )}
           {micOk && (
             <label className="mt-3 flex cursor-pointer items-start gap-2 rounded-xl bg-panel px-3 py-2">
               <input type="checkbox" checked={wakeOn} onChange={toggleWake} className="mt-0.5 h-4 w-4 accent-[var(--color-accent-strong)]" />
