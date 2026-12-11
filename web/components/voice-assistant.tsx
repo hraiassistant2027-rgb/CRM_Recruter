@@ -7,6 +7,7 @@ import { interpretCommand, learnCommand, runAssistantStep } from '@/app/(app)/as
 import { ASSISTANT_NAME, SERVER_STEPS, afterWakeWord, isRiskyLabel, type Plan, type Step } from '@/lib/assistant/plan';
 import { clickElement, collectPage, elementLabel, fillElement, fillEmailDraft, findElement, scrollPage } from '@/lib/assistant/dom';
 import { TASKS_CHANGED } from '@/lib/tasks';
+import { prepareSpeech } from '@/lib/assistant/speech';
 import { KiraFace } from '@/components/kira-face';
 
 // Мінімальні типи Web Speech API (у стандартних типах TypeScript їх немає)
@@ -102,7 +103,8 @@ function speak(text: string, muted: boolean, onDone?: () => void) {
   }
   try {
     window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
+    // Дати, час, абревіатури — словами; наголоси в словах, де голоси помиляються
+    const u = new SpeechSynthesisUtterance(prepareSpeech(text));
     u.lang = 'uk-UA';
     const voice = pickVoice();
     if (voice) u.voice = voice;
