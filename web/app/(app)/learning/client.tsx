@@ -1,12 +1,13 @@
 'use client';
 import { useActionState, useEffect, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { Check, EyeOff, Eye, RefreshCw, Trash2 } from 'lucide-react';
+import { Check, EyeOff, Eye, Link2, RefreshCw, Trash2 } from 'lucide-react';
 import { Alert, Button, Field, Input, Select } from '@/components/ui';
 import { SubmitButton } from '@/components/submit-button';
 import type { FormState } from '@/lib/form-state';
 import { TASKS_CHANGED } from '@/lib/tasks';
-import { addLearningEvent, deleteLearningEvent, hideLearningEvent, scanLearningNow, toggleLearningEvent } from './actions';
+import type { LearningKind } from '@/lib/learning';
+import { addEventFromLink, addLearningEvent, deleteLearningEvent, hideLearningEvent, scanLearningNow, toggleLearningEvent } from './actions';
 
 // Коротке повідомлення внизу екрана (3,5 с)
 function useToast() {
@@ -165,10 +166,10 @@ export function RefreshWhileRunning({ running }: { running: boolean }) {
 
 // Запам'ятати, що користувач бачив список (позначка «Нове» — для заходів, знайдених після цього)
 // Записується, коли користувач іде зі сторінки, щоб позначки не зникали під час роботи зі списком.
-export function SeenMarker({ now }: { now: string }) {
+export function SeenMarker({ name, now }: { name: string; now: string }) {
   useEffect(() => {
     const save = () => {
-      document.cookie = `kt_learn_seen=${encodeURIComponent(now)}; path=/; max-age=${60 * 60 * 24 * 365}; samesite=lax`;
+      document.cookie = `${name}=${encodeURIComponent(now)}; path=/; max-age=${60 * 60 * 24 * 365}; samesite=lax`;
     };
     window.addEventListener('pagehide', save);
     return () => {
@@ -179,7 +180,10 @@ export function SeenMarker({ now }: { now: string }) {
   return null;
 }
 
-export function AddEventForm() {
+type UniOption = { id: string; name: string; short_name: string | null };
+
+// Форма заходу. kind — у який підрозділ; universityId — додавання в графік конкретного вузу
+export function AddEventForm({ kind = 'training', universities = [], universityId }: { kind?: LearningKind; universities?: UniOption[]; universityId?: string }) {
   const [state, action] = useActionState<FormState, FormData>(addLearningEvent, {});
   const [format, setFormat] = useState('online');
   const formRef = useRef<HTMLFormElement>(null);
@@ -191,15 +195,17 @@ export function AddEventForm() {
   }, [state]);
   return (
     <form ref={formRef} action={action} className="space-y-4">
+      <input type="hidden" name="kind" value={kind} />
+      {universityId && <input type="hidden" name="university_id" value={universityId} />}
       <div className="grid gap-4 md:grid-cols-2">
         <Field label="Назва заходу" htmlFor="le-title">
-          <Input id="le-title" name="title" required maxLength={300} placeholder="HR-конференція 2027" />
+          <Input id="le-title" name="title" required maxLength={300} placeholder={kind === 'career' ? 'День кар’єри' : 'HR-конференція 2027'} />
         </Field>
-        <Field label="Хто надає навчання" htmlFor="le-provider">
-          <Input id="le-provider" name="provider" maxLength={200} placeholder="Організатор / школа" />
+        <Field label={kind === 'career' ? 'Хто організовує' : 'Хто надає навчання'} htmlFor="le-provider">
+          <Input id="le-provider" name="provider" maxLength={200} placeholder={kind === 'career' ? 'Центр кар’єри / організатор' : 'Організатор / школа'} />
         </Field>
-        <Field label="Посилання" htmlFor="le-url">
-          <Input id="le-url" name="url" type="url" required maxLength={1000} placeholder="https://…" />
+        <Field label="Посилання" htmlFor="le-url" hint={kind === 'career' ? 'Необов’язково для заходу у вузі' : undefined}>
+          <Input id="le-url" name="url" type="url" required={kind !== 'career'} maxLength={1000} placeholder="https://…" />
         </Field>
         <Field label="Вартість" htmlFor="le-price">
           <Input id="le-price" name="price" maxLength={100} placeholder="Безкоштовно / 2 500 грн" />
@@ -222,6 +228,18 @@ export function AddEventForm() {
             <Input id="le-city" name="city" maxLength={100} placeholder="Київ" />
           </Field>
         )}
+        {kind === 'career' && !universityId && universities.length > 0 && (
+          <Field label="Вуз" htmlFor="le-uni" hint="Захід з’явиться і в графіку вузу">
+            <Select id="le-uni" name="university_id" defaultValue="">
+              <option value="">— не у вузі —</option>
+              {universities.map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.short_name ? `${u.short_name} — ${u.name}` : u.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        )}
         <Field label="Україна чи світ" htmlFor="le-region">
           <Select id="le-region" name="region" defaultValue="ua">
             <option value="ua">Україна</option>
@@ -229,7 +247,7 @@ export function AddEventForm() {
           </Select>
         </Field>
         <Field label="Тема" htmlFor="le-topic">
-          <Input id="le-topic" name="topic" maxLength={100} placeholder="Рекрутинг, HR-аналітика…" />
+          <Input id="le-topic" name="topic" maxLength={100} placeholder={kind === 'career' ? 'Ярмарок вакансій, стажування…' : 'Рекрутинг, HR-аналітика…'} />
         </Field>
         <Field label="Дати словами" htmlFor="le-dates" hint="Якщо точної дати немає: «щочетверга», «у власному темпі»">
           <Input id="le-dates" name="dates_text" maxLength={200} />
@@ -238,6 +256,50 @@ export function AddEventForm() {
       {state.error && <Alert>{state.error}</Alert>}
       {state.ok && <Alert kind="success">{state.ok}</Alert>}
       <SubmitButton pendingText="Додаю…">Додати захід</SubmitButton>
+    </form>
+  );
+}
+
+// Поле «вставте посилання» — спільне для заходів і вузів
+export function LinkField({ id, pending, label, hint }: { id: string; pending: boolean; label: string; hint: string }) {
+  return (
+    <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+      <div className="min-w-0 flex-1">
+        <Field label={label} htmlFor={id} hint={hint}>
+          <Input id={id} name="url" type="url" required maxLength={1000} placeholder="https://…" disabled={pending} />
+        </Field>
+      </div>
+      <Button type="submit" disabled={pending} className="sm:mb-[1.35rem]">
+        <Link2 className={`h-4 w-4 ${pending ? 'animate-pulse' : ''}`} aria-hidden />
+        {pending ? 'Читаю сторінку…' : 'Заповнити з посилання'}
+      </Button>
+    </div>
+  );
+}
+
+// «Додати за посиланням»: AI сам заповнює назву, організатора, дати, форму, вартість
+export function EventLinkForm({ kind = 'training', universityId }: { kind?: LearningKind; universityId?: string }) {
+  const [state, action, pending] = useActionState<FormState, FormData>(addEventFromLink, {});
+  const formRef = useRef<HTMLFormElement>(null);
+  const router = useRouter();
+  useEffect(() => {
+    if (state.ok) {
+      formRef.current?.reset();
+      router.refresh();
+    }
+  }, [state, router]);
+  return (
+    <form ref={formRef} action={action} className="space-y-3">
+      <input type="hidden" name="kind" value={kind} />
+      {universityId && <input type="hidden" name="university_id" value={universityId} />}
+      <LinkField
+        id={`link-${kind}-${universityId ?? 'all'}`}
+        pending={pending}
+        label="Посилання на захід"
+        hint="Вставте посилання на сторінку заходу — CRM сама заповнить назву, організатора, дати, форму і вартість (до хвилини)"
+      />
+      {state.error && <Alert>{state.error}</Alert>}
+      {state.ok && <Alert kind="success">{state.ok}</Alert>}
     </form>
   );
 }

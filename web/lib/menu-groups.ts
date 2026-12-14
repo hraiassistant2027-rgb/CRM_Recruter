@@ -52,6 +52,17 @@ export const MENU_GROUPS: MenuGroup[] = [
     ],
   },
   {
+    key: 'growth',
+    name: 'Розвиток і комунікації',
+    icon: 'sprout',
+    description: 'Навчання команди, кар’єрні заходи і ярмарки вакансій, вузи, з якими ми на зв’язку',
+    tiles: [
+      { ref: 'learning', text: 'Конференції, курси, вебінари і тренінги з HR і рекрутингу. CRM сама знаходить нові, а відмічені стають у ваш календар.' },
+      { ref: 'career_events', text: 'Дні кар’єри у вузах, ярмарки вакансій, зустрічі зі студентами і випускниками. Відстежуються автоматично.' },
+      { ref: 'universities', text: 'Картки навчальних закладів: фото, опис, контактні особи і графік корисних для нас заходів.' },
+    ],
+  },
+  {
     key: 'settings',
     name: 'Налаштування',
     icon: 'settings',
@@ -65,7 +76,7 @@ export const MENU_GROUPS: MenuGroup[] = [
 ];
 
 // Порядок верхнього рівня меню. «*» — місце для пунктів поза групами (наприклад, власних сторінок з Конструктора).
-const TOP_ORDER = ['dashboard', 'candidates', 'group:resumes', 'group:vacancies', 'group:my-day', 'group:analytics', 'adaptation', '*', 'group:settings'];
+const TOP_ORDER = ['dashboard', 'candidates', 'group:resumes', 'group:vacancies', 'group:my-day', 'group:analytics', 'adaptation', 'group:growth', '*', 'group:settings'];
 
 export function groupHref(key: string) {
   return `/sections/${key}`;

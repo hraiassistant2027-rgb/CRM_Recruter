@@ -45,6 +45,8 @@ export const SYSTEM_ROUTES: Record<string, string> = {
   cold_base: '/cold-base',
   adaptation: '/adaptation',
   learning: '/learning',
+  career_events: '/career-events',
+  universities: '/universities',
   students: '/students',
   vacancies: '/vacancies',
   pipeline: '/pipeline',

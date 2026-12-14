@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 export type LearningFormat = 'online' | 'offline' | 'hybrid';
 export type LearningRegion = 'ua' | 'intl';
+export type LearningKind = 'training' | 'career';
 
 export type LearningEvent = {
   id: string;
@@ -15,8 +16,10 @@ export type LearningEvent = {
   city: string | null;
   price: string | null;
   is_free: boolean | null;
-  url: string;
+  url: string | null;
   region: LearningRegion;
+  kind: LearningKind;
+  university_id: string | null;
   topic: string | null;
   summary: string | null;
   origin: 'auto' | 'manual';
@@ -24,9 +27,28 @@ export type LearningEvent = {
   found_at: string;
 };
 
-export const LEARNING_COLUMNS = 'id, title, provider, starts_on, ends_on, dates_text, format, city, price, is_free, url, region, topic, summary, origin, created_by, found_at';
+export const LEARNING_COLUMNS = 'id, title, provider, starts_on, ends_on, dates_text, format, city, price, is_free, url, region, kind, university_id, topic, summary, origin, created_by, found_at';
 
 export const FORMAT_LABELS: Record<LearningFormat, string> = { online: 'Онлайн', offline: 'Офлайн', hybrid: 'Онлайн + офлайн' };
+// Два підрозділи заходів у групі «Розвиток і комунікації»
+export const KIND_INFO: Record<LearningKind, { title: string; path: string; description: string; provider: string; task: string }> = {
+  training: {
+    title: 'Навчання HR/Рекрутмент',
+    path: '/learning',
+    description: 'Конференції, курси, вебінари і тренінги для розвитку HR і рекрутингу. Відмітьте захід галочкою — він стане у ваш календар, а напередодні прийде нагадування.',
+    provider: 'Хто надає навчання',
+    task: 'Навчання',
+  },
+  career: {
+    title: 'Кар’єрні заходи / Ярмарки вакансій',
+    path: '/career-events',
+    description: 'Дні кар’єри в університетах, ярмарки вакансій, зустрічі зі студентами і випускниками. Відмітьте захід галочкою — він стане у ваш календар, а напередодні прийде нагадування.',
+    provider: 'Хто організовує',
+    task: 'Кар’єрний захід',
+  },
+};
+export const isKind = (v: string): v is LearningKind => v === 'training' || v === 'career';
+
 export const REGION_LABELS: Record<LearningRegion, string> = { ua: 'Україна', intl: 'Світ' };
 
 // Той самий ключ, що й у базі (learning_events.url_key): без http(s), www і кінцевих «/?#»
@@ -68,6 +90,7 @@ export const foundEventSchema = z
     region: z.enum(['ua', 'intl']).catch('ua'),
     topic: opt(100),
     summary: opt(1000),
+    university: opt(300),
   })
   .transform((e) => ({
     title: e.title,
@@ -84,16 +107,17 @@ export const foundEventSchema = z
     region: e.region,
     topic: e.topic,
     summary: e.summary,
+    university: e.university,
   }));
 export type FoundEvent = z.output<typeof foundEventSchema>;
 
 // Відібрати нові заходи: правильні, ще не минулі, без повторів (за посиланням і за назвою + датою)
 export function pickNewEvents(
   raw: unknown[],
-  known: { title: string; url: string; starts_on: string | null }[],
+  known: { title: string; url: string | null; starts_on: string | null }[],
   today: string,
 ): FoundEvent[] {
-  const keys = new Set(known.map((k) => urlKey(k.url)));
+  const keys = new Set(known.flatMap((k) => (k.url ? [urlKey(k.url)] : [])));
   const titles = new Set(known.map((k) => `${k.title.trim().toLowerCase()}|${k.starts_on ?? ''}`));
   const out: FoundEvent[] = [];
   for (const r of raw) {
@@ -138,11 +162,19 @@ export function priceLabel(e: Pick<LearningEvent, 'price' | 'is_free'>): string 
 }
 
 // Текст задачі в «Моїх задачах» / «Календарі задач»
-export function taskBody(e: Pick<LearningEvent, 'title' | 'provider' | 'starts_on' | 'ends_on' | 'dates_text' | 'format' | 'city' | 'url'>): string {
+export function taskBody(e: Pick<LearningEvent, 'title' | 'provider' | 'starts_on' | 'ends_on' | 'dates_text' | 'format' | 'city' | 'url'> & { kind?: LearningKind }): string {
   const fmt = FORMAT_LABELS[e.format].toLowerCase();
   const where = e.format !== 'online' && e.city ? `${fmt}, ${e.city}` : fmt;
-  const parts = [`Навчання: ${e.title}`, e.provider ? `(${e.provider})` : '', `— ${eventDates(e)}, ${where}.`, e.url];
+  const parts = [`${KIND_INFO[e.kind ?? 'training'].task}: ${e.title}`, e.provider ? `(${e.provider})` : '', `— ${eventDates(e)}, ${where}.`, e.url ?? ''];
   return parts.filter(Boolean).join(' ').slice(0, 2000);
+}
+
+// Знайти вуз за назвою, яку повернув автопошук (повна назва або скорочення, без регістру)
+export function matchUniversity(text: string | null, unis: { id: string; name: string; short_name: string | null }[]): string | null {
+  if (!text) return null;
+  const t = text.toLowerCase();
+  const hit = unis.find((u) => t.includes(u.name.toLowerCase()) || (u.short_name && u.short_name.length >= 3 && new RegExp(`(^|[^\\p{L}])${u.short_name.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^\\p{L}])`, 'u').test(t)));
+  return hit?.id ?? null;
 }
 
 // День, на який захід ставиться в календар: дата початку; якщо вже почався — сьогодні
