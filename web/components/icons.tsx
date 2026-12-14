@@ -1,6 +1,7 @@
 import {
   Archive,
   GraduationCap,
+  Sprout,
   HeartHandshake,
   Snowflake,
   Star,
@@ -24,6 +25,7 @@ import {
 // Назви іконок зберігаються в БД (menu_items.icon) — тут їхня відповідність компонентам
 const ICONS: Record<string, LucideIcon> = {
   'layout-dashboard': LayoutDashboard,
+  sprout: Sprout,
   users: Users,
   briefcase: Briefcase,
   kanban: SquareKanban,

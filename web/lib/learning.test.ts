@@ -1,0 +1,64 @@
+import { describe, expect, it } from 'vitest';
+import { calendarDay, eventDates, isPast, pickNewEvents, priceLabel, taskBody, urlKey } from '@/lib/learning';
+
+describe('urlKey', () => {
+  it('ignores scheme, www, case and trailing slash', () => {
+    expect(urlKey('https://www.Example.org/HR/')).toBe('example.org/hr');
+    expect(urlKey('http://example.org/hr')).toBe('example.org/hr');
+  });
+});
+
+describe('pickNewEvents', () => {
+  const today = '2026-12-14';
+  const base = { title: 'HR Forum', url: 'https://hr.test/forum', format: 'online', region: 'ua', start_date: '2027-01-20' };
+  it('keeps valid future events and maps fields', () => {
+    const [e] = pickNewEvents([{ ...base, provider: 'HR Club', price: '', end_date: '2027-01-21' }], [], today);
+    expect(e).toMatchObject({ title: 'HR Forum', provider: 'HR Club', starts_on: '2027-01-20', ends_on: '2027-01-21', price: null });
+  });
+  it('drops past, broken and duplicate events', () => {
+    const out = pickNewEvents(
+      [
+        { ...base, start_date: '2026-12-01' },
+        { ...base, url: 'not a link' },
+        { ...base, url: 'https://www.hr.test/forum/' },
+        { ...base, url: 'https://other.test/x', title: 'hr forum' },
+        { ...base, url: 'https://new.test/a', title: 'Курс', start_date: 'скоро', format: 'weird', region: 'mars' },
+        { ...base, url: 'https://new.test/a', title: 'Курс копія' },
+      ],
+      [{ title: 'HR Forum', url: 'https://hr.test/forum', starts_on: '2027-01-20' }],
+      today,
+    );
+    expect(out).toHaveLength(1);
+    expect(out[0]).toMatchObject({ title: 'Курс', starts_on: null, format: 'online', region: 'ua' });
+  });
+  it('keeps a running course that ends later', () => {
+    expect(pickNewEvents([{ ...base, start_date: '2026-12-01', end_date: '2027-02-01' }], [], today)).toHaveLength(1);
+  });
+  it('drops end date before start', () => {
+    expect(pickNewEvents([{ ...base, end_date: '2027-01-01' }], [], today)[0].ends_on).toBeNull();
+  });
+});
+
+describe('formatting', () => {
+  it('formats dates', () => {
+    expect(eventDates({ starts_on: '2027-01-12', ends_on: null, dates_text: null })).toBe('12 січня 2027 р.');
+    expect(eventDates({ starts_on: '2027-01-12', ends_on: '2027-01-14', dates_text: null })).toBe('12–14 січня 2027 р.');
+    expect(eventDates({ starts_on: '2027-01-30', ends_on: '2027-02-02', dates_text: null })).toBe('30 січня – 2 лютого 2027 р.');
+    expect(eventDates({ starts_on: null, ends_on: null, dates_text: 'у власному темпі' })).toBe('у власному темпі');
+  });
+  it('past, price, calendar day', () => {
+    expect(isPast({ starts_on: '2026-12-01', ends_on: null }, '2026-12-14')).toBe(true);
+    expect(isPast({ starts_on: '2026-12-01', ends_on: '2026-12-20' }, '2026-12-14')).toBe(false);
+    expect(isPast({ starts_on: null, ends_on: null }, '2026-12-14')).toBe(false);
+    expect(priceLabel({ price: null, is_free: true })).toBe('Безкоштовно');
+    expect(priceLabel({ price: null, is_free: null })).toBe('Уточнюйте');
+    expect(calendarDay({ starts_on: '2026-12-01', ends_on: '2026-12-20' }, '2026-12-14')).toBe('2026-12-14');
+    expect(calendarDay({ starts_on: '2027-01-12', ends_on: null }, '2026-12-14')).toBe('2027-01-12');
+    expect(calendarDay({ starts_on: null, ends_on: null }, '2026-12-14')).toBeNull();
+  });
+  it('task text has title, provider, dates and link', () => {
+    expect(
+      taskBody({ title: 'HR Forum', provider: 'HR Club', starts_on: '2027-01-12', ends_on: null, dates_text: null, format: 'offline', city: 'Київ', url: 'https://hr.test' }),
+    ).toBe('Навчання: HR Forum (HR Club) — 12 січня 2027 р., офлайн, Київ. https://hr.test');
+  });
+});

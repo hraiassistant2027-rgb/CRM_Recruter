@@ -33,6 +33,7 @@ const SITE_MAP = `CRM sections (paths) and what is done there:
 - "/pipeline" Воронка рекрутингу: all recruiter pipelines, stage chips, candidate quick view with notes.
 - "/tasks" Мої задачі (personal tasks, reminders); "/calendar" Календар (interviews, meetings, task calendar).
 - "/talent-pool" Перспективні кандидати; "/cold-base" Холодна база; "/students" Студенти; "/resume-bank" Банк резюме (Google Drive folder search).
+- "/learning" Розвиток і комунікації: table of HR/recruiting events, trainings, conferences (checkbox = put into my calendar), "Шукати зараз", add an event manually.
 - "/adaptation" Онбординг (30/60/90-day surveys); "/inbox" Комунікації (Gmail threads); "/templates" Шаблони листів; "/recruiters" Рекрутери; "/reports" Звіти, "/reports/analytics" Аналітика.
 - "/settings" Налаштування (users, roles, dictionaries, pipeline stages, job boards); "/builder" Конструктор CRM; "/profile" Мій профіль (Google connection, push notifications, KIRA memory).`;
 

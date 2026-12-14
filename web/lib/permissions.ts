@@ -43,6 +43,7 @@ export const SYSTEM_ROUTES: Record<string, string> = {
   talent_pool: '/talent-pool',
   cold_base: '/cold-base',
   adaptation: '/adaptation',
+  learning: '/learning',
   students: '/students',
   vacancies: '/vacancies',
   pipeline: '/pipeline',
