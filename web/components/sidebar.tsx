@@ -6,6 +6,7 @@ import { Check, ChevronsLeft, ChevronsRight, ChevronsUpDown, Menu, X } from 'luc
 import type { ReactNode } from 'react';
 import { MenuIcon } from '@/components/icons';
 import type { MenuLink } from '@/lib/permissions';
+import type { NavEntry } from '@/lib/menu-groups';
 import { switchHref, type WorkspaceCode } from '@/lib/workspace';
 
 type Ws = { code: WorkspaceCode; name: string; icon: string };
@@ -68,12 +69,13 @@ function isActive(pathname: string, href: string) {
   return href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(`${href}/`);
 }
 
-function Nav({ items, onNavigate, mini = false }: { items: MenuLink[]; onNavigate?: () => void; mini?: boolean }) {
+function Nav({ items, onNavigate, mini = false }: { items: NavEntry[]; onNavigate?: () => void; mini?: boolean }) {
   const pathname = usePathname();
   return (
     <nav aria-label="Головне меню" className="space-y-1">
       {items.map((item) => {
-        const active = isActive(pathname, item.href);
+        // Група підсвічується і на своїй сторінці, і в будь-якому своєму підрозділі
+        const active = isActive(pathname, item.href) || item.match.some((h) => isActive(pathname, h));
         return (
           <Link
             key={item.id}
@@ -145,12 +147,14 @@ function BottomTabs({ items, onMore, moreOpen }: { items: MenuLink[]; onMore: ()
 
 export function Sidebar({
   items,
+  nav,
   workspace,
   workspaces,
   collapsed: initial = false,
   drawerFooter,
 }: {
   items: MenuLink[];
+  nav: NavEntry[];
   workspace: Ws;
   workspaces: Ws[];
   collapsed?: boolean;
@@ -173,7 +177,7 @@ export function Sidebar({
             <WorkspaceLogo workspace={workspace} workspaces={workspaces} mini={mini} />
           </div>
           <div className={`min-h-0 flex-1 ${mini ? '' : 'overflow-y-auto'}`}>
-            <Nav items={items} mini={mini} />
+            <Nav items={nav} mini={mini} />
           </div>
           <button
             type="button"
@@ -210,7 +214,7 @@ export function Sidebar({
                   <X className="h-5 w-5" />
                 </button>
               </div>
-              <Nav items={items} onNavigate={() => setOpen(false)} />
+              <Nav items={nav} onNavigate={() => setOpen(false)} />
               <div className="md:hidden">{drawerFooter}</div>
             </div>
             <button type="button" aria-label="Закрити меню" className="flex-1 bg-black/30" onClick={() => setOpen(false)} />
