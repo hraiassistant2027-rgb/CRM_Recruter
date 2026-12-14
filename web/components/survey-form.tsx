@@ -7,12 +7,17 @@ export function SurveyForm({
   questions,
   submit,
   doneText,
+  askName = false,
+  nameLabel = 'Ваше ім’я та прізвище',
 }: {
   questions: AQuestion[];
-  submit: (answers: Answers) => Promise<{ ok?: string; error?: string }>;
+  submit: (answers: Answers, name: string) => Promise<{ ok?: string; error?: string }>;
   doneText: string;
+  askName?: boolean;
+  nameLabel?: string;
 }) {
   const [answers, setAnswers] = useState<Answers>({});
+  const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
   const [busy, start] = useTransition();
@@ -26,18 +31,34 @@ export function SurveyForm({
       onSubmit={(e) => {
         e.preventDefault();
         start(async () => {
-          const r = await submit(answers);
+          const r = await submit(answers, name);
           if (r.error) setError(r.error);
           else setDone(true);
         });
       }}
     >
+      {askName && (
+        <div className="rounded-3xl bg-white p-5 shadow-card">
+          <label htmlFor="respondent-name" className="mb-3 block font-semibold">
+            {nameLabel}
+            <span className="text-danger"> *</span>
+          </label>
+          <input
+            id="respondent-name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            maxLength={200}
+            autoComplete="name"
+            className="w-full rounded-xl border border-field-line bg-field px-3 py-2.5 text-sm focus:border-accent-strong focus:bg-white focus:outline-none focus:ring-4 focus:ring-accent/15"
+          />
+        </div>
+      )}
       {questions.map((q, i) => (
         <fieldset key={q.id} className="rounded-3xl bg-white p-5 shadow-card">
           <legend className="sr-only">{q.text}</legend>
           <p className="mb-3 font-semibold">
             {i + 1}. {q.text}
-            {q.kind !== 'text' && <span className="text-danger"> *</span>}
+            {(q.required ?? q.kind !== 'text') && <span className="text-danger"> *</span>}
           </p>
           {q.kind === 'scale' && (
             <div className="flex flex-wrap items-center gap-2">
