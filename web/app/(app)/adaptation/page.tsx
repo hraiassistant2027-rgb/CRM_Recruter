@@ -7,8 +7,12 @@ import { appUrl } from '@/lib/env';
 import { Badge, Card, PageHeader } from '@/components/ui';
 import { formatDate } from '@/lib/candidates';
 import { questionAverages, roundLabel, roundStats, ROUNDS, surveyScore, type AQuestion, type Answers, type QuestionStat, type Round } from '@/lib/adaptation';
+import { ChoiceChart, fmt, ScaleChart, TextAnswers, Tile } from '@/components/survey-charts';
 import { CANDIDATE_MAIL_BLOCKED } from '@/lib/candidate-mail';
 import { CopyLink, QuestionsEditor } from './client';
+import { DeleteResponse, FormControls } from './forms/client';
+import { dailyCounts, FORM_STATUS, FORM_TEMPLATES, formSummary, type FormResponse, type OnboardingForm } from '@/lib/onboarding-forms';
+import { ClipboardList, Plus } from 'lucide-react';
 
 export const metadata: Metadata = { title: 'Онбординг' };
 
@@ -35,99 +39,6 @@ const STATUS: Record<string, { label: string; tone: 'neutral' | 'ok' | 'warn' | 
   completed: { label: 'заповнено', tone: 'ok' },
   cancelled: { label: 'скасовано', tone: 'neutral' },
 };
-const fmt = (n: number | null) => (n == null ? '—' : n.toFixed(1).replace('.', ','));
-
-function Tile({ label, value, note }: { label: string; value: string; note?: string }) {
-  return (
-    <div className="rounded-2xl bg-white p-4 shadow-card">
-      <p className="text-xs font-semibold text-ink-soft">{label}</p>
-      <p className="mt-1 text-3xl font-bold tabular-nums">{value}</p>
-      {note && <p className="mt-1 text-[11px] text-ink-soft">{note}</p>}
-    </div>
-  );
-}
-
-const SCALE_NOTE = ['зовсім ні', 'скоріше ні', 'частково', 'скоріше так', 'повністю так'];
-
-// Оцінка 1–5: стовпчики розподілу + середня і порівняння з іншими анкетами
-function ScaleChart({ st, compare, round }: { st: Extract<QuestionStat, { kind: 'scale' }>; compare?: { avg1: number | null; avg2: number | null; avg3: number | null }; round: Round }) {
-  const max = Math.max(1, ...st.counts);
-  return (
-    <Card className="flex flex-col">
-      <h3 className="text-sm font-semibold">{st.text}</h3>
-      <div className="mt-3 flex items-end gap-5">
-        <div className="shrink-0">
-          <p className="text-4xl font-bold tabular-nums tracking-tight">{fmt(st.avg)}</p>
-          <p className="text-xs text-ink-soft">середня з 5 · {st.n} відп.</p>
-        </div>
-        <div className="flex h-28 flex-1 items-end gap-2" role="img" aria-label={`Розподіл оцінок: ${st.counts.map((c, i) => `${i + 1} — ${c}`).join(', ')}`}>
-          {st.counts.map((c, i) => (
-            <div key={i} className="flex h-full flex-1 flex-col items-center justify-end gap-1" title={`Оцінка ${i + 1} (${SCALE_NOTE[i]}): ${c}`}>
-              <span className="text-[11px] font-semibold tabular-nums">{c || ''}</span>
-              <span
-                className="w-full rounded-t-lg"
-                style={{ height: `${c ? Math.max(6, (c / max) * 100) : 2}%`, background: 'var(--chart-1)', opacity: 0.35 + i * 0.16 }}
-              />
-              <span className="text-[11px] text-ink-soft">{i + 1}</span>
-            </div>
-          ))}
-        </div>
-      </div>
-      {compare && (
-        <div className="mt-auto flex flex-wrap gap-2 pt-3 text-[11px]">
-          {ROUNDS.map((r) => {
-            const v = r === 1 ? compare.avg1 : r === 2 ? compare.avg2 : compare.avg3;
-            return (
-              <span key={r} className={`rounded-full px-2 py-0.5 ${r === round ? 'bg-accent-soft font-semibold text-accent-strong' : 'bg-panel text-ink-soft'}`}>
-                {roundLabel(r)}: {fmt(v)}
-              </span>
-            );
-          })}
-        </div>
-      )}
-    </Card>
-  );
-}
-
-// Варіанти / так-ні: кільцева діаграма з легендою
-function ChoiceChart({ st }: { st: Extract<QuestionStat, { kind: 'choice' | 'yesno' }> }) {
-  const total = st.items.reduce((a, b) => a + b.count, 0) || 1;
-  const r = 46;
-  const c = 2 * Math.PI * r;
-  let acc = 0;
-  const color = (i: number) => (st.kind === 'yesno' ? (i === 0 ? 'var(--chart-1)' : 'var(--chart-2)') : `var(--chart-${(i % 8) + 1})`);
-  return (
-    <Card>
-      <h3 className="text-sm font-semibold">{st.text}</h3>
-      <div className="mt-3 flex flex-wrap items-center gap-5">
-        <svg viewBox="0 0 120 120" className="h-32 w-32 shrink-0 -rotate-90" role="img" aria-label={st.items.map((it) => `${it.name}: ${it.count}`).join(', ')}>
-          <circle cx="60" cy="60" r={r} fill="none" stroke="var(--color-panel)" strokeWidth="20" />
-          {st.items.map((it, i) => {
-            const len = (it.count / total) * c;
-            const el = it.count ? (
-              <circle key={it.name} cx="60" cy="60" r={r} fill="none" stroke={color(i)} strokeWidth="20" strokeDasharray={`${Math.max(0, len - (st.items.filter((x) => x.count).length > 1 ? 2 : 0))} ${c}`} strokeDashoffset={-acc}>
-                <title>{`${it.name}: ${it.count}`}</title>
-              </circle>
-            ) : null;
-            acc += len;
-            return el;
-          })}
-        </svg>
-        <ul className="min-w-36 flex-1 space-y-1.5 text-sm">
-          {st.items.map((it, i) => (
-            <li key={it.name} className="flex items-center gap-2">
-              <span className="h-3 w-3 shrink-0 rounded-full border-2" style={{ borderColor: color(i) }} aria-hidden />
-              <span className="flex-1">{it.name}</span>
-              <b className="tabular-nums">{it.count}</b>
-              <span className="w-10 text-right text-xs text-ink-soft tabular-nums">{Math.round((it.count / total) * 100)}%</span>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </Card>
-  );
-}
-
 export default async function AdaptationPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const session = await requirePermission('applications.read');
   const sp = await searchParams;
@@ -145,6 +56,19 @@ export default async function AdaptationPage({ searchParams }: { searchParams: P
   const surveys = (data ?? []) as unknown as Survey[];
   const canFill = can(session.permissions, 'applications.update');
   const canSettings = can(session.permissions, 'settings.manage');
+
+  // Власні опитувальники (конструктор): бачать ті, хто веде кандидатів
+  const [{ data: formRows }, { data: respRows }] = canFill
+    ? await Promise.all([
+        supabase.from('onboarding_forms').select('id, title, description, questions, status, anonymous, token, created_at, updated_at').order('created_at', { ascending: false }).limit(200),
+        supabase.from('onboarding_form_responses').select('id, form_id, respondent_name, questions, answers, filled_by, created_at').order('created_at', { ascending: false }).limit(5000),
+      ])
+    : [{ data: [] }, { data: [] }];
+  const forms = (formRows ?? []) as OnboardingForm[];
+  const responses = (respRows ?? []) as FormResponse[];
+  const respByForm = new Map<string, FormResponse[]>();
+  for (const r of responses) respByForm.set(r.form_id, [...(respByForm.get(r.form_id) ?? []), r]);
+  const formLink = (f: OnboardingForm) => `${appUrl()}/survey/f/${f.token}`;
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Kyiv' }).format(new Date());
 
   // Працівники: усі три анкети в одному рядку
@@ -203,8 +127,10 @@ export default async function AdaptationPage({ searchParams }: { searchParams: P
   const tabs: [string, string][] = [
     ['people', 'Працівники'],
     ...ROUNDS.map((r): [string, string] => [`r${r}`, `Анкетування ${roundLabel(r)}`]),
+    ...(canFill ? [['forms', `Опитувальники${forms.length ? ` · ${forms.length}` : ''}`] as [string, string]] : []),
     ...(canSettings ? [['questions', 'Питання анкети'] as [string, string]] : []),
   ];
+  const openForm = tab.startsWith('f-') ? forms.find((f) => f.id === tab.slice(2)) ?? null : null;
   const round = (/^r[123]$/.test(tab) ? Number(tab.slice(1)) : null) as Round | null;
 
   return (
@@ -248,9 +174,70 @@ export default async function AdaptationPage({ searchParams }: { searchParams: P
         })}
       </div>
 
+      {/* Власні опитувальники колег — плитки з результатами */}
+      {canFill && (
+        <section className="mb-5" aria-labelledby="own-forms">
+          <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+            <h2 id="own-forms" className="text-sm font-bold uppercase tracking-wide text-ink-soft">Власні опитувальники</h2>
+            <Link href="/adaptation?tab=forms" className="text-xs text-ink-soft underline hover:text-ink">усі опитувальники і шаблони</Link>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {forms
+              .filter((f) => f.status !== 'draft')
+              .slice(0, 7)
+              .map((f) => {
+                const rs = respByForm.get(f.id) ?? [];
+                const sm = formSummary(rs);
+                const days = dailyCounts(rs);
+                const peak = Math.max(1, ...days);
+                const pct = sm.avg != null ? (sm.avg / 5) * 100 : 0;
+                const C = 2 * Math.PI * 22;
+                return (
+                  <Link
+                    key={f.id}
+                    href={`/adaptation?tab=f-${f.id}`}
+                    className={`glass flex flex-col gap-3 rounded-3xl bg-white p-5 shadow-card transition hover:-translate-y-0.5 ${openForm?.id === f.id ? 'ring-2 ring-accent' : ''}`}
+                  >
+                    <div className="flex items-start gap-3">
+                      <svg viewBox="0 0 56 56" className="h-14 w-14 shrink-0 -rotate-90" role="img" aria-label={sm.avg != null ? `Середня оцінка ${fmt(sm.avg)} з 5` : 'Ще немає оцінок'}>
+                        <circle cx="28" cy="28" r="22" fill="none" stroke="var(--color-panel)" strokeWidth="6" />
+                        <circle cx="28" cy="28" r="22" fill="none" stroke="var(--chart-2)" strokeWidth="6" strokeLinecap="round" strokeDasharray={`${(C * pct) / 100} ${C}`} />
+                        <text x="28" y="28" transform="rotate(90 28 28)" textAnchor="middle" dominantBaseline="central" className="fill-current text-[13px] font-bold">
+                          {sm.avg != null ? fmt(sm.avg) : '—'}
+                        </text>
+                      </svg>
+                      <div className="min-w-0">
+                        <p className="line-clamp-2 font-bold leading-snug tracking-tight">{f.title}</p>
+                        <p className="mt-0.5 text-xs text-ink-soft">
+                          {sm.count} відп.{sm.week ? <span className="text-ok"> · +{sm.week} за тиждень</span> : null}
+                          {f.status === 'closed' ? ' · завершено' : ''}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex h-8 items-end gap-0.5" role="img" aria-label={`Відповіді за 14 днів: ${days.join(', ')}`}>
+                      {days.map((d, i) => (
+                        <span key={i} className="flex-1 rounded-sm" style={{ height: `${d ? Math.max(15, (d / peak) * 100) : 6}%`, background: d ? 'var(--chart-2)' : 'var(--color-panel)' }} />
+                      ))}
+                    </div>
+                  </Link>
+                );
+              })}
+            <Link
+              href="/adaptation?tab=forms"
+              className="flex min-h-32 flex-col items-center justify-center gap-2 rounded-3xl border-2 border-dashed border-line p-5 text-center text-sm font-semibold text-ink-soft transition hover:-translate-y-0.5 hover:border-accent hover:text-ink"
+            >
+              <span className="grid h-10 w-10 place-items-center rounded-full bg-accent-soft text-accent-strong">
+                <Plus className="h-5 w-5" aria-hidden />
+              </span>
+              Створити опитувальник
+            </Link>
+          </div>
+        </section>
+      )}
+
       <nav className="mb-4 inline-flex flex-wrap rounded-2xl bg-white p-1 shadow-card">
         {tabs.map(([k, l]) => (
-          <Link key={k} href={`/adaptation?tab=${k}`} className={`rounded-xl px-4 py-2 text-sm font-semibold ${tab === k ? 'bg-accent text-on-accent' : 'text-ink-soft hover:bg-panel'}`}>
+          <Link key={k} href={`/adaptation?tab=${k}`} className={`rounded-xl px-4 py-2 text-sm font-semibold ${tab === k || (k === 'forms' && openForm) ? 'bg-accent text-on-accent' : 'text-ink-soft hover:bg-panel'}`}>
             {l}
           </Link>
         ))}
@@ -337,6 +324,162 @@ export default async function AdaptationPage({ searchParams }: { searchParams: P
                 </ul>
               </Card>
             ))}
+          </div>
+        );
+      })()}
+
+      {tab === 'forms' && canFill && (
+        <div className="space-y-5">
+          <Card>
+            <h2 className="text-lg font-bold">Створити опитувальник</h2>
+            <p className="mb-4 text-xs text-ink-soft">Почніть з чистого аркуша або з готового шаблону — усі питання можна змінити.</p>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+              <Link href="/adaptation/forms/new" className="flex flex-col gap-2 rounded-2xl bg-accent p-4 text-on-accent shadow-card transition hover:-translate-y-0.5">
+                <Plus className="h-6 w-6" aria-hidden />
+                <span className="font-bold">З чистого аркуша</span>
+                <span className="text-xs opacity-80">власні питання</span>
+              </Link>
+              {FORM_TEMPLATES.map((t) => (
+                <Link key={t.key} href={`/adaptation/forms/new?template=${t.key}`} className="flex flex-col gap-2 rounded-2xl bg-panel p-4 shadow-card transition hover:-translate-y-0.5">
+                  <ClipboardList className="h-6 w-6 text-accent-strong" aria-hidden />
+                  <span className="font-bold leading-snug">{t.title}</span>
+                  <span className="text-xs text-ink-soft">шаблон · {t.questions.length} питань</span>
+                </Link>
+              ))}
+            </div>
+          </Card>
+          <Card className="overflow-x-auto p-0">
+            <table className="w-full min-w-[860px] text-sm">
+              <thead className="border-b border-line bg-surface text-left text-xs uppercase tracking-wide text-ink-soft">
+                <tr>
+                  <th className="px-4 py-3 font-medium">Опитувальник</th>
+                  <th className="px-3 py-3 font-medium">Стан</th>
+                  <th className="px-3 py-3 font-medium">Відповіді</th>
+                  <th className="px-3 py-3 font-medium">Оцінка</th>
+                  <th className="px-3 py-3 font-medium">Дії</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {forms.length === 0 && (
+                  <tr>
+                    <td colSpan={5} className="px-4 py-10 text-center text-ink-soft">Опитувальників ще немає — створіть перший вище.</td>
+                  </tr>
+                )}
+                {forms.map((f) => {
+                  const sm = formSummary(respByForm.get(f.id) ?? []);
+                  const st = FORM_STATUS[f.status];
+                  return (
+                    <tr key={f.id} className="align-top">
+                      <td className="px-4 py-3">
+                        <Link href={`/adaptation?tab=f-${f.id}`} className="font-semibold hover:underline">{f.title}</Link>
+                        <span className="block text-xs text-ink-soft">
+                          {f.questions.length} питань{f.anonymous ? ' · анонімне' : ''} · створено {formatDate(f.created_at)}
+                        </span>
+                      </td>
+                      <td className="px-3 py-3"><Badge tone={st.tone}>{st.label}</Badge></td>
+                      <td className="px-3 py-3 tabular-nums">
+                        <b>{sm.count}</b>
+                        {sm.last && <span className="block text-[11px] text-ink-soft">остання {formatDate(sm.last)}</span>}
+                      </td>
+                      <td className="px-3 py-3 tabular-nums">{sm.avg != null ? `${fmt(sm.avg)} / 5` : '—'}</td>
+                      <td className="space-y-2 px-3 py-3">
+                        <div className="flex flex-wrap items-center gap-3 text-xs">
+                          <Link href={`/adaptation/forms/${f.id}`} className="text-accent-strong underline">редагувати</Link>
+                          {f.status === 'active' && <CopyLink url={formLink(f)} />}
+                          {f.status === 'active' && <Link href={`/adaptation/forms/${f.id}/fill`} className="text-accent-strong underline">заповнити за колегу</Link>}
+                        </div>
+                        <FormControls id={f.id} status={f.status} title={f.title} responses={sm.count} />
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </Card>
+        </div>
+      )}
+
+      {openForm && (() => {
+        const f = openForm;
+        const rs = respByForm.get(f.id) ?? [];
+        const sm = formSummary(rs);
+        const qstats = roundStats(rs.map((r) => ({ round: 0, questions: r.questions, answers: r.answers, who: f.anonymous ? '' : (r.respondent_name ?? ''), at: r.created_at })));
+        const charts = qstats.filter((q): q is Exclude<QuestionStat, { kind: 'text' }> => q.kind !== 'text');
+        const texts = qstats.filter((q): q is Extract<QuestionStat, { kind: 'text' }> => q.kind === 'text');
+        const st = FORM_STATUS[f.status];
+        return (
+          <div className="space-y-5">
+            <Card className="flex flex-wrap items-start justify-between gap-4">
+              <div className="min-w-0 max-w-2xl">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-xl font-bold tracking-tight">{f.title}</h2>
+                  <Badge tone={st.tone}>{st.label}</Badge>
+                  {f.anonymous && <Badge>анонімне</Badge>}
+                </div>
+                {f.description && <p className="mt-1 whitespace-pre-wrap text-sm text-ink-soft">{f.description}</p>}
+                <div className="mt-3 flex flex-wrap items-center gap-3 text-xs">
+                  <Link href={`/adaptation/forms/${f.id}`} className="text-accent-strong underline">редагувати питання</Link>
+                  {f.status === 'active' && <CopyLink url={formLink(f)} />}
+                  {f.status === 'active' && <Link href={`/adaptation/forms/${f.id}/fill`} className="text-accent-strong underline">заповнити за колегу</Link>}
+                </div>
+              </div>
+              <FormControls id={f.id} status={f.status} title={f.title} responses={sm.count} />
+            </Card>
+            {f.status === 'draft' && (
+              <p className="rounded-2xl bg-warn-soft px-4 py-3 text-sm text-warn">Це чернетка — посилання запрацює, коли ви натиснете «Запустити».</p>
+            )}
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <Tile label="Відповідей" value={String(sm.count)} note={sm.week ? `+${sm.week} за останній тиждень` : undefined} />
+              <Tile label="Середня оцінка" value={fmt(sm.avg)} note="з 5 балів, по всіх питаннях-оцінках" />
+              <Tile label="Питань" value={String(f.questions.length)} />
+              <Tile label="Остання відповідь" value={sm.last ? formatDate(sm.last) : '—'} />
+            </div>
+            {rs.length === 0 ? (
+              <Card>
+                <p className="text-sm text-ink-soft">
+                  Відповідей ще немає. Скопіюйте посилання і надішліть колегам у месенджер або пошту — графіки з’являться після перших відповідей.
+                </p>
+              </Card>
+            ) : (
+              <>
+                {charts.length > 0 && (
+                  <div className="grid gap-5 md:grid-cols-2">
+                    {charts.map((q) => (q.kind === 'scale' ? <ScaleChart key={q.text} st={q} /> : <ChoiceChart key={q.text} st={q} />))}
+                  </div>
+                )}
+                {texts.map((q) => (
+                  <TextAnswers key={q.text} st={q} />
+                ))}
+                <Card className="overflow-x-auto p-0">
+                  <h3 className="px-4 pt-4 text-sm font-semibold">Хто відповів</h3>
+                  <table className="mt-2 w-full min-w-[560px] text-sm">
+                    <thead className="border-y border-line bg-surface text-left text-xs uppercase tracking-wide text-ink-soft">
+                      <tr>
+                        <th className="px-4 py-2 font-medium">{f.anonymous ? 'Відповідь' : 'Колега'}</th>
+                        <th className="px-3 py-2 font-medium">Дата</th>
+                        <th className="px-3 py-2 font-medium">Оцінка</th>
+                        <th className="px-3 py-2 font-medium">Як заповнено</th>
+                        <th className="px-3 py-2" />
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-line">
+                      {rs.map((r, i) => {
+                        const score = surveyScore({ round: 0, questions: r.questions, answers: r.answers });
+                        return (
+                          <tr key={r.id}>
+                            <td className="px-4 py-2">{f.anonymous ? `Анонімна відповідь №${rs.length - i}` : (r.respondent_name ?? '—')}</td>
+                            <td className="px-3 py-2 text-xs">{formatDate(r.created_at)}</td>
+                            <td className="px-3 py-2 tabular-nums">{score != null ? `${fmt(score)} / 5` : '—'}</td>
+                            <td className="px-3 py-2 text-xs text-ink-soft">{r.filled_by === 'hr' ? 'заповнив HR' : 'за посиланням'}</td>
+                            <td className="px-3 py-2 text-right"><DeleteResponse id={r.id} /></td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </Card>
+              </>
+            )}
           </div>
         );
       })()}

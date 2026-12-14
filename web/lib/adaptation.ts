@@ -1,6 +1,7 @@
 // Анкети адаптації: типи і підрахунок результатів (без серверних залежностей — використовується і в браузері)
 
-export type AQuestion = { id: string; round: number; sort_order: number; text: string; kind: 'scale' | 'text' | 'choice' | 'yesno'; options: string[] };
+// required: для власних опитувальників (конструктор). Не задано — оцінки/варіанти обов’язкові, текст ні.
+export type AQuestion = { id: string; round: number; sort_order: number; text: string; kind: 'scale' | 'text' | 'choice' | 'yesno'; options: string[]; required?: boolean };
 export type Answers = Record<string, string | number>;
 
 export const KIND_LABELS: Record<AQuestion['kind'], string> = {
@@ -26,17 +27,18 @@ export function cleanAnswers(questions: AQuestion[], raw: Record<string, unknown
   const missing: string[] = [];
   for (const q of questions) {
     const v = raw[q.id];
+    const required = q.required ?? q.kind !== 'text';
+    let value: string | number | null = null;
     if (q.kind === 'scale') {
       const n = Number(v);
-      if (Number.isInteger(n) && n >= 1 && n <= 5) answers[q.id] = n;
-      else missing.push(q.text);
+      if (v !== '' && v != null && Number.isInteger(n) && n >= 1 && n <= 5) value = n;
     } else if (q.kind === 'yesno') {
-      if (v === 'yes' || v === 'no') answers[q.id] = v;
-      else missing.push(q.text);
+      if (v === 'yes' || v === 'no') value = v;
     } else if (q.kind === 'choice') {
-      if (typeof v === 'string' && q.options.includes(v)) answers[q.id] = v;
-      else missing.push(q.text);
-    } else if (typeof v === 'string' && v.trim()) answers[q.id] = v.trim().slice(0, 3000);
+      if (typeof v === 'string' && q.options.includes(v)) value = v;
+    } else if (typeof v === 'string' && v.trim()) value = v.trim().slice(0, 3000);
+    if (value != null) answers[q.id] = value;
+    else if (required) missing.push(q.text);
   }
   return { answers, missing };
 }
