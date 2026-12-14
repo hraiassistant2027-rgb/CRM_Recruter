@@ -12,6 +12,7 @@ import { CalendarDay } from '@/components/calendar-day';
 import { TaskWeek } from '@/components/task-week';
 import { BrowserNotifyButton } from '@/components/task-reminders';
 import { TASK_COLUMNS, type Task } from '@/lib/tasks';
+import { LearningWeek } from '@/components/learning-week';
 
 export const metadata: Metadata = { title: 'Календар' };
 
@@ -136,6 +137,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
             <span>Натисніть на задачу, щоб змінити її.</span>
           </div>
         </Card>
+        <LearningWeek supabase={supabase} week={week} userId={session.userId} team={false} />
         <TaskWeek week={week} today={today} tasks={(taskRows ?? []) as Task[]} />
       </>
     );
@@ -226,6 +228,8 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
             ))}
         </div>
       </Card>
+
+      <LearningWeek supabase={supabase} week={week} userId={session.userId} team={all} />
 
       <div className="mb-4 max-md:hidden">
         <DayListButton days={dayLists} defaultDate={today} />
