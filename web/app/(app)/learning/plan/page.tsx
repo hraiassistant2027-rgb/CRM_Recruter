@@ -53,15 +53,16 @@ export default async function LearningPlanPage({ searchParams }: { searchParams:
   const names = new Map<string, string[]>();
   for (const p of rows) names.set(p.event_id, [...(names.get(p.event_id) ?? []), p.full_name]);
   const ids = [...names.keys()];
-  const { data: evData } = ids.length ? await supabase.from('learning_events').select(LEARNING_COLUMNS).in('id', ids) : { data: [] };
-  const all = ((evData ?? []) as LearningEvent[]).filter((e) => !kind || e.kind === kind).sort((a, b) => (a.starts_on ?? '9999').localeCompare(b.starts_on ?? '9999') || a.title.localeCompare(b.title));
+  const { data: evData } = ids.length ? await supabase.from('learning_events').select(`${LEARNING_COLUMNS}, universities(short_name, name)`).in('id', ids) : { data: [] };
+  type Row = LearningEvent & { universities: { short_name: string | null; name: string } | null };
+  const all = ((evData ?? []) as unknown as Row[]).filter((e) => !kind || e.kind === kind).sort((a, b) => (a.starts_on ?? '9999').localeCompare(b.starts_on ?? '9999') || a.title.localeCompare(b.title));
   const last = new Date(Date.UTC(Number(months[5].slice(0, 4)), Number(months[5].slice(5, 7)), 0)).toISOString().slice(0, 10);
   const dated = all.filter((e) => e.starts_on && (e.ends_on ?? e.starts_on) >= months[0] && e.starts_on <= last);
   const undated = all.filter((e) => !e.starts_on);
   const color = new Map(dated.map((e, i) => [e.id, PLAN_COLORS[i % PLAN_COLORS.length]]));
   const upcoming = dated.filter((e) => (e.ends_on ?? e.starts_on)! >= today);
 
-  const EventLine = ({ e }: { e: LearningEvent }) => (
+  const EventLine = ({ e }: { e: Row }) => (
     <li className="flex items-start gap-2">
       <span className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: color.get(e.id) ?? '#adb5bd' }} aria-hidden />
       <div className="min-w-0">
@@ -69,7 +70,7 @@ export default async function LearningPlanPage({ searchParams }: { searchParams:
           {e.title}
         </Link>
         <p className="text-xs text-ink-soft">
-          {eventDates(e)} · {KIND_INFO[e.kind].task}
+          {eventDates(e)} · {e.universities ? `Вуз: ${e.universities.short_name || e.universities.name}` : KIND_INFO[e.kind].task}
           {who === 'team' && names.get(e.id) ? ` · ${names.get(e.id)!.join(', ')}` : ''}
         </p>
       </div>
@@ -83,7 +84,7 @@ export default async function LearningPlanPage({ searchParams }: { searchParams:
       </Link>
       <PageHeader
         title="План на пів року"
-        description="Заходи і курси, відмічені галочками в «Навчанні» та «Кар’єрних заходах». Натисніть на назву, щоб відкрити картку, виправити дані чи додати матеріали."
+        description="Усе, що відмічено галочками: навчання, кар’єрні заходи і дні кар’єри у вузах. Ці ж заходи видно смугою над «Календарем». Натисніть на назву, щоб відкрити картку, виправити дані чи додати матеріали."
       />
 
       <div className="flex flex-wrap items-center gap-3">
@@ -103,7 +104,7 @@ export default async function LearningPlanPage({ searchParams }: { searchParams:
             Навчання
           </Chip>
           <Chip active={kind === 'career'} href={href({ kind: 'career' })}>
-            Кар’єрні заходи
+            Кар’єрні заходи і вузи
           </Chip>
         </nav>
         <Badge tone="ok">У плані: {dated.length}</Badge>
