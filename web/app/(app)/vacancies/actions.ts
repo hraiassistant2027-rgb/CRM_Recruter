@@ -18,7 +18,7 @@ export type VacancyFormState = FormState & { fieldErrors?: Record<string, string
 const VACANCY_FIELDS = [
   'title', 'site_id', 'department_id', 'hiring_manager_name', 'hiring_manager_id', 'recruiter_id', 'headcount',
   'salary_min', 'salary_max', 'salary_currency', 'priority', 'status', 'category', 'opened_at', 'requirements',
-  'legal_entity_id', 'project_id', 'work_place', 'request_type', 'difficulty_class', 'planned_close_days', 'request_adjusted_at', 'report_note',
+  'legal_entity_id', 'project_id', 'work_place', 'request_type', 'difficulty_class', 'planned_close_days', 'request_adjusted_at', 'report_note', 'client_emails',
 ] as const;
 
 function readVacancy(formData: FormData) {

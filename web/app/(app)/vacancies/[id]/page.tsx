@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { Files, Pencil, Upload } from 'lucide-react';
+import { Files, Paperclip, Pencil, Send, Upload } from 'lucide-react';
 import { BulkResumeUpload } from '@/components/bulk-resume-upload';
 import { CandidateForm } from '../../candidates/candidate-form';
 import { requirePermission } from '@/lib/auth';
@@ -22,6 +22,8 @@ import { loadBoard } from '../load';
 import { loadAdData } from '../../ad-costs/load';
 import { money, statsMap, vacancyCosts } from '@/lib/ad-costs';
 import { kyivToday } from '@/lib/vacancy-report';
+import { loadClientReport } from '@/lib/client-report-load';
+import { ClientReportComposer } from '@/components/client-report-composer';
 
 export const metadata: Metadata = { title: 'Вакансія' };
 
@@ -55,7 +57,7 @@ export default async function VacancyPage({
     supabase.from('profiles').select('id, full_name'),
     loadFields(supabase, 'vacancies').then((f) => fieldsForCategory(f, v.category)),
   ]);
-  const { data: gAccount } = await supabase.from('email_accounts').select('status').eq('user_id', session.userId).maybeSingle();
+  const { data: gAccount } = await supabase.from('email_accounts').select('status, google_email').eq('user_id', session.userId).maybeSingle();
   const googleReady = gAccount?.status === 'active';
   const userName = new Map(((users ?? []) as { id: string; full_name: string }[]).map((u) => [u.id, u.full_name]));
   const p = session.permissions;
@@ -74,6 +76,15 @@ export default async function VacancyPage({
   const { data: sources } = showNewForm || showBulk
     ? await supabase.from('sources').select('id, name').eq('is_active', true).order('sort_order')
     : { data: [] };
+  // «Звіт замовнику»: підсумок воронки + резюме вкладенням з Gmail рекрутера
+  const canReport = !!board && can(p, 'email.send') && board.cards.length > 0;
+  const showReport = canReport && one('report') === '1';
+  const [report, { data: me }] = showReport
+    ? await Promise.all([
+        loadClientReport(supabase, v),
+        supabase.from('profiles').select('full_name, phone').eq('id', session.userId).maybeSingle(),
+      ])
+    : [null, { data: null }];
   const manager = (v.hiring_manager_id && userName.get(v.hiring_manager_id)) || v.hiring_manager_name;
   // Витрати на пошук цієї вакансії (публікації на сайтах і в газетах)
   const ad = can(p, 'ad_costs.read')
@@ -93,6 +104,14 @@ export default async function VacancyPage({
             <Link href="/vacancies" className="px-2 py-2 text-sm text-ink-soft underline">
               ← До вакансій
             </Link>
+            {canReport && (
+              <Link
+                href={showReport ? `/vacancies/${id}` : `/vacancies/${id}?report=1#client-report`}
+                className="inline-flex items-center gap-2 rounded-xl bg-accent px-5 py-2.5 text-sm font-medium text-on-accent hover:bg-accent-strong"
+              >
+                <Send className="h-4 w-4" aria-hidden /> Звіт замовнику
+              </Link>
+            )}
             {canEdit && (
               <Link href={`/vacancies/${id}/edit`} className="inline-flex items-center gap-2 rounded-xl border border-line bg-white px-5 py-2.5 text-sm hover:bg-surface">
                 <Pencil className="h-4 w-4" aria-hidden /> Редагувати
@@ -132,6 +151,7 @@ export default async function VacancyPage({
           <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm md:gap-x-6">
             <div><dt className="text-ink-soft">Рекрутер</dt><dd>{(v.recruiter_id && userName.get(v.recruiter_id)) || '—'}</dd></div>
             <div><dt className="text-ink-soft">Керівник-замовник</dt><dd>{manager || '—'}</dd></div>
+            {v.client_emails && <div><dt className="text-ink-soft">Email замовника</dt><dd className="break-all">{v.client_emails}</dd></div>}
             <div><dt className="text-ink-soft">Кількість місць</dt><dd>{v.headcount}</dd></div>
             <div><dt className="text-ink-soft">Зарплата</dt><dd>{salaryRange(v.salary_min, v.salary_max, v.salary_currency)}</dd></div>
             <div><dt className="text-ink-soft">Відкрита</dt><dd>{formatDate(v.opened_at)}</dd></div>
@@ -188,6 +208,63 @@ export default async function VacancyPage({
           </Card>
         )}
       </div>
+
+      {showReport && report && (
+        <Card className="mb-6">
+          <div id="client-report" className="scroll-mt-4">
+            <div className="mb-4 flex items-start justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-bold tracking-tight">Звіт замовнику</h2>
+                <p className="text-sm text-ink-soft">CRM складає лист з воронки: скільки прозвонено, відмови з причинами і хто запрошений на зустріч. Резюме відібраних кандидатів ідуть вкладенням.</p>
+              </div>
+              <Link href={`/vacancies/${id}`} className="text-sm text-ink-soft underline">
+                Закрити
+              </Link>
+            </div>
+            {googleReady ? (
+              <ClientReportComposer
+                vacancyId={v.id}
+                vacancyTitle={v.title}
+                dateLabel={kyivToday().split('-').reverse().join('.')}
+                fromEmail={gAccount?.google_email ?? ''}
+                stats={report.stats}
+                candidates={report.candidates}
+                defaultTo={report.defaultTo}
+                savedTo={v.client_emails ?? ''}
+                recruiterName={(me as { full_name: string | null } | null)?.full_name ?? ''}
+                recruiterPhone={(me as { phone: string | null } | null)?.phone ?? ''}
+              />
+            ) : (
+              <Alert kind="info">
+                Щоб надсилати звіти зі своєї пошти, підключіть Gmail у{' '}
+                <Link href="/profile" className="underline">
+                  профілі
+                </Link>
+                .
+              </Alert>
+            )}
+            {report.sent.length > 0 && (
+              <div className="mt-6 border-t border-line pt-4">
+                <h3 className="mb-2 font-semibold">Надіслані звіти</h3>
+                <ul className="space-y-2 text-sm">
+                  {report.sent.map((m) => (
+                    <li key={m.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <span className="text-ink-soft">{formatDate(m.sent_at ?? m.created_at, true)}</span>
+                      <span className="break-all">{m.to_emails.join(', ')}</span>
+                      {m.attachments.length > 0 && (
+                        <span className="inline-flex items-center gap-1 text-ink-soft">
+                          <Paperclip className="h-3.5 w-3.5" aria-hidden /> {m.attachments.length}
+                        </span>
+                      )}
+                      {m.status === 'failed' && <Badge tone="danger">не надіслано</Badge>}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        </Card>
+      )}
 
       {showBulk && (
         <Card className="mb-6">

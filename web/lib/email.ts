@@ -79,8 +79,32 @@ function wrap76(b64: string): string {
 }
 
 // Лист у форматі RFC 2822 (текст + HTML), закодований для Gmail API
-export function buildRawEmail(input: { fromEmail: string; fromName?: string; to: string; subject: string; text: string; html: string }): string {
-  const boundary = `crm_${Math.random().toString(36).slice(2)}`;
+const EMAIL_RE = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
+
+// «a@b.ua, c@d.ua; e@f.ua» -> правильні адреси (без повторів) і помилкові
+export function parseAddressList(raw: string): { list: string[]; bad: string[] } {
+  const parts = raw
+    .split(/[,;\s]+/)
+    .map((a) => a.trim().replace(/^<|>$/g, ''))
+    .filter(Boolean);
+  const list = [...new Set(parts.map((a) => a.toLowerCase()))];
+  return { list: list.filter((a) => EMAIL_RE.test(a)), bad: list.filter((a) => !EMAIL_RE.test(a)) };
+}
+
+export type EmailAttachment = { name: string; type: string; data: Uint8Array };
+
+// Лист у форматі MIME (текст + HTML, за потреби — вкладення файлами)
+export function buildMimeEmail(input: {
+  fromEmail: string;
+  fromName?: string;
+  to: string;
+  subject: string;
+  text: string;
+  html: string;
+  attachments?: EmailAttachment[];
+}): string {
+  const rnd = () => `crm_${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`;
+  const boundary = rnd();
   const from = input.fromName ? `${encodeHeader(input.fromName.replace(/["\r\n]/g, ''))} <${input.fromEmail}>` : input.fromEmail;
   // Кілька адрес — через кому; кожну очищаємо окремо (захист від підміни заголовків)
   const to = input.to
@@ -88,13 +112,7 @@ export function buildRawEmail(input: { fromEmail: string; fromName?: string; to:
     .map((a) => a.replace(/[\r\n;<>"]/g, '').trim())
     .filter(Boolean)
     .join(', ');
-  const lines = [
-    `From: ${from}`,
-    `To: ${to}`,
-    `Subject: ${encodeHeader(input.subject.replace(/[\r\n]+/g, ' '))}`,
-    'MIME-Version: 1.0',
-    `Content-Type: multipart/alternative; boundary="${boundary}"`,
-    '',
+  const body = [
     `--${boundary}`,
     'Content-Type: text/plain; charset="UTF-8"',
     'Content-Transfer-Encoding: base64',
@@ -106,9 +124,31 @@ export function buildRawEmail(input: { fromEmail: string; fromName?: string; to:
     '',
     wrap76(Buffer.from(`<!doctype html><html><body>${input.html}</body></html>`, 'utf8').toString('base64')),
     `--${boundary}--`,
-    '',
   ];
-  return Buffer.from(lines.join('\r\n'), 'utf8').toString('base64url');
+  const head = [`From: ${from}`, `To: ${to}`, `Subject: ${encodeHeader(input.subject.replace(/[\r\n]+/g, ' '))}`, 'MIME-Version: 1.0'];
+  const files = input.attachments ?? [];
+  if (!files.length) return [...head, `Content-Type: multipart/alternative; boundary="${boundary}"`, '', ...body, ''].join('\r\n');
+
+  const mixed = rnd();
+  const lines = [...head, `Content-Type: multipart/mixed; boundary="${mixed}"`, '', `--${mixed}`, `Content-Type: multipart/alternative; boundary="${boundary}"`, '', ...body];
+  for (const f of files) {
+    const name = f.name.replace(/["\r\n\\]/g, '_');
+    const type = /^[a-z]+\/[a-z0-9.+-]+$/i.test(f.type) ? f.type : 'application/octet-stream';
+    lines.push(
+      `--${mixed}`,
+      `Content-Type: ${type}; name="${encodeHeader(name)}"`,
+      'Content-Transfer-Encoding: base64',
+      `Content-Disposition: attachment; filename="${encodeHeader(name)}"; filename*=UTF-8''${encodeURIComponent(name)}`,
+      '',
+      wrap76(Buffer.from(f.data).toString('base64')),
+    );
+  }
+  lines.push(`--${mixed}--`, '');
+  return lines.join('\r\n');
+}
+
+export function buildRawEmail(input: { fromEmail: string; fromName?: string; to: string; subject: string; text: string; html: string }): string {
+  return Buffer.from(buildMimeEmail(input), 'utf8').toString('base64url');
 }
 
 // ---------------------------------------------------------------------

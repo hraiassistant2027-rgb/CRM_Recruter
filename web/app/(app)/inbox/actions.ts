@@ -16,6 +16,7 @@ import {
   firstNameOf,
   headerOf,
   htmlToText,
+  parseAddressList,
   stripQuoted,
   textToHtml,
   type TemplateVars,
@@ -336,19 +337,8 @@ export async function syncRecentEmails(): Promise<FormState> {
 // ---------------------------------------------------------------------
 // Лист на будь-яку адресу (кнопка «Новий лист» у «Комунікаціях»)
 // ---------------------------------------------------------------------
-const EMAIL_RE = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
-
-function parseAddresses(raw: string): { list: string[]; bad: string[] } {
-  const parts = raw
-    .split(/[,;\s]+/)
-    .map((a) => a.trim().replace(/^<|>$/g, ''))
-    .filter(Boolean);
-  const list = [...new Set(parts.map((a) => a.toLowerCase()))];
-  return { list: list.filter((a) => EMAIL_RE.test(a)), bad: list.filter((a) => !EMAIL_RE.test(a)) };
-}
-
 export async function sendFreeEmail(input: { to: string; subject: string; body: string }): Promise<FormState> {
-  const { list: to, bad } = parseAddresses(input.to ?? '');
+  const { list: to, bad } = parseAddressList(input.to ?? '');
   if (bad.length) return { error: `Невірна адреса: ${bad.slice(0, 3).join(', ')}` };
   if (!to.length) return { error: 'Вкажіть адресу отримувача' };
   if (to.length > 20) return { error: 'Не більше 20 адрес в одному листі' };

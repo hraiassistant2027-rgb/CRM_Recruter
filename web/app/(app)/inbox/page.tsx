@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Mail, MailOpen, PenLine } from 'lucide-react';
+import { Mail, MailOpen, Paperclip, PenLine } from 'lucide-react';
 import { requirePermission } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { Badge, Card, PageHeader } from '@/components/ui';
@@ -14,6 +14,9 @@ export const metadata: Metadata = { title: 'Комунікації' };
 type Msg = {
   id: string;
   candidate_id: string | null;
+  vacancy_id: string | null;
+  client_report: boolean;
+  attachments: unknown[] | null;
   to_emails: string[] | null;
   direction: 'in' | 'out';
   subject: string | null;
@@ -31,7 +34,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
   const supabase = await createClient();
   let q = supabase
     .from('email_messages')
-    .select('id, candidate_id, to_emails, direction, subject, snippet, status, sent_at, received_at, created_at')
+    .select('id, candidate_id, vacancy_id, client_report, attachments, to_emails, direction, subject, snippet, status, sent_at, received_at, created_at')
     .order('created_at', { ascending: false })
     .limit(100);
   if (only === 'in') q = q.eq('direction', 'in');
@@ -44,6 +47,9 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
   const ids = [...new Set(messages.map((m) => m.candidate_id).filter((x): x is string => !!x))];
   const { data: candidates } = ids.length ? await supabase.from('candidates').select('id, full_name').in('id', ids) : { data: [] };
   const nameOf = new Map(((candidates ?? []) as { id: string; full_name: string }[]).map((c) => [c.id, c.full_name]));
+  const vIds = [...new Set(messages.map((m) => m.vacancy_id).filter((x): x is string => !!x))];
+  const { data: vacancies } = vIds.length ? await supabase.from('vacancies').select('id, title').in('id', vIds) : { data: [] };
+  const vacancyOf = new Map(((vacancies ?? []) as { id: string; title: string }[]).map((v) => [v.id, v.title]));
   const ready = account?.status === 'active';
   const canSend = can(session.permissions, 'email.send');
 
@@ -121,7 +127,17 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
                   </>
                 ) : (
                   <span className="min-w-0 break-all">
-                    лист на <span className="font-medium text-ink">{(m.to_emails ?? []).join(', ') || '—'}</span>
+                    {m.client_report ? 'звіт замовнику' : 'лист'} на <span className="font-medium text-ink">{(m.to_emails ?? []).join(', ') || '—'}</span>
+                  </span>
+                )}
+                {m.vacancy_id && vacancyOf.has(m.vacancy_id) && (
+                  <Link href={`/vacancies/${m.vacancy_id}`} className="hover:underline">
+                    · {vacancyOf.get(m.vacancy_id)}
+                  </Link>
+                )}
+                {(m.attachments?.length ?? 0) > 0 && (
+                  <span className="inline-flex items-center gap-1">
+                    <Paperclip className="h-3.5 w-3.5" aria-hidden /> {m.attachments!.length}
                   </span>
                 )}
                 <span>· {formatDate(m.sent_at ?? m.received_at ?? m.created_at, true)}</span>
