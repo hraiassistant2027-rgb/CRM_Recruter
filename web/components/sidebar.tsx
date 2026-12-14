@@ -16,7 +16,9 @@ type Ws = { code: WorkspaceCode; name: string; icon: string };
 function WorkspaceLogo({ workspace, workspaces, mini = false }: { workspace: Ws; workspaces: Ws[]; mini?: boolean }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
-  const section = `/${pathname.split('/')[1] ?? ''}`;
+  // Розділ, у якому залишитися після перемикання простору (для сторінок груп меню — сама група)
+  const parts = pathname.split('/');
+  const section = parts[1] === 'sections' && parts[2] ? `/sections/${parts[2]}` : `/${parts[1] ?? ''}`;
   const logo = (
     <>
       {/* eslint-disable-next-line @next/next/no-img-element */}

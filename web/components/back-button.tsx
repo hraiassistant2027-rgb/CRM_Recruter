@@ -13,7 +13,9 @@ export function BackButton() {
     visits.current += 1;
   }, [pathname]);
   if (pathname === '/') return null;
-  const parent = pathname.split('/').slice(0, -1).join('/') || '/';
+  const up = pathname.split('/').slice(0, -1).join('/');
+  // /sections без групи — не сторінка, тож зі сторінки групи «Назад» веде на головну
+  const parent = !up || up === '/sections' ? '/' : up;
   return (
     <button
       type="button"
