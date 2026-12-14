@@ -95,3 +95,35 @@ describe('materials', () => {
     expect(eventDates({ starts_on: null, ends_on: null, dates_text: null, published_on: '2026-12-10' })).toBe('опубліковано 10 грудня 2026 р.');
   });
 });
+
+describe('plan and materials', async () => {
+  const { planMonths, monthCells, coversDay, inMonth, materialMime, storageName, fileSizeLabel } = await import('./learning');
+  it('planMonths crosses the year', () => {
+    expect(planMonths('2026-12-14')).toEqual(['2026-12-01', '2027-01-01', '2027-02-01', '2027-03-01', '2027-04-01', '2027-05-01']);
+  });
+  it('monthCells starts on Monday', () => {
+    const c = monthCells('2027-02-01'); // 1 лютого 2027 — понеділок
+    expect(c[0]).toBe('2027-02-01');
+    expect(c.length).toBe(28);
+    const d = monthCells('2026-12-01'); // вівторок
+    expect(d[0]).toBeNull();
+    expect(d[1]).toBe('2026-12-01');
+    expect(d.at(-1)).toBe('2026-12-31');
+  });
+  it('coversDay and inMonth', () => {
+    const e = { starts_on: '2027-01-30', ends_on: '2027-02-02' };
+    expect(coversDay(e, '2027-02-01')).toBe(true);
+    expect(coversDay(e, '2027-02-03')).toBe(false);
+    expect(inMonth(e, '2027-01-01')).toBe(true);
+    expect(inMonth(e, '2027-02-01')).toBe(true);
+    expect(inMonth(e, '2027-03-01')).toBe(false);
+    expect(inMonth({ starts_on: null, ends_on: null }, '2027-03-01')).toBe(false);
+  });
+  it('materials helpers', () => {
+    expect(materialMime('Звіт.PPTX')).toContain('presentationml');
+    expect(materialMime('virus.exe')).toBeNull();
+    expect(storageName('Презентація курсу.pdf')).toBe('file.pdf');
+    expect(storageName('Slides v2 (final).pdf')).toBe('Slides_v2_final.pdf');
+    expect(fileSizeLabel(1536 * 1024)).toBe('1,5 МБ');
+  });
+});

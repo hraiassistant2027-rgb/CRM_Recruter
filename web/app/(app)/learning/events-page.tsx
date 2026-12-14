@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { after } from 'next/server';
-import { ExternalLink, Sparkles } from 'lucide-react';
+import { CalendarRange, ExternalLink, Paperclip, Pencil, Sparkles } from 'lucide-react';
 import { requireSession } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -77,6 +77,27 @@ function EventLink({ e, uniName, className = '' }: { e: LearningEvent; uniName: 
   return <span className="text-ink-soft">—</span>;
 }
 
+function EditLink({ id }: { id: string }) {
+  return (
+    <Link
+      href={`/learning/item/${id}`}
+      title="Редагувати і додати матеріали"
+      aria-label="Редагувати і додати матеріали"
+      className="inline-grid rounded-lg p-1.5 align-middle text-ink-soft transition hover:bg-panel hover:text-ink"
+    >
+      <Pencil className="h-4 w-4" aria-hidden />
+    </Link>
+  );
+}
+
+function MatBadge({ n }: { n: number }) {
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full bg-panel px-2 py-0.5 text-xs font-semibold text-ink-soft" title="Матеріали до курсу">
+      <Paperclip className="h-3 w-3" aria-hidden /> {n}
+    </span>
+  );
+}
+
 function Chip({ active, href: to, children }: { active: boolean; href: string; children: React.ReactNode }) {
   return (
     <Link
@@ -102,7 +123,7 @@ export async function EventsPage({ kind, searchParams }: { kind: LearningKind; s
   const seenAt = (await cookies()).get(seenCookie)?.value ?? '';
 
   const supabase = await createClient();
-  const [{ data: evData, error }, { data: markData }, { data: statusData }, { data: uniData }, { data: digestData }] = await Promise.all([
+  const [{ data: evData, error }, { data: markData }, { data: statusData }, { data: uniData }, { data: digestData }, { data: matData }] = await Promise.all([
     supabase
       .from('learning_events')
       .select(LEARNING_COLUMNS)
@@ -114,6 +135,7 @@ export async function EventsPage({ kind, searchParams }: { kind: LearningKind; s
     supabase.rpc('learning_scan_status'),
     kind === 'career' ? supabase.from('universities').select('id, name, short_name').order('name') : Promise.resolve({ data: [] }),
     supabase.from('learning_digests').select('id, body, items, created_at').eq('kind', kind).order('created_at', { ascending: false }).limit(6),
+    supabase.from('learning_materials').select('event_id').limit(5000),
   ]);
   // Адреса сайту для виклику автопошуку з бази за розкладом
   after(async () => {
@@ -131,6 +153,8 @@ export async function EventsPage({ kind, searchParams }: { kind: LearningKind; s
   const isNew = (e: LearningEvent) => !seenAt || e.found_at > seenAt;
 
   const digests = (digestData ?? []) as Digest[];
+  const matCount = new Map<string, number>();
+  for (const m of (matData ?? []) as { event_id: string }[]) matCount.set(m.event_id, (matCount.get(m.event_id) ?? 0) + 1);
   const byFilters = events.filter(
     (e) =>
       (!region || e.region === region) &&
@@ -154,7 +178,18 @@ export async function EventsPage({ kind, searchParams }: { kind: LearningKind; s
     <div className="page-in space-y-5">
       <SeenMarker name={seenCookie} now={new Date().toISOString()} />
       <RefreshWhileRunning running={!!scan?.running} />
-      <PageHeader title={info.title} description={info.description} actions={<ScanButton running={!!scan?.running} />} />
+      <PageHeader title={info.title} description={info.description} actions={
+          <div className="flex flex-wrap gap-2">
+            <Link
+              href={kind === 'career' ? '/learning/plan?kind=career' : '/learning/plan'}
+              className="inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-on-accent shadow-sm transition hover:-translate-y-0.5"
+            >
+              <CalendarRange className="h-4 w-4" aria-hidden /> План на пів року
+            </Link>
+            <ScanButton running={!!scan?.running} />
+          </div>
+        }
+      />
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-soft">
         <span className="inline-flex items-center gap-1.5">
@@ -265,10 +300,13 @@ export async function EventsPage({ kind, searchParams }: { kind: LearningKind; s
                     <EventCheck id={e.id} picked={picked} title={e.title} />
                     <div className="min-w-0 flex-1 space-y-1.5">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="font-semibold text-ink">{e.title}</span>
+                        <Link href={`/learning/item/${e.id}`} className="font-semibold text-ink hover:text-accent-strong hover:underline">
+                          {e.title}
+                        </Link>
                         {tab === 'upcoming' && isNew(e) && <Badge tone="ok">Нове</Badge>}
                       </div>
                       <div className="flex flex-wrap gap-1.5">
+                        {matCount.get(e.id) && <MatBadge n={matCount.get(e.id)!} />}
                         {kind === 'training' && <Badge tone={isMaterial(e.item_type) ? 'warn' : 'neutral'}>{ITEM_TYPE_LABELS[e.item_type]}</Badge>}
                         {e.topic && <Badge>{e.topic}</Badge>}
                       </div>
@@ -289,6 +327,7 @@ export async function EventsPage({ kind, searchParams }: { kind: LearningKind; s
                       <div className="flex items-center justify-between gap-2">
                         <EventLink e={e} uniName={uniName} className="text-sm" />
                         <span>
+                          <EditLink id={e.id} />
                           <HideButton id={e.id} hidden={marks.get(e.id) === 'hidden'} />
                           {e.origin === 'manual' && e.created_by === session.userId && <DeleteEventButton id={e.id} />}
                         </span>
@@ -311,7 +350,7 @@ export async function EventsPage({ kind, searchParams }: { kind: LearningKind; s
                     <th className={th}>{kind === 'training' ? 'Зміст і практична цінність' : 'Опис'}</th>
                     <th className={th}>Вартість</th>
                     <th className={th}>Посилання</th>
-                    <th className={`${th} w-20`}>
+                    <th className={`${th} w-28`}>
                       <span className="sr-only">Дії</span>
                     </th>
                   </tr>
@@ -327,7 +366,10 @@ export async function EventsPage({ kind, searchParams }: { kind: LearningKind; s
                         </td>
                         <td className={`${td} min-w-[240px]`}>
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="font-semibold text-ink">{e.title}</span>
+                            <Link href={`/learning/item/${e.id}`} className="font-semibold text-ink hover:text-accent-strong hover:underline" title="Відкрити картку: редагування і матеріали">
+                              {e.title}
+                            </Link>
+                            {matCount.get(e.id) && <MatBadge n={matCount.get(e.id)!} />}
                             {tab === 'upcoming' && isNew(e) && <Badge tone="ok">Нове</Badge>}
                           </div>
                           <div className="mt-1 flex flex-wrap gap-1.5">
@@ -370,6 +412,7 @@ export async function EventsPage({ kind, searchParams }: { kind: LearningKind; s
                           <EventLink e={e} uniName={uniName} />
                         </td>
                         <td className={`${td} whitespace-nowrap text-right`}>
+                          <EditLink id={e.id} />
                           <HideButton id={e.id} hidden={marks.get(e.id) === 'hidden'} />
                           {mineManual && <DeleteEventButton id={e.id} />}
                         </td>
