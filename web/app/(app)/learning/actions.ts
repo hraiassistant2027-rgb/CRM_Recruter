@@ -10,12 +10,15 @@ import { translateError } from '@/lib/errors';
 import { todayKyiv } from '@/lib/time';
 import { computeRemindAt } from '@/lib/tasks';
 import { appUrl } from '@/lib/env';
-import { LEARNING_COLUMNS, calendarDay, eventDates, foundEventSchema, taskBody, type LearningEvent } from '@/lib/learning';
+import { LEARNING_COLUMNS, matchUniversity, calendarDay, eventDates, foundEventSchema, taskBody, type LearningEvent } from '@/lib/learning';
 import { learningConfigured, runLearningScan } from '@/lib/learning-scan';
 import type { FormState } from '@/lib/form-state';
+import { ImportError, eventFromLink } from '@/lib/link-import';
 
 function refresh() {
   revalidatePath('/learning');
+  revalidatePath('/career-events');
+  revalidatePath('/universities', 'layout');
   revalidatePath('/tasks');
   revalidatePath('/calendar');
   revalidatePath('/');
@@ -111,24 +114,43 @@ const manualSchema = z.object({
   format: z.enum(['online', 'offline', 'hybrid']),
   city: z.string().trim().max(100),
   price: z.string().trim().max(100),
-  url: z
-    .string()
-    .trim()
-    .regex(/^https?:\/\/[^\s]+$/, 'Посилання має починатися з https://')
-    .max(1000),
+  url: z.union([
+    z.literal(''),
+    z
+      .string()
+      .trim()
+      .regex(/^https?:\/\/[^\s]+$/, 'Посилання має починатися з https://')
+      .max(1000),
+  ]),
   region: z.enum(['ua', 'intl']),
   topic: z.string().trim().max(100),
+  kind: z.enum(['training', 'career']),
+  university_id: z.union([z.literal(''), uuidSchema]),
 });
 
 // Додати захід вручну (бачить уся команда)
 export async function addLearningEvent(_prev: FormState, formData: FormData): Promise<FormState> {
   const session = await requireSession();
-  const parsed = manualSchema.safeParse(Object.fromEntries(['title', 'provider', 'start_date', 'end_date', 'dates_text', 'format', 'city', 'price', 'url', 'region', 'topic'].map((k) => [k, formData.get(k) ?? ''])));
+  const parsed = manualSchema.safeParse(
+    Object.fromEntries(
+      ['title', 'provider', 'start_date', 'end_date', 'dates_text', 'format', 'city', 'price', 'url', 'region', 'topic', 'kind', 'university_id'].map((k) => [k, formData.get(k) ?? '']),
+    ),
+  );
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? 'Перевірте дані' };
-  if (parsed.data.start_date && parsed.data.end_date && parsed.data.end_date < parsed.data.start_date) return { error: 'Дата завершення раніше за початок' };
-  const e = foundEventSchema.parse({ ...parsed.data, is_free: /безкошт|free/i.test(parsed.data.price) || null });
+  const d = parsed.data;
+  if (d.start_date && d.end_date && d.end_date < d.start_date) return { error: 'Дата завершення раніше за початок' };
+  if (!d.url && d.kind !== 'career') return { error: 'Додайте посилання на захід' };
+  // Схема автопошуку вимагає посилання; для заходу вузу без нього підставляємо заглушку і прибираємо її
+  const { university: _u, ...e } = foundEventSchema.parse({ ...d, url: d.url || 'https://x', is_free: /безкошт|free/i.test(d.price) || null });
   const supabase = await createClient();
-  const { error } = await supabase.from('learning_events').insert({ ...e, origin: 'manual', created_by: session.userId });
+  const { error } = await supabase.from('learning_events').insert({
+    ...e,
+    url: d.url || null,
+    kind: d.kind,
+    university_id: d.kind === 'career' && d.university_id ? d.university_id : null,
+    origin: 'manual',
+    created_by: session.userId,
+  });
   if (error) return { error: error.code === '23505' ? 'Такий захід уже є в списку' : translateError(error) };
   refresh();
   return { ok: 'Захід додано' };
@@ -158,4 +180,35 @@ export async function scanLearningNow(): Promise<FormState> {
   if (!data) return { error: 'Пошук уже йде або був менше години тому. Спробуйте трохи згодом.' };
   after(() => runLearningScan().then(() => revalidatePath('/learning')));
   return { ok: 'Пошук запущено. Нові заходи з’являться за кілька хвилин — я надішлю сповіщення.' };
+}
+
+const linkSchema = z.object({
+  url: z.string().trim().regex(/^https?:\/\/[^\s]+$/, 'Вставте посилання, що починається з https://').max(1000),
+  kind: z.enum(['training', 'career']),
+  university_id: z.union([z.literal(''), uuidSchema]),
+});
+
+// «Додати за посиланням»: AI читає сторінку заходу і сам заповнює всі колонки
+export async function addEventFromLink(_prev: FormState, formData: FormData): Promise<FormState> {
+  const session = await requireSession();
+  const parsed = linkSchema.safeParse({ url: formData.get('url') ?? '', kind: formData.get('kind') ?? 'training', university_id: formData.get('university_id') ?? '' });
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? 'Невірне посилання' };
+  const { url, kind } = parsed.data;
+  let ev;
+  try {
+    ev = await eventFromLink(url, kind);
+  } catch (e) {
+    return { error: e instanceof ImportError ? e.message : 'Не вдалося прочитати сторінку.' };
+  }
+  const supabase = await createClient();
+  let universityId: string | null = parsed.data.university_id || null;
+  if (kind === 'career' && !universityId) {
+    const { data: unis } = await supabase.from('universities').select('id, name, short_name').limit(500);
+    universityId = matchUniversity(ev.university ?? [ev.title, ev.provider].filter(Boolean).join(' '), (unis ?? []) as { id: string; name: string; short_name: string | null }[]);
+  }
+  const { university: _u, ...row } = ev;
+  const { error } = await supabase.from('learning_events').insert({ ...row, kind, university_id: kind === 'career' ? universityId : null, origin: 'manual', created_by: session.userId });
+  if (error) return { error: error.code === '23505' ? 'Такий захід уже є в списку' : translateError(error) };
+  refresh();
+  return { ok: `Додано: ${ev.title} — ${eventDates({ starts_on: ev.starts_on, ends_on: ev.ends_on, dates_text: ev.dates_text })}` };
 }

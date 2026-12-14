@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { calendarDay, eventDates, isPast, pickNewEvents, priceLabel, taskBody, urlKey } from '@/lib/learning';
+import { calendarDay, eventDates, isPast, matchUniversity, pickNewEvents, priceLabel, taskBody, urlKey } from '@/lib/learning';
 
 describe('urlKey', () => {
   it('ignores scheme, www, case and trailing slash', () => {
@@ -60,5 +60,18 @@ describe('formatting', () => {
     expect(
       taskBody({ title: 'HR Forum', provider: 'HR Club', starts_on: '2027-01-12', ends_on: null, dates_text: null, format: 'offline', city: 'Київ', url: 'https://hr.test' }),
     ).toBe('Навчання: HR Forum (HR Club) — 12 січня 2027 р., офлайн, Київ. https://hr.test');
+  });
+});
+
+describe('matchUniversity', () => {
+  const unis = [
+    { id: 'a', name: 'Київський національний університет будівництва і архітектури', short_name: 'КНУБА' },
+    { id: 'b', name: 'Національний авіаційний університет', short_name: 'НАУ' },
+  ];
+  it('finds by abbreviation as a whole word or by full name', () => {
+    expect(matchUniversity('День кар’єри КНУБА 2027', unis)).toBe('a');
+    expect(matchUniversity('Ярмарок у Національний авіаційний університет', unis)).toBe('b');
+    expect(matchUniversity('НАУКОВА конференція', unis)).toBeNull();
+    expect(matchUniversity(null, unis)).toBeNull();
   });
 });
