@@ -1,8 +1,9 @@
 import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { requireSession } from '@/lib/auth';
-import { createClient } from '@/lib/supabase/server';
-import { can, visibleMenu, type MenuItemRow } from '@/lib/permissions';
+import { can } from '@/lib/permissions';
+import { loadMenu } from '@/lib/menu-server';
+import { groupedNav } from '@/lib/menu-groups';
 import { Sidebar } from '@/components/sidebar';
 import { SignOutButton } from '@/components/sign-out-button';
 import { redirect } from 'next/navigation';
@@ -29,13 +30,7 @@ export const dynamic = 'force-dynamic';
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const session = await requireSession();
-  const supabase = await createClient();
-  const { data: menuRows } = await supabase
-    .from('menu_items')
-    .select('id, parent_id, name, icon, sort_order, target_type, target_ref, required_permission, admin_only, is_visible')
-    .order('sort_order');
-
-  const menu = visibleMenu((menuRows ?? []) as MenuItemRow[], session.permissions);
+  const menu = await loadMenu(session.permissions);
   const { current, list } = await getWorkspaces();
   // Простір із cookie недоступний цьому користувачу — переходимо в його простір
   if (!current && list.length) redirect(switchHref(list[0].code, '/'));
@@ -53,6 +48,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <VoiceAssistant menu={menu.map((m) => ({ label: m.name, href: m.href }))} />
       <Sidebar
         items={menu}
+        nav={groupedNav(menu)}
         workspace={ws}
         workspaces={list}
         collapsed={navMini}

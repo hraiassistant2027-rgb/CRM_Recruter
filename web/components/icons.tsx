@@ -18,6 +18,9 @@ import {
   UserCheck,
   Users,
   Wallet,
+  Library,
+  Sun,
+  SlidersHorizontal,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -41,6 +44,9 @@ const ICONS: Record<string, LucideIcon> = {
   'heart-handshake': HeartHandshake,
   'graduation-cap': GraduationCap,
   wallet: Wallet,
+  library: Library,
+  sun: Sun,
+  sliders: SlidersHorizontal,
 };
 
 export function MenuIcon({ name, className }: { name: string | null; className?: string }) {
