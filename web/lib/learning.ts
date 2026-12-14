@@ -221,3 +221,100 @@ export function calendarDay(e: Pick<LearningEvent, 'starts_on' | 'ends_on'>, tod
   if (e.starts_on < today && (e.ends_on ?? e.starts_on) >= today) return today;
   return e.starts_on;
 }
+
+// ---- Матеріали до курсів і заходів ----
+export type LearningMaterial = {
+  id: string;
+  event_id: string;
+  title: string;
+  url: string | null;
+  file_path: string | null;
+  file_name: string | null;
+  file_size: number | null;
+  mime_type: string | null;
+  note: string | null;
+  created_by: string | null;
+  created_at: string;
+};
+export const MATERIAL_COLUMNS = 'id, event_id, title, url, file_path, file_name, file_size, mime_type, note, created_by, created_at';
+export const MATERIAL_MAX_BYTES = 20 * 1024 * 1024;
+export const MATERIAL_MIME: Record<string, string> = {
+  pdf: 'application/pdf',
+  doc: 'application/msword',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  xls: 'application/vnd.ms-excel',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  ppt: 'application/vnd.ms-powerpoint',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  txt: 'text/plain',
+  csv: 'text/csv',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+  zip: 'application/zip',
+};
+export const MATERIAL_ACCEPT = Object.keys(MATERIAL_MIME)
+  .map((e) => `.${e}`)
+  .join(',');
+
+// Тип файлу визначаємо за розширенням (браузери по-різному називають тип Office-файлів)
+export function materialMime(fileName: string): string | null {
+  const ext = fileName.toLowerCase().split('.').pop() ?? '';
+  return MATERIAL_MIME[ext] ?? null;
+}
+
+// Безпечне ім'я для сховища: латиниця/цифри, решта — «_», зі збереженням розширення
+export function storageName(fileName: string): string {
+  const ext = (fileName.toLowerCase().split('.').pop() ?? '').replace(/[^a-z0-9]/g, '');
+  const base = fileName
+    .replace(/\.[^.]*$/, '')
+    .normalize('NFKD')
+    .replace(/[^A-Za-z0-9_-]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 60);
+  return `${base || 'file'}${ext ? `.${ext}` : ''}`;
+}
+
+export function fileSizeLabel(bytes: number | null): string {
+  if (!bytes) return '';
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} КБ`;
+  return `${(bytes / 1024 / 1024).toFixed(1).replace('.', ',')} МБ`;
+}
+
+// ---- План на пів року ----
+const addDays = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86400_000).toISOString().slice(0, 10);
+
+// Перші дні місяців плану: поточний і ще count-1 наперед
+export function planMonths(today: string, count = 6): string[] {
+  const [y, m] = today.split('-').map(Number);
+  return Array.from({ length: count }, (_, i) => {
+    const d = new Date(Date.UTC(y, m - 1 + i, 1));
+    return d.toISOString().slice(0, 10);
+  });
+}
+
+// Клітинки календаря місяця (тиждень з понеділка): null — порожні клітинки до 1-го числа
+export function monthCells(monthStart: string): (string | null)[] {
+  const d = new Date(`${monthStart}T00:00:00Z`);
+  const lead = (d.getUTCDay() + 6) % 7;
+  const days = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+  return [...Array<null>(lead).fill(null), ...Array.from({ length: days }, (_, i) => addDays(monthStart, i))];
+}
+
+// Чи йде захід у цей день (від початку до кінця включно)
+export function coversDay(e: Pick<LearningEvent, 'starts_on' | 'ends_on'>, day: string): boolean {
+  if (!e.starts_on) return false;
+  return e.starts_on <= day && day <= (e.ends_on ?? e.starts_on);
+}
+
+// Чи потрапляє захід у місяць (хоч одним днем)
+export function inMonth(e: Pick<LearningEvent, 'starts_on' | 'ends_on'>, monthStart: string): boolean {
+  if (!e.starts_on) return false;
+  const d = new Date(`${monthStart}T00:00:00Z`);
+  const last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).toISOString().slice(0, 10);
+  return e.starts_on <= last && (e.ends_on ?? e.starts_on) >= monthStart;
+}
+
+// Кольори заходів у сітці (по черзі; читаються на світлих і темних темах)
+export const PLAN_COLORS = ['#e8590c', '#1c7ed6', '#2f9e44', '#ae3ec9', '#f08c00', '#0c8599', '#d6336c', '#5c7cfa'];

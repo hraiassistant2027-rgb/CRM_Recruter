@@ -10,7 +10,7 @@ import { translateError } from '@/lib/errors';
 import { todayKyiv } from '@/lib/time';
 import { computeRemindAt } from '@/lib/tasks';
 import { appUrl } from '@/lib/env';
-import { LEARNING_COLUMNS, matchUniversity, calendarDay, eventDates, foundEventSchema, taskBody, type LearningEvent } from '@/lib/learning';
+import { LEARNING_COLUMNS, MATERIAL_MAX_BYTES, materialMime, matchUniversity, calendarDay, eventDates, foundEventSchema, storageName, taskBody, type LearningEvent } from '@/lib/learning';
 import { learningConfigured, runLearningScan } from '@/lib/learning-scan';
 import type { FormState } from '@/lib/form-state';
 import { ImportError, eventFromLink } from '@/lib/link-import';
@@ -132,32 +132,69 @@ const manualSchema = z.object({
   value: z.string().trim().max(1000),
 });
 
+const FORM_FIELDS = ['title', 'provider', 'start_date', 'end_date', 'dates_text', 'format', 'city', 'price', 'url', 'region', 'topic', 'kind', 'university_id', 'summary', 'value', 'published_date'];
+
+// Поля форми заходу → рядок таблиці (спільне для додавання і редагування)
+function parseEventForm(formData: FormData) {
+  const parsed = manualSchema.safeParse(Object.fromEntries(FORM_FIELDS.map((k) => [k, formData.get(k) ?? '']).concat([['item_type', formData.get('item_type') ?? 'event']])));
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? 'Перевірте дані' } as const;
+  const d = parsed.data;
+  if (d.start_date && d.end_date && d.end_date < d.start_date) return { error: 'Дата завершення раніше за початок' } as const;
+  if (!d.url && d.kind !== 'career') return { error: 'Додайте посилання на захід' } as const;
+  // Схема автопошуку вимагає посилання; для заходу вузу без нього підставляємо заглушку і прибираємо її
+  const { university: _u, ...e } = foundEventSchema.parse({ ...d, url: d.url || 'https://x', is_free: /безкошт|free/i.test(d.price) || null });
+  return { row: { ...e, url: d.url || null, kind: d.kind, university_id: d.kind === 'career' && d.university_id ? d.university_id : null } } as const;
+}
+
 // Додати захід вручну (бачить уся команда)
 export async function addLearningEvent(_prev: FormState, formData: FormData): Promise<FormState> {
   const session = await requireSession();
-  const parsed = manualSchema.safeParse(
-    Object.fromEntries(
-      ['title', 'provider', 'start_date', 'end_date', 'dates_text', 'format', 'city', 'price', 'url', 'region', 'topic', 'kind', 'university_id', 'summary', 'value', 'published_date'].map((k) => [k, formData.get(k) ?? '']).concat([['item_type', formData.get('item_type') ?? 'event']]),
-    ),
-  );
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? 'Перевірте дані' };
-  const d = parsed.data;
-  if (d.start_date && d.end_date && d.end_date < d.start_date) return { error: 'Дата завершення раніше за початок' };
-  if (!d.url && d.kind !== 'career') return { error: 'Додайте посилання на захід' };
-  // Схема автопошуку вимагає посилання; для заходу вузу без нього підставляємо заглушку і прибираємо її
-  const { university: _u, ...e } = foundEventSchema.parse({ ...d, url: d.url || 'https://x', is_free: /безкошт|free/i.test(d.price) || null });
+  const p = parseEventForm(formData);
+  if ('error' in p) return { error: p.error };
   const supabase = await createClient();
-  const { error } = await supabase.from('learning_events').insert({
-    ...e,
-    url: d.url || null,
-    kind: d.kind,
-    university_id: d.kind === 'career' && d.university_id ? d.university_id : null,
-    origin: 'manual',
-    created_by: session.userId,
-  });
+  const { error } = await supabase.from('learning_events').insert({ ...p.row, origin: 'manual', created_by: session.userId });
   if (error) return { error: error.code === '23505' ? 'Такий захід уже є в списку' : translateError(error) };
   refresh();
   return { ok: 'Захід додано' };
+}
+
+// Виправити дані заходу чи курсу (будь-хто з команди). Задачі в календарях тих, хто його відмітив, оновлюються.
+export async function updateLearningEvent(_prev: FormState, formData: FormData): Promise<FormState> {
+  await requireSession();
+  const id = uuidSchema.safeParse(formData.get('id'));
+  if (!id.success) return { error: 'Невірний захід' };
+  const p = parseEventForm(formData);
+  if ('error' in p) return { error: p.error };
+  const supabase = await createClient();
+  const { data, error } = await supabase.from('learning_events').update(p.row).eq('id', id.data).select(LEARNING_COLUMNS).maybeSingle<LearningEvent>();
+  if (error) return { error: error.code === '23505' ? 'Захід з таким посиланням уже є в списку' : translateError(error) };
+  if (!data) return { error: 'Захід не знайдено або немає прав на зміну' };
+  await syncTasks(data);
+  refresh();
+  revalidatePath(`/learning/item/${id.data}`);
+  return { ok: 'Зміни збережено' };
+}
+
+// Нова дата / назва заходу → оновити задачі в «Календарі задач» усіх, хто його відмітив
+async function syncTasks(ev: LearningEvent) {
+  const admin = createAdminClient();
+  const { data: marks } = await admin.from('learning_marks').select('task_id').eq('event_id', ev.id).eq('status', 'picked').not('task_id', 'is', null);
+  const ids = ((marks ?? []) as { task_id: string }[]).map((m) => m.task_id);
+  if (!ids.length) return;
+  const day = calendarDay(ev, todayKyiv());
+  const remindAt = computeRemindAt(day, null, day ? 1440 : null);
+  const { error } = await admin
+    .from('recruiter_tasks')
+    .update({
+      body: taskBody(ev),
+      due_date: day,
+      remind_before_min: day ? 1440 : null,
+      remind_at: remindAt?.toISOString() ?? null,
+      reminded_at: remindAt && remindAt.getTime() < Date.now() - 60_000 ? new Date().toISOString() : null,
+    })
+    .in('id', ids)
+    .is('done_at', null);
+  if (error) console.error('learning syncTasks', error.message);
 }
 
 export async function deleteLearningEvent(eventId: string): Promise<FormState> {
@@ -215,4 +252,88 @@ export async function addEventFromLink(_prev: FormState, formData: FormData): Pr
   if (error) return { error: error.code === '23505' ? 'Такий захід уже є в списку' : translateError(error) };
   refresh();
   return { ok: `Додано: ${ev.title} — ${eventDates({ starts_on: ev.starts_on, ends_on: ev.ends_on, dates_text: ev.dates_text })}` };
+}
+
+const materialSchema = z.object({
+  event_id: uuidSchema,
+  title: z.string().trim().max(300),
+  url: z.union([
+    z.literal(''),
+    z
+      .string()
+      .trim()
+      .regex(/^https?:\/\/[^\s]+$/, 'Посилання має починатися з https://')
+      .max(1000),
+  ]),
+  note: z.string().trim().max(1000),
+});
+
+// Додати матеріал до курсу: посилання або файл (до 20 МБ) — бачить уся команда
+export async function addLearningMaterial(_prev: FormState, formData: FormData): Promise<FormState> {
+  const session = await requireSession();
+  const parsed = materialSchema.safeParse({
+    event_id: formData.get('event_id'),
+    title: formData.get('title') ?? '',
+    url: formData.get('url') ?? '',
+    note: formData.get('note') ?? '',
+  });
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? 'Перевірте дані' };
+  const d = parsed.data;
+  const file = formData.get('file');
+  const hasFile = file instanceof File && file.size > 0;
+  if (!hasFile && !d.url) return { error: 'Додайте файл або посилання' };
+  if (hasFile && file.size > MATERIAL_MAX_BYTES) return { error: 'Файл більший за 20 МБ' };
+  const mime = hasFile ? materialMime(file.name) : null;
+  if (hasFile && !mime) return { error: 'Такий тип файлу не підтримується. Можна PDF, Word, Excel, PowerPoint, картинки, TXT, CSV або ZIP.' };
+  const title = d.title || (hasFile ? file.name.replace(/\.[^.]*$/, '') : d.url.replace(/^https?:\/\/(www\.)?/, '').slice(0, 120));
+
+  const supabase = await createClient();
+  const { data: ev } = await supabase.from('learning_events').select('id').eq('id', d.event_id).maybeSingle();
+  if (!ev) return { error: 'Курс не знайдено' };
+
+  let path: string | null = null;
+  const admin = createAdminClient();
+  if (hasFile) {
+    path = `${d.event_id}/${crypto.randomUUID()}-${storageName(file.name)}`;
+    const { error: upErr } = await admin.storage.from('learning').upload(path, Buffer.from(await file.arrayBuffer()), { contentType: mime!, upsert: false });
+    if (upErr) {
+      console.error('learning material upload', upErr.message);
+      return { error: 'Не вдалося зберегти файл. Спробуйте ще раз.' };
+    }
+  }
+  const { error } = await supabase.from('learning_materials').insert({
+    event_id: d.event_id,
+    title: title.slice(0, 300),
+    url: d.url || null,
+    file_path: path,
+    file_name: hasFile ? file.name.slice(0, 300) : null,
+    file_size: hasFile ? file.size : null,
+    mime_type: mime,
+    note: d.note || null,
+    created_by: session.userId,
+  });
+  if (error) {
+    if (path) await admin.storage.from('learning').remove([path]);
+    return { error: translateError(error) };
+  }
+  revalidatePath(`/learning/item/${d.event_id}`);
+  revalidatePath('/learning');
+  revalidatePath('/career-events');
+  return { ok: 'Матеріал додано' };
+}
+
+export async function deleteLearningMaterial(materialId: string): Promise<FormState> {
+  await requireSession();
+  const id = uuidSchema.safeParse(materialId);
+  if (!id.success) return { error: 'Невірний матеріал' };
+  const supabase = await createClient();
+  const { data, error } = await supabase.from('learning_materials').delete().eq('id', id.data).select('event_id, file_path');
+  if (error) return { error: translateError(error) };
+  const row = (data ?? [])[0] as { event_id: string; file_path: string | null } | undefined;
+  if (!row) return { error: 'Видалити може той, хто додав матеріал' };
+  if (row.file_path) await createAdminClient().storage.from('learning').remove([row.file_path]);
+  revalidatePath(`/learning/item/${row.event_id}`);
+  revalidatePath('/learning');
+  revalidatePath('/career-events');
+  return { ok: 'Матеріал видалено' };
 }

@@ -21,8 +21,8 @@ insert into public.learning_events (id, title, url, starts_on, format) values
   ('49000000-0000-0000-0000-000000000002', 'Курс з рекрутингу', 'https://courses.test/recruiting', current_date + 5, 'offline');
 select tst.ok(tst.rows($$update public.learning_events set price = '100 грн' where id = '49000000-0000-0000-0000-000000000002' returning 1$$) = 1,
               'свій доданий вручну захід можна змінити');
-select tst.ok(tst.rows($$update public.learning_events set price = '1 грн' where id = '49000000-0000-0000-0000-000000000001' returning 1$$) = 0,
-              'знайдений автопошуком захід рекрутер не змінює');
+select tst.ok(tst.rows($$update public.learning_events set price = '1 грн' where id = '49000000-0000-0000-0000-000000000001' returning 1$$) = 1,
+              'знайдений автопошуком захід колега може виправити');
 select tst.blocked($$insert into public.learning_events (title, url, starts_on, ends_on) values ('Навпаки', 'https://x.test/b', current_date, current_date - 1)$$,
                    'дата завершення не раніше початку');
 

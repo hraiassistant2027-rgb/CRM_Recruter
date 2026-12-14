@@ -1,13 +1,13 @@
 'use client';
-import { useActionState, useEffect, useRef, useState, useTransition } from 'react';
+import { useActionState, useEffect, useRef, useState, useTransition, type TextareaHTMLAttributes } from 'react';
 import { useRouter } from 'next/navigation';
-import { Check, EyeOff, Eye, Link2, RefreshCw, Trash2 } from 'lucide-react';
+import { Check, EyeOff, Eye, Link2, Paperclip, RefreshCw, Trash2 } from 'lucide-react';
 import { Alert, Button, Field, Input, Select } from '@/components/ui';
 import { SubmitButton } from '@/components/submit-button';
 import type { FormState } from '@/lib/form-state';
 import { TASKS_CHANGED } from '@/lib/tasks';
-import { ITEM_TYPE_LABELS, LEARNING_TOPICS, type LearningKind } from '@/lib/learning';
-import { addEventFromLink, addLearningEvent, deleteLearningEvent, hideLearningEvent, scanLearningNow, toggleLearningEvent } from './actions';
+import { ITEM_TYPE_LABELS, LEARNING_TOPICS, MATERIAL_ACCEPT, type LearningEvent, type LearningKind } from '@/lib/learning';
+import { addEventFromLink, addLearningEvent, addLearningMaterial, deleteLearningEvent, deleteLearningMaterial, hideLearningEvent, scanLearningNow, toggleLearningEvent, updateLearningEvent } from './actions';
 
 // Коротке повідомлення внизу екрана (3,5 с)
 function useToast() {
@@ -183,38 +183,53 @@ export function SeenMarker({ name, now }: { name: string; now: string }) {
 type UniOption = { id: string; name: string; short_name: string | null };
 
 // Форма заходу. kind — у який підрозділ; universityId — додавання в графік конкретного вузу
-export function AddEventForm({ kind = 'training', universities = [], universityId }: { kind?: LearningKind; universities?: UniOption[]; universityId?: string }) {
-  const [state, action] = useActionState<FormState, FormData>(addLearningEvent, {});
-  const [format, setFormat] = useState('online');
+export function AddEventForm({
+  kind = 'training',
+  universities = [],
+  universityId,
+  event,
+}: {
+  kind?: LearningKind;
+  universities?: UniOption[];
+  universityId?: string;
+  event?: LearningEvent;
+}) {
+  const [state, action] = useActionState<FormState, FormData>(event ? updateLearningEvent : addLearningEvent, {});
+  const [format, setFormat] = useState<string>(event?.format ?? 'online');
   const formRef = useRef<HTMLFormElement>(null);
+  const router = useRouter();
   useEffect(() => {
-    if (state.ok) {
+    if (state.ok && !event) {
       formRef.current?.reset();
       setFormat('online');
     }
-  }, [state]);
+    if (state.ok && event) router.refresh();
+  }, [state, event, router]);
+  const v = (k: keyof LearningEvent) => (event?.[k] as string | null | undefined) ?? undefined;
+  const uniId = event ? (event.university_id ?? '') : universityId;
   return (
-    <form ref={formRef} action={action} className="space-y-4">
+    <form ref={formRef} action={action} className="space-y-4" key={event?.id}>
+      {event && <input type="hidden" name="id" value={event.id} />}
       <input type="hidden" name="kind" value={kind} />
-      {universityId && <input type="hidden" name="university_id" value={universityId} />}
+      {uniId && (universityId || !universities.length) && <input type="hidden" name="university_id" value={uniId} />}
       <div className="grid gap-4 md:grid-cols-2">
         <Field label={kind === 'training' ? 'Назва' : 'Назва заходу'} htmlFor="le-title">
-          <Input id="le-title" name="title" required maxLength={300} placeholder={kind === 'career' ? 'День кар’єри' : 'HR-конференція 2027'} />
+          <Input id="le-title" name="title" defaultValue={v('title')} required maxLength={300} placeholder={kind === 'career' ? 'День кар’єри' : 'HR-конференція 2027'} />
         </Field>
         <Field label={kind === 'career' ? 'Хто організовує' : 'Хто надає навчання'} htmlFor="le-provider">
-          <Input id="le-provider" name="provider" maxLength={200} placeholder={kind === 'career' ? 'Центр кар’єри / організатор' : 'Організатор / школа'} />
+          <Input id="le-provider" name="provider" defaultValue={v('provider')} maxLength={200} placeholder={kind === 'career' ? 'Центр кар’єри / організатор' : 'Організатор / школа'} />
         </Field>
         <Field label="Посилання" htmlFor="le-url" hint={kind === 'career' ? 'Необов’язково для заходу у вузі' : undefined}>
-          <Input id="le-url" name="url" type="url" required={kind !== 'career'} maxLength={1000} placeholder="https://…" />
+          <Input id="le-url" name="url" type="url" defaultValue={v('url')} required={kind !== 'career'} maxLength={1000} placeholder="https://…" />
         </Field>
         <Field label="Вартість" htmlFor="le-price">
-          <Input id="le-price" name="price" maxLength={100} placeholder="Безкоштовно / 2 500 грн" />
+          <Input id="le-price" name="price" defaultValue={v('price')} maxLength={100} placeholder="Безкоштовно / 2 500 грн" />
         </Field>
         <Field label="Дата початку" htmlFor="le-start">
-          <Input id="le-start" name="start_date" type="date" />
+          <Input id="le-start" name="start_date" type="date" defaultValue={v('starts_on')} />
         </Field>
         <Field label="Дата завершення" htmlFor="le-end" hint="Для заходу на кілька днів">
-          <Input id="le-end" name="end_date" type="date" />
+          <Input id="le-end" name="end_date" type="date" defaultValue={v('ends_on')} />
         </Field>
         <Field label="Форма" htmlFor="le-format">
           <Select id="le-format" name="format" value={format} onChange={(e) => setFormat(e.target.value)}>
@@ -225,12 +240,12 @@ export function AddEventForm({ kind = 'training', universities = [], universityI
         </Field>
         {format !== 'online' && (
           <Field label="Місто" htmlFor="le-city">
-            <Input id="le-city" name="city" maxLength={100} placeholder="Київ" />
+            <Input id="le-city" name="city" defaultValue={v('city')} maxLength={100} placeholder="Київ" />
           </Field>
         )}
         {kind === 'career' && !universityId && universities.length > 0 && (
           <Field label="Вуз" htmlFor="le-uni" hint="Захід з’явиться і в графіку вузу">
-            <Select id="le-uni" name="university_id" defaultValue="">
+            <Select id="le-uni" name="university_id" defaultValue={event?.university_id ?? ''}>
               <option value="">— не у вузі —</option>
               {universities.map((u) => (
                 <option key={u.id} value={u.id}>
@@ -241,13 +256,13 @@ export function AddEventForm({ kind = 'training', universities = [], universityI
           </Field>
         )}
         <Field label="Україна чи світ" htmlFor="le-region">
-          <Select id="le-region" name="region" defaultValue="ua">
+          <Select id="le-region" name="region" defaultValue={event?.region ?? 'ua'}>
             <option value="ua">Україна</option>
             <option value="intl">Світ</option>
           </Select>
         </Field>
         <Field label="Тема" htmlFor="le-topic">
-          <Input id="le-topic" name="topic" list="le-topics" maxLength={100} placeholder={kind === 'career' ? 'Ярмарок вакансій, стажування…' : 'Рекрутинг, HR-аналітика…'} />
+          <Input id="le-topic" name="topic" defaultValue={v('topic')} list="le-topics" maxLength={100} placeholder={kind === 'career' ? 'Ярмарок вакансій, стажування…' : 'Рекрутинг, HR-аналітика…'} />
         </Field>
         <datalist id="le-topics">
           {LEARNING_TOPICS.map((t) => (
@@ -256,7 +271,7 @@ export function AddEventForm({ kind = 'training', universities = [], universityI
         </datalist>
         {kind === 'training' && (
           <Field label="Тип" htmlFor="le-type">
-            <Select id="le-type" name="item_type" defaultValue="event">
+            <Select id="le-type" name="item_type" defaultValue={event?.item_type ?? 'event'}>
               {Object.entries(ITEM_TYPE_LABELS).map(([v, l]) => (
                 <option key={v} value={v}>
                   {l}
@@ -267,24 +282,24 @@ export function AddEventForm({ kind = 'training', universities = [], universityI
         )}
         {kind === 'training' && (
           <Field label="Дата публікації" htmlFor="le-pub" hint="Для статті, дослідження, кейсу">
-            <Input id="le-pub" name="published_date" type="date" />
+            <Input id="le-pub" name="published_date" type="date" defaultValue={v('published_on')} />
           </Field>
         )}
         <Field label="Короткий зміст" htmlFor="le-summary">
-          <Input id="le-summary" name="summary" maxLength={1000} />
+          <Textarea id="le-summary" name="summary" maxLength={1000} defaultValue={v('summary')} />
         </Field>
         {kind === 'training' && (
           <Field label="Практична цінність для нас" htmlFor="le-value">
-            <Input id="le-value" name="value" maxLength={1000} placeholder="Що саме можемо взяти і застосувати" />
+            <Textarea id="le-value" name="value" maxLength={1000} defaultValue={v('value')} placeholder="Що саме можемо взяти і застосувати" />
           </Field>
         )}
         <Field label="Дати словами" htmlFor="le-dates" hint="Якщо точної дати немає: «щочетверга», «у власному темпі»">
-          <Input id="le-dates" name="dates_text" maxLength={200} />
+          <Input id="le-dates" name="dates_text" maxLength={200} defaultValue={v('dates_text')} />
         </Field>
       </div>
       {state.error && <Alert>{state.error}</Alert>}
       {state.ok && <Alert kind="success">{state.ok}</Alert>}
-      <SubmitButton pendingText="Додаю…">Додати захід</SubmitButton>
+      <SubmitButton pendingText={event ? 'Зберігаю…' : 'Додаю…'}>{event ? 'Зберегти зміни' : 'Додати захід'}</SubmitButton>
     </form>
   );
 }
@@ -330,5 +345,85 @@ export function EventLinkForm({ kind = 'training', universityId }: { kind?: Lear
       {state.error && <Alert>{state.error}</Alert>}
       {state.ok && <Alert kind="success">{state.ok}</Alert>}
     </form>
+  );
+}
+
+// Текстове поле на кілька рядків у стилі Input
+function Textarea(props: TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  return <textarea rows={3} {...props} className="block w-full rounded-xl border border-field-line bg-field px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-soft/70 transition-colors hover:border-ink-soft/40 focus:border-accent-strong focus:bg-white focus:outline-none focus:ring-4 focus:ring-accent/15" />;
+}
+
+// Додати матеріал до курсу: файл або посилання
+export function MaterialForm({ eventId }: { eventId: string }) {
+  const [state, action, pending] = useActionState<FormState, FormData>(addLearningMaterial, {});
+  const formRef = useRef<HTMLFormElement>(null);
+  const router = useRouter();
+  useEffect(() => {
+    if (state.ok) {
+      formRef.current?.reset();
+      router.refresh();
+    }
+  }, [state, router]);
+  return (
+    <form ref={formRef} action={action} className="space-y-3">
+      <input type="hidden" name="event_id" value={eventId} />
+      <div className="grid gap-3 md:grid-cols-2">
+        <Field label="Файл" htmlFor="lm-file" hint="PDF, Word, Excel, PowerPoint, картинка, ZIP — до 20 МБ">
+          <Input id="lm-file" name="file" type="file" accept={MATERIAL_ACCEPT} disabled={pending} className="file:mr-3 file:rounded-lg file:border-0 file:bg-panel file:px-3 file:py-1.5 file:text-sm file:font-semibold" />
+        </Field>
+        <Field label="Або посилання" htmlFor="lm-url" hint="Запис вебінару, презентація, стаття">
+          <Input id="lm-url" name="url" type="url" maxLength={1000} placeholder="https://…" disabled={pending} />
+        </Field>
+        <Field label="Назва" htmlFor="lm-title" hint="Необов’язково — інакше візьмемо назву файлу">
+          <Input id="lm-title" name="title" maxLength={300} placeholder="Презентація з модуля 1" disabled={pending} />
+        </Field>
+        <Field label="Коментар" htmlFor="lm-note">
+          <Input id="lm-note" name="note" maxLength={1000} placeholder="Що тут корисного" disabled={pending} />
+        </Field>
+      </div>
+      {state.error && <Alert>{state.error}</Alert>}
+      {state.ok && <Alert kind="success">{state.ok}</Alert>}
+      <Button type="submit" disabled={pending}>
+        <Paperclip className={`h-4 w-4 ${pending ? 'animate-pulse' : ''}`} aria-hidden />
+        {pending ? 'Завантажую…' : 'Додати матеріал'}
+      </Button>
+    </form>
+  );
+}
+
+export function DeleteMaterialButton({ id }: { id: string }) {
+  const [pending, start] = useTransition();
+  const [ask, setAsk] = useState(false);
+  const [toast, show] = useToast();
+  const router = useRouter();
+  return (
+    <>
+      {ask ? (
+        <span className="inline-flex items-center gap-1 text-xs">
+          <button
+            type="button"
+            disabled={pending}
+            onClick={() =>
+              start(async () => {
+                show(await deleteLearningMaterial(id));
+                setAsk(false);
+                router.refresh();
+              })
+            }
+            className="rounded-lg bg-danger px-2 py-1 font-semibold text-white"
+          >
+            Видалити
+          </button>
+          <button type="button" onClick={() => setAsk(false)} className="rounded-lg px-2 py-1 text-ink-soft">
+            Ні
+          </button>
+        </span>
+      ) : (
+        <button type="button" title="Видалити матеріал" aria-label="Видалити матеріал" onClick={() => setAsk(true)} className="rounded-lg p-1.5 text-ink-soft transition hover:bg-danger-soft hover:text-danger">
+          <Trash2 className="h-4 w-4" aria-hidden />
+        </button>
+      )}
+      {toast}
+    </>
   );
 }
