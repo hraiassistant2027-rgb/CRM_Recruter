@@ -33,7 +33,8 @@ export type MenuItemRow = {
   is_visible: boolean;
 };
 
-export type MenuLink = { id: string; name: string; icon: string | null; href: string };
+// ref — код системного розділу (для груп меню), для власних сторінок null
+export type MenuLink = { id: string; ref: string | null; name: string; icon: string | null; href: string };
 
 // Системні розділи головного меню і їхні адреси
 export const SYSTEM_ROUTES: Record<string, string> = {
@@ -82,6 +83,6 @@ export function visibleMenu(items: MenuItemRow[], perms: Permissions): MenuLink[
     .sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name, 'uk'))
     .flatMap((i) => {
       const href = menuHref(i);
-      return href ? [{ id: i.id, name: i.name, icon: i.icon, href }] : [];
+      return href ? [{ id: i.id, ref: i.target_type === 'system' ? i.target_ref : null, name: i.name, icon: i.icon, href }] : [];
     });
 }
