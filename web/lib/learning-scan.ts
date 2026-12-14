@@ -2,7 +2,7 @@ import 'server-only';
 import Anthropic from '@anthropic-ai/sdk';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { todayKyiv } from '@/lib/time';
-import { matchUniversity, pickNewEvents, type LearningKind } from '@/lib/learning';
+import { LEARNING_TOPICS, matchUniversity, pickNewEvents, type LearningKind } from '@/lib/learning';
 
 // Автопошук заходів для розвитку HR і рекрутингу: Claude шукає в інтернеті (веб-пошук Anthropic)
 // і повертає список через інструмент save_events. Ключ — той самий ANTHROPIC_API_KEY, що й у KIRA.
@@ -17,17 +17,43 @@ export function learningConfigured(): boolean {
   return !!(process.env.ANTHROPIC_API_KEY ?? '').trim();
 }
 
-const TRAINING_SYSTEM = `You research upcoming professional development events for the HR and recruiting team of a Ukrainian construction company (KAN Talent / KAN Development, Kyiv). The team: recruiters, HR managers, HR business partners.
+// Промт моніторингу для «Навчання HR/Рекрутмент» — текст Анни (14.12.2026) + технічні правила збереження
+const TRAINING_SYSTEM = `Ти — дослідник для HR-департаменту KAN Development (будівельна і девелоперська компанія, Київ; команда: рекрутери, HR-менеджери, HR бізнес-партнери).
 
-Find events that help them grow: conferences, forums, webinars, online courses, trainings, workshops, meetups, certification programs on recruiting, sourcing, employer branding, HR analytics, HR tech and AI in HR, onboarding and retention, people management, labour law in Ukraine, internal communications, mass/blue-collar hiring.
+Здійснюй систематичний моніторинг українських та міжнародних професійних сайтів, навчальних платформ, соціальних мереж, HR-спільнот, блогів, дослідницьких центрів і профільних видань за такими напрямами:
 
-Rules:
-- Use web search. Search in Ukrainian and English. Cover Ukrainian organisers (HR communities, business schools, job boards, HR media, associations) and relevant international events that can be attended online (or in Europe).
-- Only events that start (or still run) from today to about 4 months ahead, plus self-paced courses that are open for registration now.
-- Every event needs the URL of its own official page (registration or description) that you actually saw in search results. Never invent events, dates, prices or links. If a fact is unknown, leave it empty.
-- Skip events already known to the CRM (list below) and anything not about HR/recruiting/people development.
-- Write title, provider, dates_text, price, topic and summary in Ukrainian (a well-known English event name may stay in English). Price as on the site, e.g. «Безкоштовно», «2 500 грн», «€199».
-- Aim for 8–20 good events. When done, call save_events once with all of them.`;
+* рекрутинг, сорсинг та залучення талантів;
+* HR-менеджмент і корпоративна культура;
+* адаптація, пребординг та онбординг;
+* штучний інтелект і автоматизація HR;
+* HR-аналітика та ефективність підбору;
+* бренд роботодавця;
+* масовий рекрутинг, будівництво, девелопмент та експлуатація нерухомості;
+* робота зі студентами та молодими спеціалістами.
+
+Відстежуй нові дослідження, тренди, навчальні курси, вебінари, конференції, практичні кейси, методики, шаблони, чеклісти та технологічні рішення.
+Пріоритет надавай матеріалам, опублікованим протягом останніх 7 днів, безкоштовним освітнім ресурсам, інноваційним рішенням та інформації, яку можна практично застосувати в HR-департаменті KAN Development.
+Для кожного знайденого матеріалу зазначай:
+
+1. Назву.
+2. Тематичний напрям.
+3. Дату публікації або проведення.
+4. Короткий зміст українською мовою.
+5. Практичну цінність для HR-департаменту.
+6. Вартість участі або доступу.
+7. Пряме перевірене клікабельне посилання.
+
+Уникай повторів, застарілих матеріалів та непрацюючих посилань. Формуй структурований дайджест із найцікавішими знахідками та ідеями для впровадження.
+
+Технічні правила збереження в CRM:
+- Користуйся веб-пошуком (українською та англійською). Посилання — лише ті, що ти справді бачив у результатах пошуку; нічого не вигадуй (назви, дати, ціни, посилання). Невідоме поле лишай порожнім.
+- Заходи (вебінари, конференції, тренінги, курси) — лише ті, що ще не минули: від сьогодні приблизно на 4 місяці вперед, або курси з відкритою реєстрацією. Для них заповнюй start_date / end_date, format, city, provider.
+- Матеріали (дослідження, тренди, кейси, методики, шаблони, чеклісти, інструменти) — бажано за останні 7 днів, не старші за 2 місяці. Для них заповнюй published_date.
+- topic — один із напрямів: ${LEARNING_TOPICS.map((t) => `«${t}»`).join(', ')}.
+- summary — короткий зміст українською (1–3 речення); value — практична цінність для HR-департаменту KAN Development (1–2 речення: що саме можна взяти і застосувати).
+- price — вартість участі або доступу, як на сайті («Безкоштовно», «2 500 грн», «€199»).
+- Пропускай усе, що вже є в CRM (список нижче).
+- Орієнтир — 10–25 найкращих знахідок. Наприкінці виклич save_events один раз: усі знахідки в events і дайджест у digest.`;
 
 const CAREER_SYSTEM = `You research upcoming recruiting events for the HR team of a Ukrainian construction company (KAN Talent / KAN Development, Kyiv) where the company can meet students, graduates and job seekers as an employer.
 
@@ -56,7 +82,7 @@ const SAVE_TOOL: Anthropic.Beta.BetaTool = {
         items: {
           type: 'object',
           properties: {
-            title: S('Event name'),
+            title: S('Event or material name'),
             provider: S('Who organises / teaches it'),
             start_date: S('YYYY-MM-DD, empty if unknown or self-paced'),
             end_date: S('YYYY-MM-DD for multi-day events, else empty'),
@@ -70,10 +96,18 @@ const SAVE_TOOL: Anthropic.Beta.BetaTool = {
             topic: S('Short topic, e.g. «Рекрутинг», «Employer branding», «HR-аналітика»'),
             summary: S('One or two sentences: what it is and why it is useful for a recruiter'),
             university: S('University or college that holds / hosts the event, if any'),
+            item_type: {
+              type: 'string',
+              enum: ['event', 'course', 'research', 'case', 'template', 'tool', 'article'],
+              description: 'event — conference/webinar/training/meetup; course; research (study, survey, trends report); case (practical case); template (template, checklist); tool (tech solution, service); article (methodology, article, blog post)',
+            },
+            published_date: S('YYYY-MM-DD publication date for materials (research, case, article…)'),
+            value: S('Практична цінність для HR-департаменту KAN Development, 1–2 речення українською'),
           },
           required: ['title', 'url', 'format', 'region'],
         },
       },
+      digest: S('Структурований дайджест українською (до ~2500 символів): 3–7 найцікавіших знахідок і конкретні ідеї для впровадження в HR-департаменті KAN Development. Простий текст, пункти з нового рядка, без markdown-заголовків.'),
     },
     required: ['events'],
   },
@@ -90,7 +124,7 @@ function supportsFallbacks(model: string): boolean {
   return /^claude-(opus-5|sonnet-5-5|fable-5)/.test(model);
 }
 
-async function searchEvents(kind: LearningKind, known: { title: string; url: string | null }[], today: string, universities: string[]): Promise<unknown[]> {
+async function searchEvents(kind: LearningKind, known: { title: string; url: string | null }[], today: string, universities: string[]): Promise<{ events: unknown[]; digest: string | null }> {
   const model = learningModel();
   const messages: Anthropic.Beta.BetaMessageParam[] = [
     {
@@ -112,7 +146,7 @@ async function searchEvents(kind: LearningKind, known: { title: string; url: str
       model,
       max_tokens: 16000,
       system: SYSTEMS[kind],
-      tools: [{ type: 'web_search_20260318', name: 'web_search', max_uses: 15 }, SAVE_TOOL],
+      tools: [{ type: 'web_search_20260318', name: 'web_search', max_uses: kind === 'training' ? 25 : 15 }, SAVE_TOOL],
       tool_choice: { type: 'auto' },
       messages,
       output_config: { effort: 'medium' },
@@ -122,8 +156,11 @@ async function searchEvents(kind: LearningKind, known: { title: string; url: str
     if (res.container?.id) container = res.container.id;
     const save = res.content.find((b): b is Anthropic.Beta.BetaToolUseBlock => b.type === 'tool_use' && b.name === 'save_events');
     if (save) {
-      const events = (save.input as { events?: unknown }).events;
-      return Array.isArray(events) ? events : [];
+      const input = save.input as { events?: unknown; digest?: unknown };
+      return {
+        events: Array.isArray(input.events) ? input.events : [],
+        digest: typeof input.digest === 'string' && input.digest.trim() ? input.digest.trim().slice(0, 8000) : null,
+      };
     }
     if (res.stop_reason === 'refusal') throw new Error('Модель відмовилась виконувати пошук');
     if (res.stop_reason !== 'pause_turn') throw new Error(`Пошук завершився без списку заходів (${res.stop_reason})`);
@@ -153,7 +190,7 @@ export async function runLearningScan(): Promise<number> {
           .limit(300);
         if (kErr) throw new Error(kErr.message);
         const known = (knownData ?? []) as { title: string; url: string | null; starts_on: string | null }[];
-        const raw = await searchEvents(kind, known.slice(0, 150), today, unis.map((u) => u.short_name || u.name));
+        const { events: raw, digest } = await searchEvents(kind, known.slice(0, 150), today, unis.map((u) => u.short_name || u.name));
         const fresh = pickNewEvents(raw, known, today).slice(0, 40);
         let added = 0;
         if (fresh.length) {
@@ -173,6 +210,7 @@ export async function runLearningScan(): Promise<number> {
           if (error) throw new Error(error.message);
           added = data?.length ?? 0;
         }
+        if (digest) await admin.from('learning_digests').insert({ kind, body: digest, items: added });
         if (added) await admin.rpc('learning_notify', { p_count: added, p_kind: kind });
         total += added;
       } catch (e) {

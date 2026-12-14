@@ -9,7 +9,7 @@ import { appUrl } from '@/lib/env';
 import { todayKyiv } from '@/lib/time';
 import { translateError } from '@/lib/errors';
 import { Alert, Badge, Card, PageHeader } from '@/components/ui';
-import { FORMAT_LABELS, KIND_INFO, LEARNING_COLUMNS, REGION_LABELS, eventDates, isPast, priceLabel, type LearningEvent, type LearningKind } from '@/lib/learning';
+import { FORMAT_LABELS, ITEM_TYPE_LABELS, KIND_INFO, isMaterial, LEARNING_COLUMNS, REGION_LABELS, eventDates, isPast, priceLabel, type LearningEvent, type LearningKind } from '@/lib/learning';
 import { learningConfigured } from '@/lib/learning-scan';
 import { AddEventForm, DeleteEventButton, EventLinkForm, EventCheck, HideButton, RefreshWhileRunning, ScanButton, SeenMarker } from './client';
 
@@ -28,6 +28,7 @@ const TABS = {
 type Tab = keyof typeof TABS;
 
 type Uni = { id: string; name: string; short_name: string | null };
+type Digest = { id: string; body: string; items: number; created_at: string };
 type Mark = { event_id: string; status: 'picked' | 'hidden' };
 type ScanStatus = {
   started_at: string | null;
@@ -46,12 +47,14 @@ const WHEN = new Intl.DateTimeFormat('uk-UA', {
   timeZone: 'Europe/Kyiv',
 });
 
-function href(base: string, sp: { tab: Tab; region: string; format: string }, patch: Partial<{ tab: Tab; region: string; format: string }>) {
+type ListState = { tab: Tab; region: string; format: string; type: string };
+function href(base: string, sp: ListState, patch: Partial<ListState>) {
   const q = new URLSearchParams();
   const v = { ...sp, ...patch };
   if (v.tab !== 'upcoming') q.set('tab', v.tab);
   if (v.region) q.set('region', v.region);
   if (v.format) q.set('format', v.format);
+  if (v.type) q.set('type', v.type);
   const s = q.toString();
   return s ? `${base}?${s}` : base;
 }
@@ -93,12 +96,13 @@ export async function EventsPage({ kind, searchParams }: { kind: LearningKind; s
   const tab: Tab = one(sp, 'tab') in TABS ? (one(sp, 'tab') as Tab) : 'upcoming';
   const region = ['ua', 'intl'].includes(one(sp, 'region')) ? one(sp, 'region') : '';
   const format = ['online', 'offline'].includes(one(sp, 'format')) ? one(sp, 'format') : '';
+  const type = kind === 'training' && ['events', 'materials'].includes(one(sp, 'type')) ? one(sp, 'type') : '';
   const today = todayKyiv();
   const seenCookie = kind === 'career' ? 'kt_career_seen' : 'kt_learn_seen';
   const seenAt = (await cookies()).get(seenCookie)?.value ?? '';
 
   const supabase = await createClient();
-  const [{ data: evData, error }, { data: markData }, { data: statusData }, { data: uniData }] = await Promise.all([
+  const [{ data: evData, error }, { data: markData }, { data: statusData }, { data: uniData }, { data: digestData }] = await Promise.all([
     supabase
       .from('learning_events')
       .select(LEARNING_COLUMNS)
@@ -109,6 +113,7 @@ export async function EventsPage({ kind, searchParams }: { kind: LearningKind; s
     supabase.from('learning_marks').select('event_id, status').eq('user_id', session.userId),
     supabase.rpc('learning_scan_status'),
     kind === 'career' ? supabase.from('universities').select('id, name, short_name').order('name') : Promise.resolve({ data: [] }),
+    supabase.from('learning_digests').select('id, body, items, created_at').eq('kind', kind).order('created_at', { ascending: false }).limit(6),
   ]);
   // Адреса сайту для виклику автопошуку з бази за розкладом
   after(async () => {
@@ -125,7 +130,13 @@ export async function EventsPage({ kind, searchParams }: { kind: LearningKind; s
   const uniName = new Map(unis.map((u) => [u.id, u.short_name || u.name]));
   const isNew = (e: LearningEvent) => !seenAt || e.found_at > seenAt;
 
-  const byFilters = events.filter((e) => (!region || e.region === region) && (!format || e.format === format || e.format === 'hybrid'));
+  const digests = (digestData ?? []) as Digest[];
+  const byFilters = events.filter(
+    (e) =>
+      (!region || e.region === region) &&
+      (!format || isMaterial(e.item_type) || e.format === format || e.format === 'hybrid') &&
+      (!type || (type === 'materials') === isMaterial(e.item_type)),
+  );
   const groups: Record<Tab, LearningEvent[]> = {
     upcoming: byFilters.filter((e) => marks.get(e.id) !== 'hidden' && !isPast(e, today)),
     mine: byFilters.filter((e) => marks.get(e.id) === 'picked'),
@@ -134,7 +145,7 @@ export async function EventsPage({ kind, searchParams }: { kind: LearningKind; s
   };
   const list = groups[tab];
   const newCount = groups.upcoming.filter(isNew).length;
-  const state = { tab, region, format };
+  const state = { tab, region, format, type };
 
   const th = 'px-3 py-3 text-left text-xs font-semibold uppercase tracking-wide text-ink-soft';
   const td = 'px-3 py-3 align-top';
@@ -164,6 +175,29 @@ export async function EventsPage({ kind, searchParams }: { kind: LearningKind; s
       {!learningConfigured() && <Alert kind="info">Автопошук вимкнено: на сервері не задано ключ ANTHROPIC_API_KEY. Заходи можна додавати вручну.</Alert>}
       {scan?.error && !scan.running && <Alert>Останній автопошук не вдався: {scan.error}.</Alert>}
       {error && <Alert>{translateError(error)}</Alert>}
+
+      {digests.length > 0 && (
+        <Card className="space-y-2 md:p-6">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="text-lg font-bold text-ink">Дайджест: найцікавіше та ідеї для впровадження</h2>
+            <span className="text-xs text-ink-soft">{WHEN.format(new Date(digests[0].created_at))}</span>
+          </div>
+          <p className="whitespace-pre-line text-sm leading-relaxed text-ink">{digests[0].body}</p>
+          {digests.length > 1 && (
+            <details className="pt-1">
+              <summary className="cursor-pointer select-none text-sm font-semibold text-ink-soft">Попередні дайджести ({digests.length - 1})</summary>
+              <div className="mt-3 space-y-4">
+                {digests.slice(1).map((d) => (
+                  <div key={d.id} className="border-t border-line pt-3">
+                    <p className="text-xs font-semibold text-ink-soft">{WHEN.format(new Date(d.created_at))}</p>
+                    <p className="mt-1 whitespace-pre-line text-sm leading-relaxed text-ink">{d.body}</p>
+                  </div>
+                ))}
+              </div>
+            </details>
+          )}
+        </Card>
+      )}
 
       <div className="flex flex-wrap items-center gap-3">
         <nav className="inline-flex flex-wrap rounded-2xl bg-panel p-1" aria-label="Список">
@@ -195,6 +229,19 @@ export async function EventsPage({ kind, searchParams }: { kind: LearningKind; s
             Офлайн
           </Chip>
         </nav>
+        {kind === 'training' && (
+          <nav className="inline-flex rounded-2xl bg-panel p-1" aria-label="Тип">
+            <Chip active={!type} href={href(info.path, state, { type: '' })}>
+              Усе
+            </Chip>
+            <Chip active={type === 'events'} href={href(info.path, state, { type: 'events' })}>
+              Заходи і курси
+            </Chip>
+            <Chip active={type === 'materials'} href={href(info.path, state, { type: 'materials' })}>
+              Матеріали
+            </Chip>
+          </nav>
+        )}
         {tab === 'upcoming' && newCount > 0 && <Badge tone="ok">Нових з минулого перегляду: {newCount}</Badge>}
       </div>
 
@@ -221,12 +268,24 @@ export async function EventsPage({ kind, searchParams }: { kind: LearningKind; s
                         <span className="font-semibold text-ink">{e.title}</span>
                         {tab === 'upcoming' && isNew(e) && <Badge tone="ok">Нове</Badge>}
                       </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {kind === 'training' && <Badge tone={isMaterial(e.item_type) ? 'warn' : 'neutral'}>{ITEM_TYPE_LABELS[e.item_type]}</Badge>}
+                        {e.topic && <Badge>{e.topic}</Badge>}
+                      </div>
                       {e.provider && <p className="text-sm text-ink-soft">{e.provider}</p>}
                       {e.university_id && uniName.has(e.university_id) && <Badge tone="dark">{uniName.get(e.university_id)}</Badge>}
                       <p className="text-sm">
-                        {eventDates(e)} · {FORMAT_LABELS[e.format]}
-                        {e.city && e.format !== 'online' ? `, ${e.city}` : ''} · <span className="whitespace-nowrap">{priceLabel(e)}</span>
+                        {eventDates(e)}
+                        {isMaterial(e.item_type) ? '' : ` · ${FORMAT_LABELS[e.format]}${e.city && e.format !== 'online' ? `, ${e.city}` : ''}`} ·{' '}
+                        <span className="whitespace-nowrap">{priceLabel(e)}</span>
                       </p>
+                      {e.summary && <p className="text-sm leading-relaxed text-ink-soft">{e.summary}</p>}
+                      {e.value && (
+                        <p className="text-sm leading-relaxed text-ink">
+                          <span className="font-semibold">Для нас: </span>
+                          {e.value}
+                        </p>
+                      )}
                       <div className="flex items-center justify-between gap-2">
                         <EventLink e={e} uniName={uniName} className="text-sm" />
                         <span>
@@ -240,16 +299,16 @@ export async function EventsPage({ kind, searchParams }: { kind: LearningKind; s
               })}
             </ul>
             <div className="relative overflow-x-auto max-md:hidden">
-              <table className="w-full min-w-[880px] text-sm">
+              <table className="w-full min-w-[1040px] text-sm">
                 <thead className="border-b border-line">
                   <tr>
                     <th className={`${th} w-12`}>
                       <span className="sr-only">У календарі</span>✓
                     </th>
-                    <th className={th}>Назва заходу</th>
+                    <th className={th}>{kind === 'training' ? 'Назва і напрям' : 'Назва заходу'}</th>
                     <th className={th}>{info.provider}</th>
-                    <th className={th}>Дати</th>
-                    <th className={th}>Форма</th>
+                    <th className={th}>{kind === 'training' ? 'Дата' : 'Дати і форма'}</th>
+                    <th className={th}>{kind === 'training' ? 'Зміст і практична цінність' : 'Опис'}</th>
                     <th className={th}>Вартість</th>
                     <th className={th}>Посилання</th>
                     <th className={`${th} w-20`}>
@@ -272,6 +331,7 @@ export async function EventsPage({ kind, searchParams }: { kind: LearningKind; s
                             {tab === 'upcoming' && isNew(e) && <Badge tone="ok">Нове</Badge>}
                           </div>
                           <div className="mt-1 flex flex-wrap gap-1.5">
+                            {kind === 'training' && <Badge tone={isMaterial(e.item_type) ? 'warn' : 'neutral'}>{ITEM_TYPE_LABELS[e.item_type]}</Badge>}
                             <Badge>{REGION_LABELS[e.region]}</Badge>
                             {e.topic && <Badge>{e.topic}</Badge>}
                             {e.university_id && uniName.has(e.university_id) && (
@@ -281,16 +341,27 @@ export async function EventsPage({ kind, searchParams }: { kind: LearningKind; s
                             )}
                             {e.origin === 'manual' && <Badge tone="neutral">додано вручну</Badge>}
                           </div>
-                          {e.summary && <p className="mt-1.5 max-w-md text-xs leading-relaxed text-ink-soft">{e.summary}</p>}
                         </td>
                         <td className={td}>{e.provider ?? '—'}</td>
                         <td className={`${td} whitespace-nowrap`}>
                           {eventDates(e)}
                           {e.starts_on && e.dates_text && <p className="mt-0.5 whitespace-normal text-xs text-ink-soft">{e.dates_text}</p>}
+                          {!isMaterial(e.item_type) && (
+                            <p className="mt-0.5 text-xs text-ink-soft">
+                              {FORMAT_LABELS[e.format]}
+                              {e.city && e.format !== 'online' ? `, ${e.city}` : ''}
+                            </p>
+                          )}
                         </td>
-                        <td className={`${td} whitespace-nowrap`}>
-                          {FORMAT_LABELS[e.format]}
-                          {e.city && e.format !== 'online' && <p className="text-xs text-ink-soft">{e.city}</p>}
+                        <td className={`${td} min-w-[260px] max-w-md`}>
+                          {e.summary && <p className="text-xs leading-relaxed text-ink-soft">{e.summary}</p>}
+                          {e.value && (
+                            <p className="mt-1.5 text-xs leading-relaxed text-ink">
+                              <span className="font-semibold">Для нас: </span>
+                              {e.value}
+                            </p>
+                          )}
+                          {!e.summary && !e.value && <span className="text-ink-soft">—</span>}
                         </td>
                         <td className={td}>
                           {e.is_free && (!e.price || /безкошт|free/i.test(e.price)) ? <Badge tone="ok">{e.price ?? 'Безкоштовно'}</Badge> : priceLabel(e)}

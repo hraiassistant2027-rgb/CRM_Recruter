@@ -75,3 +75,23 @@ describe('matchUniversity', () => {
     expect(matchUniversity(null, unis)).toBeNull();
   });
 });
+
+describe('materials', () => {
+  it('maps type, publication date and value; unknown type becomes event', () => {
+    const [m, e] = pickNewEvents(
+      [
+        { title: 'Звіт про ринок праці', url: 'https://r.test/a', format: 'online', region: 'ua', item_type: 'research', published_date: '2026-12-10', value: 'Для планування зарплат' },
+        { title: 'Вебінар', url: 'https://r.test/b', format: 'online', region: 'ua', item_type: 'podcast', start_date: '2027-01-10' },
+      ],
+      [],
+      '2026-12-14',
+    );
+    expect(m).toMatchObject({ item_type: 'research', published_on: '2026-12-10', value: 'Для планування зарплат', starts_on: null });
+    expect(e.item_type).toBe('event');
+  });
+  it('material is past after 60 days and shows its publication date', () => {
+    expect(isPast({ starts_on: null, ends_on: null, published_on: '2026-12-01' }, '2026-12-14')).toBe(false);
+    expect(isPast({ starts_on: null, ends_on: null, published_on: '2026-09-01' }, '2026-12-14')).toBe(true);
+    expect(eventDates({ starts_on: null, ends_on: null, dates_text: null, published_on: '2026-12-10' })).toBe('опубліковано 10 грудня 2026 р.');
+  });
+});

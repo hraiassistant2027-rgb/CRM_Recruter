@@ -4,6 +4,30 @@ import { z } from 'zod';
 export type LearningFormat = 'online' | 'offline' | 'hybrid';
 export type LearningRegion = 'ua' | 'intl';
 export type LearningKind = 'training' | 'career';
+export type ItemType = 'event' | 'course' | 'research' | 'case' | 'template' | 'tool' | 'article';
+
+export const ITEM_TYPE_LABELS: Record<ItemType, string> = {
+  event: 'Захід',
+  course: 'Курс',
+  research: 'Дослідження',
+  case: 'Кейс',
+  template: 'Шаблон / чекліст',
+  tool: 'Інструмент',
+  article: 'Стаття / методика',
+};
+export const isMaterial = (t: ItemType) => t !== 'event' && t !== 'course';
+
+// Тематичні напрями моніторингу (Анна, 14.12.2026)
+export const LEARNING_TOPICS = [
+  'Рекрутинг і сорсинг',
+  'HR-менеджмент і культура',
+  'Адаптація та онбординг',
+  'AI і автоматизація HR',
+  'HR-аналітика',
+  'Бренд роботодавця',
+  'Масовий рекрутинг і будівництво',
+  'Студенти й молоді спеціалісти',
+] as const;
 
 export type LearningEvent = {
   id: string;
@@ -20,6 +44,9 @@ export type LearningEvent = {
   region: LearningRegion;
   kind: LearningKind;
   university_id: string | null;
+  item_type: ItemType;
+  published_on: string | null;
+  value: string | null;
   topic: string | null;
   summary: string | null;
   origin: 'auto' | 'manual';
@@ -27,7 +54,7 @@ export type LearningEvent = {
   found_at: string;
 };
 
-export const LEARNING_COLUMNS = 'id, title, provider, starts_on, ends_on, dates_text, format, city, price, is_free, url, region, kind, university_id, topic, summary, origin, created_by, found_at';
+export const LEARNING_COLUMNS = 'id, title, provider, starts_on, ends_on, dates_text, format, city, price, is_free, url, region, kind, university_id, item_type, published_on, value, topic, summary, origin, created_by, found_at';
 
 export const FORMAT_LABELS: Record<LearningFormat, string> = { online: 'Онлайн', offline: 'Офлайн', hybrid: 'Онлайн + офлайн' };
 // Два підрозділи заходів у групі «Розвиток і комунікації»
@@ -91,6 +118,9 @@ export const foundEventSchema = z
     topic: opt(100),
     summary: opt(1000),
     university: opt(300),
+    item_type: z.enum(['event', 'course', 'research', 'case', 'template', 'tool', 'article']).catch('event'),
+    published_date: date,
+    value: opt(1000),
   })
   .transform((e) => ({
     title: e.title,
@@ -108,6 +138,9 @@ export const foundEventSchema = z
     topic: e.topic,
     summary: e.summary,
     university: e.university,
+    item_type: e.item_type,
+    published_on: e.published_date,
+    value: e.value,
   }));
 export type FoundEvent = z.output<typeof foundEventSchema>;
 
@@ -140,7 +173,8 @@ const DAY_MONTH_YEAR = new Intl.DateTimeFormat('uk-UA', { day: 'numeric', month:
 const utc = (d: string) => new Date(`${d}T00:00:00Z`);
 
 // «12 січня 2027», «12–14 січня 2027», «30 січня – 2 лютого 2027» або текст із сайту («щочетверга»)
-export function eventDates(e: Pick<LearningEvent, 'starts_on' | 'ends_on' | 'dates_text'>): string {
+export function eventDates(e: Pick<LearningEvent, 'starts_on' | 'ends_on' | 'dates_text'> & { published_on?: string | null }): string {
+  if (!e.starts_on && e.published_on) return `опубліковано ${DAY_MONTH_YEAR.format(utc(e.published_on))}`;
   if (!e.starts_on) return e.dates_text ?? 'Дату уточнюйте';
   if (!e.ends_on || e.ends_on === e.starts_on) return DAY_MONTH_YEAR.format(utc(e.starts_on));
   const [y1, m1] = e.starts_on.split('-');
@@ -150,9 +184,13 @@ export function eventDates(e: Pick<LearningEvent, 'starts_on' | 'ends_on' | 'dat
   return `${DAY_MONTH_YEAR.format(utc(e.starts_on))} – ${DAY_MONTH_YEAR.format(utc(e.ends_on))}`;
 }
 
-export function isPast(e: Pick<LearningEvent, 'starts_on' | 'ends_on'>, today: string): boolean {
+// Минулий: захід уже закінчився; матеріал (без дат заходу) опубліковано понад 60 днів тому
+export function isPast(e: Pick<LearningEvent, 'starts_on' | 'ends_on'> & { published_on?: string | null }, today: string): boolean {
   const last = e.ends_on ?? e.starts_on;
-  return !!last && last < today;
+  if (last) return last < today;
+  if (!e.published_on) return false;
+  const cut = new Date(Date.parse(`${today}T00:00:00Z`) - 60 * 86400_000).toISOString().slice(0, 10);
+  return e.published_on < cut;
 }
 
 export function priceLabel(e: Pick<LearningEvent, 'price' | 'is_free'>): string {
