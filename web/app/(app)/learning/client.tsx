@@ -6,7 +6,7 @@ import { Alert, Button, Field, Input, Select } from '@/components/ui';
 import { SubmitButton } from '@/components/submit-button';
 import type { FormState } from '@/lib/form-state';
 import { TASKS_CHANGED } from '@/lib/tasks';
-import type { LearningKind } from '@/lib/learning';
+import { ITEM_TYPE_LABELS, LEARNING_TOPICS, type LearningKind } from '@/lib/learning';
 import { addEventFromLink, addLearningEvent, deleteLearningEvent, hideLearningEvent, scanLearningNow, toggleLearningEvent } from './actions';
 
 // Коротке повідомлення внизу екрана (3,5 с)
@@ -198,7 +198,7 @@ export function AddEventForm({ kind = 'training', universities = [], universityI
       <input type="hidden" name="kind" value={kind} />
       {universityId && <input type="hidden" name="university_id" value={universityId} />}
       <div className="grid gap-4 md:grid-cols-2">
-        <Field label="Назва заходу" htmlFor="le-title">
+        <Field label={kind === 'training' ? 'Назва' : 'Назва заходу'} htmlFor="le-title">
           <Input id="le-title" name="title" required maxLength={300} placeholder={kind === 'career' ? 'День кар’єри' : 'HR-конференція 2027'} />
         </Field>
         <Field label={kind === 'career' ? 'Хто організовує' : 'Хто надає навчання'} htmlFor="le-provider">
@@ -247,8 +247,37 @@ export function AddEventForm({ kind = 'training', universities = [], universityI
           </Select>
         </Field>
         <Field label="Тема" htmlFor="le-topic">
-          <Input id="le-topic" name="topic" maxLength={100} placeholder={kind === 'career' ? 'Ярмарок вакансій, стажування…' : 'Рекрутинг, HR-аналітика…'} />
+          <Input id="le-topic" name="topic" list="le-topics" maxLength={100} placeholder={kind === 'career' ? 'Ярмарок вакансій, стажування…' : 'Рекрутинг, HR-аналітика…'} />
         </Field>
+        <datalist id="le-topics">
+          {LEARNING_TOPICS.map((t) => (
+            <option key={t} value={t} />
+          ))}
+        </datalist>
+        {kind === 'training' && (
+          <Field label="Тип" htmlFor="le-type">
+            <Select id="le-type" name="item_type" defaultValue="event">
+              {Object.entries(ITEM_TYPE_LABELS).map(([v, l]) => (
+                <option key={v} value={v}>
+                  {l}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        )}
+        {kind === 'training' && (
+          <Field label="Дата публікації" htmlFor="le-pub" hint="Для статті, дослідження, кейсу">
+            <Input id="le-pub" name="published_date" type="date" />
+          </Field>
+        )}
+        <Field label="Короткий зміст" htmlFor="le-summary">
+          <Input id="le-summary" name="summary" maxLength={1000} />
+        </Field>
+        {kind === 'training' && (
+          <Field label="Практична цінність для нас" htmlFor="le-value">
+            <Input id="le-value" name="value" maxLength={1000} placeholder="Що саме можемо взяти і застосувати" />
+          </Field>
+        )}
         <Field label="Дати словами" htmlFor="le-dates" hint="Якщо точної дати немає: «щочетверга», «у власному темпі»">
           <Input id="le-dates" name="dates_text" maxLength={200} />
         </Field>

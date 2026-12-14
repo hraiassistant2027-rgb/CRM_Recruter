@@ -126,6 +126,10 @@ const manualSchema = z.object({
   topic: z.string().trim().max(100),
   kind: z.enum(['training', 'career']),
   university_id: z.union([z.literal(''), uuidSchema]),
+  item_type: z.enum(['event', 'course', 'research', 'case', 'template', 'tool', 'article']),
+  published_date: z.string().trim(),
+  summary: z.string().trim().max(1000),
+  value: z.string().trim().max(1000),
 });
 
 // Додати захід вручну (бачить уся команда)
@@ -133,7 +137,7 @@ export async function addLearningEvent(_prev: FormState, formData: FormData): Pr
   const session = await requireSession();
   const parsed = manualSchema.safeParse(
     Object.fromEntries(
-      ['title', 'provider', 'start_date', 'end_date', 'dates_text', 'format', 'city', 'price', 'url', 'region', 'topic', 'kind', 'university_id'].map((k) => [k, formData.get(k) ?? '']),
+      ['title', 'provider', 'start_date', 'end_date', 'dates_text', 'format', 'city', 'price', 'url', 'region', 'topic', 'kind', 'university_id', 'summary', 'value', 'published_date'].map((k) => [k, formData.get(k) ?? '']).concat([['item_type', formData.get('item_type') ?? 'event']]),
     ),
   );
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? 'Перевірте дані' };

@@ -39,6 +39,9 @@ const EVENT_TOOL: Anthropic.Beta.BetaTool = {
       topic: S('Short topic in Ukrainian'),
       summary: S('One or two sentences in Ukrainian: what it is and why it is useful'),
       university: S('University or college that holds / hosts the event, if any'),
+      item_type: { type: 'string', enum: ['event', 'course', 'research', 'case', 'template', 'tool', 'article'], description: 'event — conference/webinar/training; course; research; case; template (template, checklist); tool; article (methodology, article)' },
+      published_date: S('YYYY-MM-DD publication date for materials (articles, research, cases)'),
+      value: S('Практична цінність для HR-департаменту KAN Development, 1–2 речення українською'),
     },
     required: ['title', 'format', 'region'],
   },
@@ -122,7 +125,7 @@ export async function eventFromLink(url: string, kind: LearningKind): Promise<Fo
     EVENT_TOOL,
     kind === 'career'
       ? 'The page describes a career event: a university career day, job fair, vacancy exhibition or meeting with students/graduates. Extract it.'
-      : 'The page describes a professional development event for HR / recruiters: conference, course, webinar or training. Extract it.',
+      : 'The page describes something useful for an HR / recruiting team: an event (conference, webinar, training), a course, or a material (research, trend report, case, methodology, template, checklist, tool). Extract it.',
   );
   const parsed = foundEventSchema.safeParse({ ...input, url: typeof input.url === 'string' && /^https?:\/\//.test(input.url) ? input.url : url });
   if (!parsed.success) throw new ImportError('На сторінці не знайшлося заходу. Перевірте посилання або заповніть вручну.');
