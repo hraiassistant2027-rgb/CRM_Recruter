@@ -1304,7 +1304,7 @@ html:is([data-ui='gold'], [data-ui='night'], [data-ui='emerald'], [data-ui='carb
   content: url('/banners/kan-lid-dark.webp?v=2');
 }
 html:is([data-ui='gold'], [data-ui='night'], [data-ui='emerald'], [data-ui='carbon'], [data-ui='carbonblue']) img[src^='/banners/homehub-lid'] {
-  content: url('/banners/homehub-lid-dark.webp?v=2');
+  content: url('/banners/homehub-lid-dark.webp?v=3');
 }
 
 /* «Графіт блу»: підкладка кнопок-акцентів у колір акценту простору. Спільне правило неоморфізму

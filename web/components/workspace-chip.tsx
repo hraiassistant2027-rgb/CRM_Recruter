@@ -2,7 +2,7 @@
 import { usePathname, useSearchParams } from 'next/navigation';
 import { resolveView } from '@/lib/dashboard-view';
 
-const MINI: Record<string, string> = { kan: '/banners/kan-lid.webp?v=6', homehub: '/banners/homehub-lid.webp?v=6' };
+const MINI: Record<string, string> = { kan: '/banners/kan-lid.webp?v=6', homehub: '/banners/homehub-lid.webp?v=7' };
 
 // Позначка поточного простору в шапці. На дашборді вона стоїть поруч із привітанням — тут лише відступ.
 // На «Моєму столі» велика шапка простору «згортається» в маленький ярлик-банер.
