@@ -3,6 +3,7 @@ import { CalendarRange, GraduationCap } from 'lucide-react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { KIND_INFO, LEARNING_COLUMNS, PLAN_COLORS, eventDates, type LearningEvent } from '@/lib/learning';
 import { addDays } from '@/lib/time';
+import { UniLogo, type UniBrief } from './uni-tag';
 
 const DAY = new Intl.DateTimeFormat('uk-UA', { weekday: 'short', day: 'numeric', timeZone: 'UTC' });
 
@@ -16,12 +17,12 @@ export async function LearningWeek({ supabase, week, userId, team }: { supabase:
   if (!names.size) return null;
   const { data } = await supabase
     .from('learning_events')
-    .select(`${LEARNING_COLUMNS}, universities(short_name, name)`)
+    .select(`${LEARNING_COLUMNS}, universities(id, short_name, name, logo_path, logo_updated_at)`)
     .in('id', [...names.keys()])
     .not('starts_on', 'is', null)
     .lte('starts_on', end)
     .order('starts_on');
-  type Row = LearningEvent & { universities: { short_name: string | null; name: string } | null };
+  type Row = LearningEvent & { universities: UniBrief | null };
   const events = ((data ?? []) as unknown as Row[]).filter((e) => (e.ends_on ?? e.starts_on)! >= week);
   if (!events.length) return null;
   const days = Array.from({ length: 7 }, (_, i) => addDays(week, i));
@@ -49,13 +50,16 @@ export async function LearningWeek({ supabase, week, userId, team }: { supabase:
             href={`/learning/item/${e.id}`}
             title={`${e.title}\n${eventDates(e)}${names.get(e.id) ? `\n${names.get(e.id)!.join(', ')}` : ''}`}
             style={{ gridColumn: `${col(e.starts_on!)} / ${col(e.ends_on ?? e.starts_on!) + 1}`, background: PLAN_COLORS[i % PLAN_COLORS.length] }}
-            className="truncate rounded-lg px-2 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:-translate-y-0.5"
+            className="flex min-w-0 items-center gap-1.5 truncate rounded-lg px-2 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:-translate-y-0.5"
           >
-            {e.title}
-            <span className="font-normal opacity-90">
-              {' · '}
-              {e.universities ? e.universities.short_name || e.universities.name : KIND_INFO[e.kind].task}
-              {team && names.get(e.id) ? ` · ${names.get(e.id)!.join(', ')}` : ''}
+            {e.universities && <UniLogo uni={e.universities} size={18} className="ring-0" />}
+            <span className="truncate">
+              {e.title}
+              <span className="font-normal opacity-90">
+                {' · '}
+                {e.universities ? e.universities.short_name || e.universities.name : KIND_INFO[e.kind].task}
+                {team && names.get(e.id) ? ` · ${names.get(e.id)!.join(', ')}` : ''}
+              </span>
             </span>
           </Link>
         ))}
@@ -65,7 +69,10 @@ export async function LearningWeek({ supabase, week, userId, team }: { supabase:
           <li key={e.id} className="flex items-start gap-2 text-sm">
             <span className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: PLAN_COLORS[i % PLAN_COLORS.length] }} aria-hidden />
             <Link href={`/learning/item/${e.id}`} className="min-w-0">
-              <span className="font-semibold text-ink">{e.title}</span>
+              <span className="inline-flex items-center gap-1.5 font-semibold text-ink">
+                {e.universities && <UniLogo uni={e.universities} size={18} />}
+                {e.title}
+              </span>
               <span className="block text-xs text-ink-soft">
                 {eventDates(e)} · {e.universities ? e.universities.short_name || e.universities.name : KIND_INFO[e.kind].task}
               </span>

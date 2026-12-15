@@ -5,6 +5,7 @@ import { requireSession } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { todayKyiv } from '@/lib/time';
 import { Badge, Card, PageHeader } from '@/components/ui';
+import { UniTag, type UniBrief } from '@/components/uni-tag';
 import { KIND_INFO, LEARNING_COLUMNS, PLAN_COLORS, coversDay, eventDates, inMonth, monthCells, planMonths, type LearningEvent } from '@/lib/learning';
 
 export const metadata: Metadata = { title: 'План навчання на пів року' };
@@ -53,8 +54,8 @@ export default async function LearningPlanPage({ searchParams }: { searchParams:
   const names = new Map<string, string[]>();
   for (const p of rows) names.set(p.event_id, [...(names.get(p.event_id) ?? []), p.full_name]);
   const ids = [...names.keys()];
-  const { data: evData } = ids.length ? await supabase.from('learning_events').select(`${LEARNING_COLUMNS}, universities(short_name, name)`).in('id', ids) : { data: [] };
-  type Row = LearningEvent & { universities: { short_name: string | null; name: string } | null };
+  const { data: evData } = ids.length ? await supabase.from('learning_events').select(`${LEARNING_COLUMNS}, universities(id, short_name, name, logo_path, logo_updated_at)`).in('id', ids) : { data: [] };
+  type Row = LearningEvent & { universities: UniBrief | null };
   const all = ((evData ?? []) as unknown as Row[]).filter((e) => !kind || e.kind === kind).sort((a, b) => (a.starts_on ?? '9999').localeCompare(b.starts_on ?? '9999') || a.title.localeCompare(b.title));
   const last = new Date(Date.UTC(Number(months[5].slice(0, 4)), Number(months[5].slice(5, 7)), 0)).toISOString().slice(0, 10);
   const dated = all.filter((e) => e.starts_on && (e.ends_on ?? e.starts_on) >= months[0] && e.starts_on <= last);
@@ -69,8 +70,9 @@ export default async function LearningPlanPage({ searchParams }: { searchParams:
         <Link href={`/learning/item/${e.id}`} className="font-semibold text-ink hover:text-accent-strong hover:underline">
           {e.title}
         </Link>
+        {e.universities && <UniTag uni={e.universities} className="my-0.5" />}
         <p className="text-xs text-ink-soft">
-          {eventDates(e)} · {e.universities ? `Вуз: ${e.universities.short_name || e.universities.name}` : KIND_INFO[e.kind].task}
+          {eventDates(e)} · {KIND_INFO[e.kind].task}
           {who === 'team' && names.get(e.id) ? ` · ${names.get(e.id)!.join(', ')}` : ''}
         </p>
       </div>

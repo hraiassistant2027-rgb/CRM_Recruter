@@ -7,6 +7,7 @@ import { createClient } from '@/lib/supabase/server';
 import { uuidSchema } from '@/lib/validation';
 import { todayKyiv } from '@/lib/time';
 import { Alert, Badge, Card } from '@/components/ui';
+import { UniLogo } from '@/components/uni-tag';
 import { FORMAT_LABELS, LEARNING_COLUMNS, eventDates, isPast, priceLabel, type LearningEvent } from '@/lib/learning';
 import { AddEventForm, DeleteEventButton, EventCheck, EventLinkForm } from '../../learning/client';
 import { ContactForm, DeleteContact, DeleteUniversity, EditUniversity, PhotoControls, type UniversityRow } from '../client';
@@ -29,7 +30,7 @@ export default async function UniversityPage({ params, searchParams }: Props) {
   const session = await requireSession();
   const supabase = await createClient();
   const [{ data: uniData }, { data: contactData }, { data: eventData }, { data: markData }] = await Promise.all([
-    supabase.from('universities').select('id, name, short_name, city, website, description, photo_path, photo_updated_at, created_by').eq('id', id).maybeSingle(),
+    supabase.from('universities').select('id, name, short_name, city, website, description, photo_path, photo_updated_at, logo_path, logo_updated_at, created_by').eq('id', id).maybeSingle(),
     supabase.from('university_contacts').select('id, full_name, position, phone, email, note').eq('university_id', id).order('created_at'),
     supabase.from('learning_events').select(LEARNING_COLUMNS).eq('university_id', id).order('starts_on', { ascending: true, nullsFirst: false }),
     supabase.from('learning_marks').select('event_id, status').eq('user_id', session.userId),
@@ -69,21 +70,25 @@ export default async function UniversityPage({ params, searchParams }: Props) {
   return (
     <div className="page-in space-y-5">
       {fromLink && <Alert kind="success">Картку заповнено з посилання. Перевірте дані — за потреби натисніть «Редагувати».</Alert>}
-      <div className="overflow-hidden rounded-3xl bg-white shadow-card">
-        <div className="relative h-48 bg-soft md:h-64">
+      <div className="flex flex-col gap-5 rounded-3xl bg-white p-5 shadow-card sm:flex-row md:p-6">
+        {/* Фото — акуратний портретний формат 7×8, а не на всю шапку */}
+        <div className="relative aspect-[7/8] w-40 shrink-0 self-center overflow-hidden rounded-2xl bg-soft shadow-card sm:w-56 sm:self-start">
           {uni.photo_path ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={`/api/university-photo/${uni.id}?v=${encodeURIComponent(uni.photo_updated_at ?? '')}`} alt={uni.name} className="h-full w-full object-cover" />
           ) : (
-            <School className="absolute inset-0 m-auto h-20 w-20 text-accent-strong opacity-30" aria-hidden />
+            <School className="absolute inset-0 m-auto h-16 w-16 text-accent-strong opacity-30" aria-hidden />
           )}
         </div>
-        <div className="space-y-3 p-5 md:p-6">
+        <div className="min-w-0 flex-1 space-y-3">
           <div className="flex flex-wrap items-center gap-2">
             {uni.short_name && <Badge tone="dark">{uni.short_name}</Badge>}
             {uni.city && <Badge>{uni.city}</Badge>}
           </div>
-          <h1 className="text-2xl font-bold leading-tight tracking-tight text-ink md:text-[28px]">{uni.name}</h1>
+          <div className="flex items-center gap-3">
+            <UniLogo uni={uni} size={52} className="rounded-2xl shadow-card" />
+            <h1 className="text-2xl font-bold leading-tight tracking-tight text-ink md:text-[28px]">{uni.name}</h1>
+          </div>
           {uni.website && (
             <a href={uni.website} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm font-semibold text-accent-strong hover:underline">
               {uni.website.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')} <ExternalLink className="h-3.5 w-3.5" aria-hidden />
@@ -92,6 +97,7 @@ export default async function UniversityPage({ params, searchParams }: Props) {
           {uni.description && <p className="whitespace-pre-line text-sm leading-relaxed text-ink">{uni.description}</p>}
           <div className="flex flex-wrap items-center gap-2 pt-1">
             <PhotoControls id={uni.id} hasPhoto={!!uni.photo_path} />
+            <PhotoControls id={uni.id} hasPhoto={!!uni.logo_path} logo />
             <EditUniversity uni={uni} />
             <DeleteUniversity id={uni.id} />
           </div>

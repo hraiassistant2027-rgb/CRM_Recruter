@@ -58,57 +58,80 @@ export async function deleteUniversity(id: string): Promise<FormState> {
   await requireSession();
   if (!uuidSchema.safeParse(id).success) return { error: 'Невірний вуз' };
   const supabase = await createClient();
-  const { data, error } = await supabase.from('universities').delete().eq('id', id).select('photo_path');
+  const { data, error } = await supabase.from('universities').delete().eq('id', id).select('photo_path, logo_path');
   if (error) return { error: translateError(error) };
   if (!data?.length) return { error: 'Видалити картку може той, хто її створив, або суперадміністратор' };
-  const path = (data[0] as { photo_path: string | null }).photo_path;
-  if (path) await createAdminClient().storage.from('avatars').remove([path]);
+  const row = data[0] as { photo_path: string | null; logo_path: string | null };
+  const paths = [row.photo_path, row.logo_path].filter((x): x is string => !!x);
+  if (paths.length) await createAdminClient().storage.from('avatars').remove(paths);
   refresh();
   redirect('/universities');
 }
 
 const TYPES: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 
-// Фото навчального закладу (до 3 МБ, JPG/PNG/WebP) — у приватному сховищі, видно лише в CRM
-export async function uploadUniversityPhoto(id: string, fd: FormData): Promise<FormState> {
+// Зображення вузу: фото (до 3 МБ) або логотип (до 1 МБ), JPG/PNG/WebP — у приватному сховищі, видно лише в CRM
+const IMAGE = {
+  photo: { path: 'photo_path', at: 'photo_updated_at', max: 3, label: 'Фото', done: 'Фото оновлено', gone: 'Фото прибрано' },
+  logo: { path: 'logo_path', at: 'logo_updated_at', max: 1, label: 'Логотип', done: 'Логотип оновлено', gone: 'Логотип прибрано' },
+} as const;
+type ImageKind = keyof typeof IMAGE;
+
+async function uploadImage(id: string, kind: ImageKind, fd: FormData): Promise<FormState> {
   await requireSession();
+  const k = IMAGE[kind];
   if (!uuidSchema.safeParse(id).success) return { error: 'Невірний вуз' };
   const file = fd.get('file');
-  if (!(file instanceof File) || !file.size) return { error: 'Оберіть фото' };
-  if (file.size > 3 * 1024 * 1024) return { error: 'Фото завелике — до 3 МБ' };
-  if (!TYPES[file.type]) return { error: 'Підходять фото JPG, PNG або WebP' };
+  if (!(file instanceof File) || !file.size) return { error: kind === 'logo' ? 'Оберіть логотип' : 'Оберіть фото' };
+  if (file.size > k.max * 1024 * 1024) return { error: `${k.label} завеликий — до ${k.max} МБ` };
+  if (!TYPES[file.type]) return { error: 'Підходять зображення JPG, PNG або WebP' };
   const bytes = new Uint8Array(await file.arrayBuffer());
   const ext = sniffImage(bytes);
-  if (!ext) return { error: 'Файл не схожий на фото' };
+  if (!ext) return { error: 'Файл не схожий на зображення' };
   const supabase = await createClient();
   const now = new Date().toISOString();
-  const { data: allowed, error: permError } = await supabase.from('universities').update({ photo_updated_at: now }).eq('id', id).select('photo_path');
-  if (permError || !allowed?.length) return { error: 'Не вдалося змінити фото' };
-  const old = (allowed[0] as { photo_path: string | null }).photo_path;
+  const { data: allowed, error: permError } = await supabase.from('universities').update({ [k.at]: now }).eq('id', id).select(k.path);
+  if (permError || !allowed?.length) return { error: `Не вдалося змінити: ${k.label.toLowerCase()}` };
+  const old = (allowed[0] as Record<string, string | null>)[k.path];
   const admin = createAdminClient();
-  const path = `universities/${id}/${randomUUID().replace(/-/g, '').slice(0, 16)}.${ext}`;
+  const path = `universities/${id}/${kind === 'logo' ? 'logo-' : ''}${randomUUID().replace(/-/g, '').slice(0, 16)}.${ext}`;
   const { error: upErr } = await admin.storage.from('avatars').upload(path, bytes, { contentType: file.type, upsert: false });
-  if (upErr) return { error: 'Не вдалося зберегти фото' };
-  const { error } = await supabase.from('universities').update({ photo_path: path, photo_updated_at: now }).eq('id', id);
+  if (upErr) return { error: 'Не вдалося зберегти зображення' };
+  const { error } = await supabase.from('universities').update({ [k.path]: path, [k.at]: now }).eq('id', id);
   if (error) {
     await admin.storage.from('avatars').remove([path]);
-    return { error: 'Не вдалося зберегти фото' };
+    return { error: 'Не вдалося зберегти зображення' };
   }
   if (old) await admin.storage.from('avatars').remove([old]);
   refresh(id);
-  return { ok: 'Фото оновлено' };
+  return { ok: k.done };
 }
 
-export async function removeUniversityPhoto(id: string): Promise<FormState> {
+async function removeImage(id: string, kind: ImageKind): Promise<FormState> {
   await requireSession();
+  const k = IMAGE[kind];
   if (!uuidSchema.safeParse(id).success) return { error: 'Невірний вуз' };
   const supabase = await createClient();
-  const { data: old } = await supabase.from('universities').select('photo_path').eq('id', id).maybeSingle<{ photo_path: string | null }>();
-  const { error } = await supabase.from('universities').update({ photo_path: null, photo_updated_at: new Date().toISOString() }).eq('id', id);
+  const { data: old } = await supabase.from('universities').select(k.path).eq('id', id).maybeSingle();
+  const { error } = await supabase.from('universities').update({ [k.path]: null, [k.at]: new Date().toISOString() }).eq('id', id);
   if (error) return { error: translateError(error) };
-  if (old?.photo_path) await createAdminClient().storage.from('avatars').remove([old.photo_path]);
+  const oldPath = (old as Record<string, string | null> | null)?.[k.path];
+  if (oldPath) await createAdminClient().storage.from('avatars').remove([oldPath]);
   refresh(id);
-  return { ok: 'Фото прибрано' };
+  return { ok: k.gone };
+}
+
+export async function uploadUniversityPhoto(id: string, fd: FormData): Promise<FormState> {
+  return uploadImage(id, 'photo', fd);
+}
+export async function removeUniversityPhoto(id: string): Promise<FormState> {
+  return removeImage(id, 'photo');
+}
+export async function uploadUniversityLogo(id: string, fd: FormData): Promise<FormState> {
+  return uploadImage(id, 'logo', fd);
+}
+export async function removeUniversityLogo(id: string): Promise<FormState> {
+  return removeImage(id, 'logo');
 }
 
 const contactSchema = z.object({
