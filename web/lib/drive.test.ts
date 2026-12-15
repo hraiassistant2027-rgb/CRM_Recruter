@@ -52,7 +52,13 @@ describe('банк резюме: пошук на Google Диску', () => {
   });
   it('номер телефону шукається в усіх записах', () => {
     const query = buildQuery({ ...F, text: '+38 068 936 51 79' });
-    expect(query).toContain(`(fullText contains '0689365179' or fullText contains '380689365179' or fullText contains '"068 936 51 79"'`);
-    expect(query).not.toContain("fullText contains '68'");
+    expect(query).toContain(`(fullText contains '0689365179' or fullText contains '380689365179'`);
+    expect(query).toContain(`fullText contains '"068 936 51 79"'`);
+    expect(query).not.toContain("fullText contains '38')");
+  });
+  it('номер із нестандартними групами цифр: + 38050 259 86 87', () => {
+    const query = buildQuery({ ...F, text: '+ 38050 259 86 87' });
+    expect(query).toContain(`((fullText contains '"259 86 87"' or`);
+    expect(query).toContain(`fullText contains '38050'`);
   });
 });

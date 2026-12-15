@@ -1,6 +1,6 @@
 import 'server-only';
 import { googleFetch, type GoogleSession } from '@/lib/google';
-import { norm, phoneVariants, splitPhones, variants, words, type BankFilters } from '@/lib/bank-search';
+import { norm, phoneTailVariants, phoneVariants, splitPhones, variants, words, type BankFilters } from '@/lib/bank-search';
 export { norm, variants, words, splitPhones, phoneVariants, type BankFilters } from '@/lib/bank-search';
 
 // Банк резюме: пошук по папці архіву на Google Диску. Google сам індексує текст PDF, Word
@@ -95,7 +95,9 @@ export function buildQuery(f: BankFilters): string {
   const fields = [f.text, f.position, f.city, ...f.skills.split(',')].map(splitPhones);
   // Номер телефону — у будь-якому записі: 066-942-43-47, 0669424347, +38 066 942 43 47
   for (const phone of [...new Set(fields.flatMap((x) => x.phones))].slice(0, 3)) {
-    parts.push(`(${phoneVariants(phone).map((v) => `fullText contains ${q(v)}`).join(' or ')})`);
+    const any = (vs: string[]) => vs.map((v) => `fullText contains ${q(v)}`).join(' or ');
+    const { tail, code } = phoneTailVariants(phone);
+    parts.push(`(${any(phoneVariants(phone))} or ((${any(tail)}) and (${any(code)})))`);
   }
   const all = fields.flatMap((x) => words(x.rest));
   // Кожне слово має бути в резюме (у тексті або в назві файлу), у будь-якому порядку
