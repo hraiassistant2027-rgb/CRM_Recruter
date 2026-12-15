@@ -21,7 +21,7 @@ export const metadata: Metadata = { title: 'Дашборд' };
 const HEADERS: Record<string, { src: string; alt: string; w: number; h: number; attached?: boolean }> = {
   // Вузькі шапки-плашки з будинками, що виступають над рамкою; лежать «кришкою» на модулі
   kan: { src: '/banners/kan-lid.webp?v=6', alt: 'KAN Talent', w: 1249, h: 215, attached: true },
-  homehub: { src: '/banners/homehub-lid.webp?v=6', alt: 'HomeHub', w: 1249, h: 215, attached: true },
+  homehub: { src: '/banners/homehub-lid.webp?v=7', alt: 'HomeHub', w: 1249, h: 215, attached: true },
 };
 
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
