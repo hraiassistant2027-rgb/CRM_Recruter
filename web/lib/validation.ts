@@ -196,6 +196,13 @@ export const vacancySchema = z
     department_id: optionalUuid,
     hiring_manager_name: optionalText(200, "Задовге ім'я"),
     hiring_manager_id: optionalUuid,
+    client_emails: z
+      .string()
+      .trim()
+      .max(500, 'Задовгий список адрес')
+      .transform((v) => v.split(/[,;\s]+/).filter(Boolean).map((a) => a.toLowerCase()))
+      .refine((list) => list.every((a) => /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(a)), { message: 'Перевірте email: кілька адрес — через кому' })
+      .transform((list) => (list.length ? [...new Set(list)].join(', ') : null)),
     recruiter_id: optionalUuid,
     headcount: z
       .string()

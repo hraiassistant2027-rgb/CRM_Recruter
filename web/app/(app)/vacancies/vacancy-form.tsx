@@ -127,6 +127,9 @@ export function VacancyForm({
         <Field label="Керівник-замовник (якщо не користувач CRM)" htmlFor="hiring_manager_name" error={fe.hiring_manager_name}>
           <Input id="hiring_manager_name" name="hiring_manager_name" defaultValue={v?.hiring_manager_name ?? ''} placeholder="ПІБ, посада" />
         </Field>
+        <Field label="Email замовника" htmlFor="client_emails" error={fe.client_emails} hint="Для «Звіту замовнику». Кілька адрес — через кому">
+          <Input id="client_emails" name="client_emails" type="text" inputMode="email" defaultValue={v?.client_emails ?? ''} placeholder="zamovnyk@example.com" />
+        </Field>
         <Field label="Кількість місць" htmlFor="headcount" error={fe.headcount}>
           <Input id="headcount" name="headcount" inputMode="numeric" defaultValue={String(v?.headcount ?? 1)} />
         </Field>
