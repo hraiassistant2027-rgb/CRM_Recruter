@@ -1,9 +1,9 @@
 'use client';
 import Link from 'next/link';
-import { useState, useTransition } from 'react';
-import { addFromBank, searchResumeBank, type BankResult } from '@/app/(app)/resume-bank/actions';
+import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
+import { addFromBank, bankFileText, searchResumeBank, type BankResult } from '@/app/(app)/resume-bank/actions';
 import { Alert, Button, Field, Input, Select } from '@/components/ui';
-import type { BankFilters } from '@/lib/drive';
+import { highlightParts, highlightRegex, type BankFilters } from '@/lib/bank-search';
 
 const EMPTY: BankFilters = { text: '', position: '', city: '', skills: '', name: '', type: '', since: '', until: '' };
 
@@ -18,6 +18,7 @@ export function ResumeBank({ vacancies, canAdd }: { vacancies: { id: string; tit
   const [preview, setPreview] = useState<BankResult | null>(null);
   const [vacancyId, setVacancyId] = useState('');
   const [added, setAdded] = useState<Record<string, { ok: boolean; text: string; candidateId?: string }>>({});
+  const [searched, setSearched] = useState<BankFilters>(EMPTY);
   const [busy, start] = useTransition();
   const [adding, startAdd] = useTransition();
   const set = (k: keyof BankFilters) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setFilters({ ...filters, [k]: e.target.value });
@@ -31,6 +32,7 @@ export function ResumeBank({ vacancies, canAdd }: { vacancies: { id: string; tit
         return;
       }
       setResults(more ? [...(results ?? []), ...(r.files ?? [])] : r.files ?? []);
+      if (!more) setSearched(filters);
       setNext(r.next ?? null);
       if (!more) setPreview(null);
     });
@@ -162,28 +164,81 @@ export function ResumeBank({ vacancies, canAdd }: { vacancies: { id: string; tit
             )}
           </div>
 
-          {preview && (
-            <aside className="xl:sticky xl:top-4 xl:self-start">
-              <div className="overflow-hidden rounded-3xl bg-white shadow-card">
-                <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-2 text-sm">
-                  <span className="truncate font-medium">{preview.name}</span>
-                  <span className="flex shrink-0 gap-3">
-                    {preview.webViewLink && (
-                      <a href={preview.webViewLink} target="_blank" rel="noopener noreferrer" className="underline">
-                        Відкрити в Диску
-                      </a>
-                    )}
-                    <button type="button" onClick={() => setPreview(null)} className="underline">
-                      Закрити
-                    </button>
-                  </span>
-                </div>
-                <iframe src={`https://drive.google.com/file/d/${preview.id}/preview`} title={preview.name} className="h-[80vh] w-full" allow="autoplay" />
-              </div>
-            </aside>
-          )}
+          {preview && <Preview file={preview} filters={searched} onClose={() => setPreview(null)} />}
         </div>
       )}
     </div>
+  );
+}
+
+// Перегляд резюме: текст із підсвіченими жовтим словами й номерами з пошуку або оригінал з Диска
+function Preview({ file, filters, onClose }: { file: BankResult; filters: BankFilters; onClose: () => void }) {
+  const [mode, setMode] = useState<'text' | 'original'>('text');
+  const [state, setState] = useState<{ id: string; text?: string; error?: string } | null>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const re = useMemo(() => highlightRegex(filters), [filters]);
+
+  useEffect(() => {
+    let alive = true;
+    setState(null);
+    bankFileText(file.id).then((r) => alive && setState({ id: file.id, ...r }));
+    return () => {
+      alive = false;
+    };
+  }, [file.id]);
+
+  const parts = useMemo(() => (state?.text ? highlightParts(state.text, re) : []), [state, re]);
+  const hits = parts.filter((p) => p.hit).length;
+
+  // Прокрутка до першого збігу
+  useEffect(() => {
+    if (mode === 'text' && hits) box.current?.querySelector('mark')?.scrollIntoView({ block: 'center' });
+  }, [mode, hits, parts]);
+
+  return (
+    <aside className="xl:sticky xl:top-4 xl:self-start">
+      <div className="overflow-hidden rounded-3xl bg-white shadow-card">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-2 text-sm">
+          <span className="min-w-0 flex-1 truncate font-medium">{file.name}</span>
+          <span className="flex shrink-0 items-center gap-3">
+            <span className="flex overflow-hidden rounded-full border border-line text-xs">
+              <button type="button" onClick={() => setMode('text')} className={`px-2.5 py-1 ${mode === 'text' ? 'bg-accent-soft font-medium' : ''}`}>
+                Текст зі збігами{state?.text && re ? ` (${hits})` : ''}
+              </button>
+              <button type="button" onClick={() => setMode('original')} className={`px-2.5 py-1 ${mode === 'original' ? 'bg-accent-soft font-medium' : ''}`}>
+                Оригінал
+              </button>
+            </span>
+            {file.webViewLink && (
+              <a href={file.webViewLink} target="_blank" rel="noopener noreferrer" className="underline">
+                Відкрити в Диску
+              </a>
+            )}
+            <button type="button" onClick={onClose} className="underline">
+              Закрити
+            </button>
+          </span>
+        </div>
+        {mode === 'original' ? (
+          <iframe src={`https://drive.google.com/file/d/${file.id}/preview`} title={file.name} className="h-[80vh] w-full" allow="autoplay" />
+        ) : !state || state.id !== file.id ? (
+          <p className="p-4 text-sm text-ink-soft">Читаємо текст резюме…</p>
+        ) : state.error ? (
+          <p className="p-4 text-sm text-ink-soft">{state.error}</p>
+        ) : (
+          <div ref={box} className="h-[80vh] overflow-auto whitespace-pre-wrap break-words p-4 text-sm leading-relaxed">
+            {parts.map((p, i) =>
+              p.hit ? (
+                <mark key={i} className="rounded-sm bg-yellow-300 px-0.5 text-neutral-900">
+                  {p.text}
+                </mark>
+              ) : (
+                <span key={i}>{p.text}</span>
+              ),
+            )}
+          </div>
+        )}
+      </div>
+    </aside>
   );
 }

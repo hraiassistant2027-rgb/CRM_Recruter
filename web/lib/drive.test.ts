@@ -50,4 +50,9 @@ describe('банк резюме: пошук на Google Диску', () => {
     expect(nameScore('Бойко Станіслав.docx', { ...F, text: 'бойко вячеслав' })).toEqual({ hits: 1, total: 2 });
     expect(nameScore('Проценко Зоряна.rtf', { ...F, text: 'Бойко' })).toEqual({ hits: 0, total: 1 });
   });
+  it('номер телефону шукається в усіх записах', () => {
+    const query = buildQuery({ ...F, text: '+38 068 936 51 79' });
+    expect(query).toContain(`(fullText contains '0689365179' or fullText contains '380689365179' or fullText contains '"068 936 51 79"'`);
+    expect(query).not.toContain("fullText contains '68'");
+  });
 });
