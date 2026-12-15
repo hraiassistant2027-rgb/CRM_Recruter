@@ -103,7 +103,20 @@ export function splitPhones(value: string): { phones: string[]; rest: string } {
 /** Як номер може бути записаний у резюме (фрази в лапках Диск шукає незалежно від дефісів, дужок і пробілів) */
 export function phoneVariants(p: string): string[] {
   const [a, b, c, d] = [p.slice(0, 3), p.slice(3, 6), p.slice(6, 8), p.slice(8)];
-  return [p, `38${p}`, `"${a} ${b} ${c} ${d}"`, `"${a} ${b} ${c}${d}"`, `"${a} ${b}${c}${d}"`, `"${a.slice(1)} ${b} ${c} ${d}"`];
+  return [p, `38${p}`, `8${p}`, `"${a} ${b} ${c} ${d}"`, `"${a} ${b} ${c}${d}"`, `"${a} ${b}${c}${d}"`, `"${a.slice(1)} ${b} ${c} ${d}"`];
+}
+
+/**
+ * Диск шукає цілі групи цифр, тому «+38050 259 86 87» не знаходиться за «050 259 86 87».
+ * Запасний варіант: останні 7 цифр у звичних групуваннях + код оператора окремо чи разом із 38/8.
+ */
+export function phoneTailVariants(p: string): { tail: string[]; code: string[] } {
+  const t = p.slice(3);
+  const code = p.slice(0, 3);
+  return {
+    tail: [`"${t.slice(0, 3)} ${t.slice(3, 5)} ${t.slice(5)}"`, `"${t.slice(0, 3)} ${t.slice(3)}"`, t, `"${t.slice(0, 2)} ${t.slice(2, 4)} ${t.slice(4)}"`, `"${t.slice(0, 4)} ${t.slice(4)}"`],
+    code: [code, `38${code}`, `8${code}`, code.slice(1)],
+  };
 }
 
 // ---------------------------------------------------------------------
