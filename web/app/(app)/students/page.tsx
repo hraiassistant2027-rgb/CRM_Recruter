@@ -7,6 +7,8 @@ import { Card, Input, PageHeader } from '@/components/ui';
 import { INTERESTS, STUDENT_COLUMNS, STUDENT_STATUSES, UNIVERSITIES, universityLabel, type Student } from '@/lib/students';
 import { CheckCircle2, FileText, LayoutGrid, List, Mail, MessageCircle, Phone, TriangleAlert } from 'lucide-react';
 import { ImportStudents, StatusSelect, StudentDialog, ToCandidate } from './client';
+import { matchUniversity } from '@/lib/learning';
+import { UNI_BRIEF_COLUMNS, UniLogo, type UniBrief } from '@/components/uni-tag';
 
 export const metadata: Metadata = { title: 'Студенти' };
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
@@ -46,6 +48,14 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
   const byEvent = new Map<string, number>();
   for (const r of (allYears ?? []) as { event: string | null }[]) if (r.event) byEvent.set(r.event, (byEvent.get(r.event) ?? 0) + 1);
   const events = [...byEvent.entries()].sort((a, b) => b[1] - a[1]);
+  // Логотипи вузів із «Вузів на контакті»: за назвою вузу студента або за назвою заходу («КНУБА, березень 2025»)
+  const { data: uniData } = await supabase.from('universities').select(UNI_BRIEF_COLUMNS).limit(500);
+  const unis = (uniData ?? []) as UniBrief[];
+  const uniFor = (text: string | null | undefined) => {
+    const id = matchUniversity(text ?? null, unis);
+    return id ? (unis.find((u) => u.id === id) ?? null) : null;
+  };
+  const studentUni = (st: Student) => uniFor(universityLabel(st)) ?? uniFor(st.event);
   const qs = (patch: Record<string, string>) => {
     const p = new URLSearchParams();
     for (const [k, v] of Object.entries({ ...f, ...patch })) if (v && !(k === 'view' && v === 'cards')) p.set(k, v);
@@ -77,7 +87,10 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
       <div className="mb-4 grid grid-cols-3 gap-2 md:gap-3">
         {Object.entries(UNIVERSITIES).map(([k, v]) => (
           <Link key={k} href={`/students?uni=${k}`} className={`rounded-2xl p-3 shadow-card md:p-4 ${f.uni === k ? 'bg-soft' : 'bg-white'} hover:bg-panel`}>
-            <p className="line-clamp-2 text-[11px] font-semibold text-ink-soft md:text-xs">{v}</p>
+            <p className="flex items-center gap-1.5 text-[11px] font-semibold text-ink-soft md:text-xs">
+              {uniFor(v) && <UniLogo uni={uniFor(v)!} size={20} />}
+              <span className="line-clamp-2">{v}</span>
+            </p>
             <p className="mt-1 text-3xl font-bold tabular-nums">{byUni.get(k) ?? 0}</p>
           </Link>
         ))}
@@ -89,7 +102,12 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
             усі
           </Link>
           {events.map(([e, n]) => (
-            <Link key={e} href={qs({ event: e })} className={`rounded-full px-3 py-1 ${f.event === e ? 'bg-accent text-on-accent' : 'bg-white shadow-card hover:bg-panel'}`}>
+            <Link
+              key={e}
+              href={qs({ event: e })}
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 ${uniFor(e) ? 'pl-1' : ''} ${f.event === e ? 'bg-accent text-on-accent' : 'bg-white shadow-card hover:bg-panel'}`}
+            >
+              {uniFor(e) && <UniLogo uni={uniFor(e)!} size={20} className="rounded-full" />}
               {e} <span className="tabular-nums opacity-70">· {n}</span>
             </Link>
           ))}
@@ -171,7 +189,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
         ) : (
           <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
             {rows.map((s) => (
-              <StudentCard key={s.id} s={s} canEdit={canEdit} canCreate={canCreate} />
+              <StudentCard key={s.id} s={s} canEdit={canEdit} canCreate={canCreate} uni={studentUni(s)} eventUni={uniFor(s.event)} />
             ))}
           </div>
         )
@@ -204,12 +222,24 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
                   {s.notes && <span className="mt-0.5 block max-w-72 truncate text-xs text-ink-soft" title={s.notes}>{s.notes}</span>}
                 </td>
                 <td className="px-3 py-3">
-                  {s.university === 'other' ? s.university_other ?? 'Інший' : UNIVERSITIES[s.university]}
+                  <span className="inline-flex items-center gap-1.5">
+                    {studentUni(s) && <UniLogo uni={studentUni(s)!} size={18} />}
+                    {s.university === 'other' ? s.university_other ?? 'Інший' : UNIVERSITIES[s.university]}
+                  </span>
                   {s.faculty && <span className="block text-xs text-ink-soft">{s.faculty}</span>}
                 </td>
                 <td className="px-3 py-3">{s.specialty ?? '—'}</td>
                 <td className="px-3 py-3 text-center tabular-nums">{s.course ?? s.course_raw ?? '—'}</td>
-                <td className="px-3 py-3 text-xs">{s.event ?? '—'}</td>
+                <td className="px-3 py-3 text-xs">
+                  {s.event ? (
+                    <span className="inline-flex items-center gap-1.5">
+                      {uniFor(s.event) && <UniLogo uni={uniFor(s.event)!} size={16} className="rounded-full" />}
+                      {s.event}
+                    </span>
+                  ) : (
+                    '—'
+                  )}
+                </td>
                 <td className="px-3 py-3">{INTERESTS[s.interest]}</td>
                 <td className="px-3 py-3">{canEdit ? <StatusSelect id={s.id} value={s.status} /> : STUDENT_STATUSES[s.status]}</td>
                 <td className="px-3 py-3">
@@ -238,7 +268,7 @@ const initials = (n: string) =>
     .toUpperCase();
 
 // Картка студента-кандидата: усі дані з анкети
-function StudentCard({ s, canEdit, canCreate }: { s: Student; canEdit: boolean; canCreate: boolean }) {
+function StudentCard({ s, canEdit, canCreate, uni, eventUni }: { s: Student; canEdit: boolean; canCreate: boolean; uni: UniBrief | null; eventUni: UniBrief | null }) {
   const course = s.course ? `${s.course} курс${s.course_raw ? ` (${s.course_raw})` : ''}` : s.course_raw;
   return (
     <article className="flex flex-col rounded-3xl bg-white p-5 shadow-card">
@@ -246,7 +276,8 @@ function StudentCard({ s, canEdit, canCreate }: { s: Student; canEdit: boolean; 
         <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-soft text-sm font-bold text-accent-strong">{initials(s.full_name)}</span>
         <div className="min-w-0 flex-1">
           <h3 className="truncate font-semibold" title={s.full_name}>{s.full_name}</h3>
-          <p className="truncate text-xs text-ink-soft">
+          <p className="flex items-center gap-1.5 truncate text-xs text-ink-soft">
+            {uni && <UniLogo uni={uni} size={16} />}
             {universityLabel(s)}
             {s.faculty ? ` · ${s.faculty}` : ''}
           </p>
@@ -254,7 +285,9 @@ function StudentCard({ s, canEdit, canCreate }: { s: Student; canEdit: boolean; 
         {canEdit && <StudentDialog student={s} />}
       </header>
       {s.event && (
-        <p className="mt-3 inline-flex w-fit rounded-full bg-soft px-2.5 py-0.5 text-xs font-medium text-accent-strong">🎪 {s.event}</p>
+        <p className={`mt-3 inline-flex w-fit items-center gap-1.5 rounded-full bg-soft py-0.5 pr-2.5 text-xs font-medium text-accent-strong ${eventUni ? 'pl-0.5' : 'pl-2.5'}`}>
+          {eventUni ? <UniLogo uni={eventUni} size={18} className="rounded-full" /> : '🎪'} {s.event}
+        </p>
       )}
       <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-sm">
         <dt className="text-ink-soft">Курс</dt>
