@@ -5,7 +5,6 @@ import { createClient } from '@/lib/supabase/server';
 import { can, canOn } from '@/lib/permissions';
 import { Alert, Card, PageHeader } from '@/components/ui';
 import { ResumeBank } from '@/components/resume-bank';
-import { formatDate } from '@/lib/candidates';
 import type { BankConfig } from '@/lib/drive';
 
 export const metadata: Metadata = { title: 'Банк резюме' };
@@ -30,7 +29,7 @@ export default async function ResumeBankPage() {
     <>
       <PageHeader
         title="Банк резюме"
-        description={cfg ? `Архів на Google Диску: «${cfg.folderName}» · оновлено ${formatDate(cfg.updatedAt)}` : 'Пошук по архіву резюме на Google Диску'}
+        description={cfg ? `Архів на Google Диску: «${cfg.folderName}». Пошук іде по назвах і тексту всіх файлів, нові файли й папки враховуються одразу.` : 'Пошук по архіву резюме на Google Диску'}
       />
       {!cfg ? (
         <Card>

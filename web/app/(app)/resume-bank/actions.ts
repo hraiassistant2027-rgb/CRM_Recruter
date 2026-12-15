@@ -1,6 +1,7 @@
 'use server';
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { translateError } from '@/lib/errors';
 import { GoogleNotConnected, googleSession } from '@/lib/google';
 import { collectFolders, downloadDriveFile, folderIdFromLink, resolveFolder, searchBank, type BankConfig, type BankFilters, type DriveFile } from '@/lib/drive';
@@ -53,7 +54,23 @@ export async function saveBankFolder(link: string): Promise<{ ok?: string; error
 // ---------------------------------------------------------------------
 // Пошук і додавання в базу кандидатів
 // ---------------------------------------------------------------------
-export type BankResult = DriveFile & { candidateId: string | null };
+export type BankResult = DriveFile & { candidateId: string | null; nameHits: number; nameTotal: number };
+
+// Нові підпапки архіву, знайдені під час пошуку, дописуємо до збереженого списку, щоб наступні
+// пошуки не перевіряли їх знову. Папки підтверджено Диском як вкладені в папку архіву.
+async function rememberFolders(newFolders: string[]) {
+  if (!newFolders.length) return;
+  const supabase = await createClient();
+  const { data } = await supabase.from('app_settings').select('workspace_id, value').eq('key', 'resume_bank').maybeSingle();
+  const row = data as { workspace_id: string; value: BankConfig } | null;
+  if (!row) return;
+  const folders = [...new Set([...row.value.folders, ...newFolders])];
+  await createAdminClient()
+    .from('app_settings')
+    .update({ value: { ...row.value, folders, updatedAt: new Date().toISOString() } })
+    .eq('workspace_id', row.workspace_id)
+    .eq('key', 'resume_bank');
+}
 
 export async function searchResumeBank(filters: BankFilters, pageToken?: string | null): Promise<{ error?: string; files?: BankResult[]; next?: string | null }> {
   const cfg = await config();
@@ -63,7 +80,8 @@ export async function searchResumeBank(filters: BankFilters, pageToken?: string 
   if (!auth.user) return { error: 'Сесія завершилася' };
   try {
     const session = await googleSession(auth.user.id);
-    const { files, nextPageToken } = await searchBank(session, cfg, filters, pageToken ?? undefined);
+    const { files, nextPageToken, newFolders } = await searchBank(session, cfg, filters, pageToken ?? undefined);
+    await rememberFolders(newFolders).catch(() => undefined);
     // Нічого не знайшлося — перевіряємо, чи взагалі відкрита папка архіву для Google цього користувача
     if (!files.length && !pageToken) {
       try {

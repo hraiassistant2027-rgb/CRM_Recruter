@@ -47,7 +47,7 @@ export function ResumeBank({ vacancies, canAdd }: { vacancies: { id: string; tit
       >
         <div className="md:col-span-2">
           <Field label="Будь-які слова з резюме" htmlFor="b-text">
-            <Input id="b-text" value={filters.text} onChange={set('text')} placeholder="монолітні роботи, ПЦБ, бригадир…" />
+            <Input id="b-text" value={filters.text} onChange={set('text')} placeholder="Бойко Вячеслав, монолітні роботи…" />
           </Field>
         </div>
         <Field label="Посада" htmlFor="b-pos">
@@ -95,7 +95,7 @@ export function ResumeBank({ vacancies, canAdd }: { vacancies: { id: string; tit
           <div className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
               <span className="text-ink-soft">
-                {results.length === 0 ? 'Нічого не знайдено. Спробуйте менше слів або інше написання.' : `Знайдено: ${results.length}${next ? '+' : ''}`}
+                {results.length === 0 ? 'Нічого не знайдено. Спробуйте менше слів: шукаються резюме, де є всі введені слова.' : `Знайдено: ${results.length}${next ? '+' : ''}`}
               </span>
               {canAdd && results.length > 0 && (
                 <label className="flex items-center gap-2 text-xs">
@@ -121,6 +121,14 @@ export function ResumeBank({ vacancies, canAdd }: { vacancies: { id: string; tit
                     <button type="button" onClick={() => setPreview(f)} className="min-w-0 flex-1 truncate text-left font-medium hover:underline" title={f.name}>
                       {f.name}
                     </button>
+                    {f.nameTotal > 0 && (
+                      <span
+                        className={`shrink-0 rounded px-1.5 py-0.5 text-[11px] ${f.nameHits === f.nameTotal ? 'bg-ok-soft text-ok' : 'bg-surface text-ink-soft'}`}
+                        title={f.nameHits === f.nameTotal ? 'Усі слова запиту є в назві файлу' : 'Слова запиту знайдено в тексті резюме, у назві файлу — не всі'}
+                      >
+                        {f.nameHits === f.nameTotal ? 'збіг у назві' : f.nameHits > 0 ? 'частково в назві' : 'лише в тексті'}
+                      </span>
+                    )}
                     <span className="text-xs text-ink-soft">{f.modifiedTime ? new Date(f.modifiedTime).toLocaleDateString('uk-UA') : ''}</span>
                     {candidateId ? (
                       <Link href={`/candidates/${candidateId}`} className="text-xs text-ok underline">
