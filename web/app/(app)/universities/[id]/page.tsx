@@ -70,16 +70,17 @@ export default async function UniversityPage({ params, searchParams }: Props) {
   return (
     <div className="page-in space-y-5">
       {fromLink && <Alert kind="success">Картку заповнено з посилання. Перевірте дані — за потреби натисніть «Редагувати».</Alert>}
-      <div className="overflow-hidden rounded-3xl bg-white shadow-card">
-        <div className="relative h-48 bg-soft md:h-64">
+      <div className="flex flex-col gap-5 rounded-3xl bg-white p-5 shadow-card sm:flex-row md:p-6">
+        {/* Фото — акуратний портретний формат 7×8, а не на всю шапку */}
+        <div className="relative aspect-[7/8] w-40 shrink-0 self-center overflow-hidden rounded-2xl bg-soft shadow-card sm:w-56 sm:self-start">
           {uni.photo_path ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={`/api/university-photo/${uni.id}?v=${encodeURIComponent(uni.photo_updated_at ?? '')}`} alt={uni.name} className="h-full w-full object-cover" />
           ) : (
-            <School className="absolute inset-0 m-auto h-20 w-20 text-accent-strong opacity-30" aria-hidden />
+            <School className="absolute inset-0 m-auto h-16 w-16 text-accent-strong opacity-30" aria-hidden />
           )}
         </div>
-        <div className="space-y-3 p-5 md:p-6">
+        <div className="min-w-0 flex-1 space-y-3">
           <div className="flex flex-wrap items-center gap-2">
             {uni.short_name && <Badge tone="dark">{uni.short_name}</Badge>}
             {uni.city && <Badge>{uni.city}</Badge>}
