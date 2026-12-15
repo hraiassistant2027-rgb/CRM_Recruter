@@ -7,6 +7,7 @@ import { translateError } from '@/lib/errors';
 import { todayKyiv } from '@/lib/time';
 import { Alert, Card, PageHeader } from '@/components/ui';
 import { eventDates } from '@/lib/learning';
+import { UniLogo } from '@/components/uni-tag';
 import { UniversityForm, UniversityLinkForm, type UniversityRow } from './client';
 
 export const metadata: Metadata = { title: 'Вузи на контакті' };
@@ -18,7 +19,7 @@ export default async function UniversitiesPage() {
   const supabase = await createClient();
   const today = todayKyiv();
   const [{ data, error }, { data: contacts }, { data: events }] = await Promise.all([
-    supabase.from('universities').select('id, name, short_name, city, website, description, photo_path, photo_updated_at, created_by').order('name'),
+    supabase.from('universities').select('id, name, short_name, city, website, description, photo_path, photo_updated_at, logo_path, logo_updated_at, created_by').order('name'),
     supabase.from('university_contacts').select('university_id'),
     supabase
       .from('learning_events')
@@ -67,7 +68,10 @@ export default async function UniversitiesPage() {
                   )}
                 </div>
                 <div className="flex flex-1 flex-col p-5">
-                  <h2 className="text-lg font-bold leading-snug tracking-tight text-ink">{u.name}</h2>
+                  <h2 className="flex items-start gap-2 text-lg font-bold leading-snug tracking-tight text-ink">
+                    <UniLogo uni={u} size={28} className="rounded-lg" />
+                    {u.name}
+                  </h2>
                   {u.city && <p className="text-sm text-ink-soft">{u.city}</p>}
                   {u.description && <p className="mt-2 line-clamp-2 text-sm text-ink-soft">{u.description}</p>}
                   <div className="mt-3 space-y-1 text-sm">

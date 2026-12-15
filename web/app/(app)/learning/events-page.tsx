@@ -11,6 +11,7 @@ import { translateError } from '@/lib/errors';
 import { Alert, Badge, Card, PageHeader } from '@/components/ui';
 import { FORMAT_LABELS, ITEM_TYPE_LABELS, KIND_INFO, isMaterial, LEARNING_COLUMNS, REGION_LABELS, eventDates, isPast, priceLabel, type LearningEvent, type LearningKind } from '@/lib/learning';
 import { learningConfigured } from '@/lib/learning-scan';
+import { UNI_BRIEF_COLUMNS, UniTag, type UniBrief } from '@/components/uni-tag';
 import { AddEventForm, DeleteEventButton, EventLinkForm, EventCheck, HideButton, RefreshWhileRunning, ScanButton, SeenMarker } from './client';
 
 export type SP = Record<string, string | string[] | undefined>;
@@ -27,7 +28,7 @@ const TABS = {
 } as const;
 type Tab = keyof typeof TABS;
 
-type Uni = { id: string; name: string; short_name: string | null };
+type Uni = UniBrief;
 type Digest = { id: string; body: string; items: number; created_at: string };
 type Mark = { event_id: string; status: 'picked' | 'hidden' };
 type ScanStatus = {
@@ -133,7 +134,7 @@ export async function EventsPage({ kind, searchParams }: { kind: LearningKind; s
       .limit(1000),
     supabase.from('learning_marks').select('event_id, status').eq('user_id', session.userId),
     supabase.rpc('learning_scan_status'),
-    kind === 'career' ? supabase.from('universities').select('id, name, short_name').order('name') : Promise.resolve({ data: [] }),
+    kind === 'career' ? supabase.from('universities').select(UNI_BRIEF_COLUMNS).order('name') : Promise.resolve({ data: [] }),
     supabase.from('learning_digests').select('id, body, items, created_at').eq('kind', kind).order('created_at', { ascending: false }).limit(6),
     supabase.from('learning_materials').select('event_id').limit(5000),
   ]);
@@ -150,6 +151,7 @@ export async function EventsPage({ kind, searchParams }: { kind: LearningKind; s
   const scan = ((statusData ?? []) as ScanStatus[])[0] ?? null;
   const unis = (uniData ?? []) as Uni[];
   const uniName = new Map(unis.map((u) => [u.id, u.short_name || u.name]));
+  const uniById = new Map(unis.map((u) => [u.id, u]));
   const isNew = (e: LearningEvent) => !seenAt || e.found_at > seenAt;
 
   const digests = (digestData ?? []) as Digest[];
@@ -311,7 +313,7 @@ export async function EventsPage({ kind, searchParams }: { kind: LearningKind; s
                         {e.topic && <Badge>{e.topic}</Badge>}
                       </div>
                       {e.provider && <p className="text-sm text-ink-soft">{e.provider}</p>}
-                      {e.university_id && uniName.has(e.university_id) && <Badge tone="dark">{uniName.get(e.university_id)}</Badge>}
+                      {e.university_id && uniById.has(e.university_id) && <UniTag uni={uniById.get(e.university_id)!} />}
                       <p className="text-sm">
                         {eventDates(e)}
                         {isMaterial(e.item_type) ? '' : ` · ${FORMAT_LABELS[e.format]}${e.city && e.format !== 'online' ? `, ${e.city}` : ''}`} ·{' '}
@@ -376,11 +378,7 @@ export async function EventsPage({ kind, searchParams }: { kind: LearningKind; s
                             {kind === 'training' && <Badge tone={isMaterial(e.item_type) ? 'warn' : 'neutral'}>{ITEM_TYPE_LABELS[e.item_type]}</Badge>}
                             <Badge>{REGION_LABELS[e.region]}</Badge>
                             {e.topic && <Badge>{e.topic}</Badge>}
-                            {e.university_id && uniName.has(e.university_id) && (
-                              <Link href={`/universities/${e.university_id}`} className="transition hover:-translate-y-0.5">
-                                <Badge tone="dark">{uniName.get(e.university_id)}</Badge>
-                              </Link>
-                            )}
+                            {e.university_id && uniById.has(e.university_id) && <UniTag uni={uniById.get(e.university_id)!} />}
                             {e.origin === 'manual' && <Badge tone="neutral">додано вручну</Badge>}
                           </div>
                         </td>

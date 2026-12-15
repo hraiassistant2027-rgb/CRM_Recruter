@@ -6,6 +6,7 @@ import { requireSession } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { uuidSchema } from '@/lib/validation';
 import { Badge, Card } from '@/components/ui';
+import { UNI_BRIEF_COLUMNS, UniTag, type UniBrief } from '@/components/uni-tag';
 import {
   FORMAT_LABELS,
   ITEM_TYPE_LABELS,
@@ -54,7 +55,7 @@ export default async function LearningItemPage({ params }: Props) {
     supabase.from('learning_materials').select(MATERIAL_COLUMNS).eq('event_id', id).order('created_at', { ascending: false }),
     supabase.from('learning_marks').select('status').eq('event_id', id).eq('user_id', session.userId).maybeSingle(),
     supabase.rpc('learning_plan'),
-    supabase.from('universities').select('id, name, short_name').order('name'),
+    supabase.from('universities').select(UNI_BRIEF_COLUMNS).order('name'),
   ]);
   const e = evData as LearningEvent | null;
   if (!e) notFound();
@@ -62,7 +63,7 @@ export default async function LearningItemPage({ params }: Props) {
   const materials = (matData ?? []) as LearningMaterial[];
   const picked = (markData as { status: string } | null)?.status === 'picked';
   const going = ((planData ?? []) as { event_id: string; full_name: string }[]).filter((p) => p.event_id === id).map((p) => p.full_name);
-  const unis = (uniData ?? []) as { id: string; name: string; short_name: string | null }[];
+  const unis = (uniData ?? []) as UniBrief[];
   const uni = unis.find((u) => u.id === e.university_id);
   const ids = [...new Set(materials.map((m) => m.created_by).filter(Boolean))] as string[];
   const { data: people } = ids.length ? await supabase.from('profiles').select('id, full_name').in('id', ids) : { data: [] };
@@ -88,11 +89,7 @@ export default async function LearningItemPage({ params }: Props) {
               {e.kind === 'training' && <Badge tone={isMaterial(e.item_type) ? 'warn' : 'neutral'}>{ITEM_TYPE_LABELS[e.item_type]}</Badge>}
               <Badge>{REGION_LABELS[e.region]}</Badge>
               {e.topic && <Badge>{e.topic}</Badge>}
-              {uni && (
-                <Link href={`/universities/${uni.id}`}>
-                  <Badge tone="dark">{uni.short_name || uni.name}</Badge>
-                </Link>
-              )}
+              {uni && <UniTag uni={uni} full />}
               {e.origin === 'auto' ? <Badge tone="neutral">знайдено автопошуком</Badge> : <Badge tone="neutral">додано вручну</Badge>}
             </div>
           </div>

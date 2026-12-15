@@ -1,12 +1,12 @@
 'use client';
 import { useActionState, useEffect, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { Camera, Trash2 } from 'lucide-react';
+import { Camera, ImagePlus, Trash2 } from 'lucide-react';
 import { Alert, Button, Field, Input } from '@/components/ui';
 import { SubmitButton } from '@/components/submit-button';
 import type { FormState } from '@/lib/form-state';
 import { LinkField } from '../learning/client';
-import { addUniversityContact, addUniversityFromLink, deleteUniversity, deleteUniversityContact, removeUniversityPhoto, saveUniversity, uploadUniversityPhoto } from './actions';
+import { addUniversityContact, addUniversityFromLink, deleteUniversity, deleteUniversityContact, removeUniversityLogo, removeUniversityPhoto, saveUniversity, uploadUniversityLogo, uploadUniversityPhoto } from './actions';
 
 export type UniversityRow = {
   id: string;
@@ -17,6 +17,8 @@ export type UniversityRow = {
   description: string | null;
   photo_path: string | null;
   photo_updated_at: string | null;
+  logo_path: string | null;
+  logo_updated_at: string | null;
   created_by: string | null;
 };
 
@@ -75,7 +77,7 @@ export function EditUniversity({ uni }: { uni: UniversityRow }) {
   );
 }
 
-export function PhotoControls({ id, hasPhoto }: { id: string; hasPhoto: boolean }) {
+export function PhotoControls({ id, hasPhoto, logo = false }: { id: string; hasPhoto: boolean; logo?: boolean }) {
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<FormState | null>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -93,15 +95,15 @@ export function PhotoControls({ id, hasPhoto }: { id: string; hasPhoto: boolean 
           const fd = new FormData();
           fd.set('file', f);
           start(async () => {
-            setMsg(await uploadUniversityPhoto(id, fd));
+            setMsg(await (logo ? uploadUniversityLogo : uploadUniversityPhoto)(id, fd));
             router.refresh();
           });
           e.target.value = '';
         }}
       />
       <Button type="button" variant="secondary" disabled={pending} onClick={() => input.current?.click()}>
-        <Camera className="h-4 w-4" aria-hidden />
-        {pending ? 'Завантажую…' : hasPhoto ? 'Змінити фото' : 'Додати фото'}
+        {logo ? <ImagePlus className="h-4 w-4" aria-hidden /> : <Camera className="h-4 w-4" aria-hidden />}
+        {pending ? 'Завантажую…' : logo ? (hasPhoto ? 'Змінити логотип' : 'Додати логотип') : hasPhoto ? 'Змінити фото' : 'Додати фото'}
       </Button>
       {hasPhoto && (
         <Button
@@ -110,12 +112,12 @@ export function PhotoControls({ id, hasPhoto }: { id: string; hasPhoto: boolean 
           disabled={pending}
           onClick={() =>
             start(async () => {
-              setMsg(await removeUniversityPhoto(id));
+              setMsg(await (logo ? removeUniversityLogo : removeUniversityPhoto)(id));
               router.refresh();
             })
           }
         >
-          Прибрати фото
+          {logo ? 'Прибрати логотип' : 'Прибрати фото'}
         </Button>
       )}
       {msg?.error && <span className="text-sm text-danger">{msg.error}</span>}
