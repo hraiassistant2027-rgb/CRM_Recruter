@@ -7,6 +7,48 @@ import { GoogleNotConnected, googleSession } from '@/lib/google';
 import { collectFolders, downloadDriveFile, folderIdFromLink, resolveFolder, searchBank, type BankConfig, type BankFilters, type DriveFile } from '@/lib/drive';
 import { importResume, type ImportResult } from '../candidates/actions';
 import { RESUME_TYPES } from '@/lib/validation';
+import { extractResumeText } from '@/lib/resume-text';
+import { canConvert, convertViaDrive } from '@/lib/google-convert';
+
+// Файли на Диску часто без розширення в назві — визначаємо його за типом
+const BY_MIME: Record<string, string> = {
+  'application/pdf': 'pdf',
+  'application/msword': 'doc',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
+  'application/rtf': 'rtf',
+  'text/rtf': 'rtf',
+  'text/plain': 'txt',
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+};
+
+function fileExt(name: string, mimeType: string): { name: string; ext: string } {
+  const ext = name.includes('.') ? name.split('.').pop()!.toLowerCase() : '';
+  if (!(ext in RESUME_TYPES) && BY_MIME[mimeType]) return { name: `${name}.${BY_MIME[mimeType]}`, ext: BY_MIME[mimeType] };
+  return { name, ext };
+}
+
+// ---------------------------------------------------------------------
+// Текст резюме для перегляду з підсвіченими збігами
+// ---------------------------------------------------------------------
+export async function bankFileText(fileId: string): Promise<{ text?: string; error?: string }> {
+  if (!/^[A-Za-z0-9_-]{10,}$/.test(fileId)) return { error: 'Невірний файл' };
+  const supabase = await createClient();
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) return { error: 'Сесія завершилася' };
+  try {
+    const session = await googleSession(auth.user.id);
+    const dl = await downloadDriveFile(session, fileId);
+    const { ext } = fileExt(dl.name, dl.mimeType);
+    const bytes = new Uint8Array(dl.bytes);
+    // DOCX, PDF, RTF читаємо самі; старі .doc, скани і PDF-картинки — через Google (розпізнавання тексту)
+    let text = await extractResumeText(bytes, ext);
+    if (!text && canConvert(ext)) text = (await convertViaDrive(session, bytes, ext, { text: true, pdf: false })).text;
+    return text ? { text } : { error: 'Не вдалося прочитати текст цього файлу — відкрийте оригінал' };
+  } catch (e) {
+    return { error: gErr(e) };
+  }
+}
 
 function gErr(e: unknown): string {
   if (e instanceof GoogleNotConnected) return e.message;
@@ -112,23 +154,7 @@ export async function addFromBank(fileId: string, vacancyId?: string | null): Pr
   try {
     const session = await googleSession(auth.user.id);
     const dl = await downloadDriveFile(session, fileId);
-    // Файли на Диску часто без розширення в назві — визначаємо його за типом
-    const BY_MIME: Record<string, string> = {
-      'application/pdf': 'pdf',
-      'application/msword': 'doc',
-      'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
-      'application/rtf': 'rtf',
-      'text/rtf': 'rtf',
-      'text/plain': 'txt',
-      'image/jpeg': 'jpg',
-      'image/png': 'png',
-    };
-    let name = dl.name;
-    let ext = name.includes('.') ? name.split('.').pop()!.toLowerCase() : '';
-    if (!(ext in RESUME_TYPES) && BY_MIME[dl.mimeType]) {
-      ext = BY_MIME[dl.mimeType];
-      name = `${name}.${ext}`;
-    }
+    const { name, ext } = fileExt(dl.name, dl.mimeType);
     const bytes = dl.bytes;
     if (!(ext in RESUME_TYPES)) return { status: 'error', message: 'Цей формат файлу не підтримується для додавання в базу' };
     const data = new FormData();

@@ -1,5 +1,7 @@
 import 'server-only';
 import { googleFetch, type GoogleSession } from '@/lib/google';
+import { norm, phoneVariants, splitPhones, variants, words, type BankFilters } from '@/lib/bank-search';
+export { norm, variants, words, splitPhones, phoneVariants, type BankFilters } from '@/lib/bank-search';
 
 // Банк резюме: пошук по папці архіву на Google Диску. Google сам індексує текст PDF, Word
 // і розпізнає текст у сканах, тому архів не потрібно копіювати в CRM.
@@ -77,16 +79,6 @@ export async function collectFolders(session: GoogleSession, rootId: string): Pr
   return { folders: all.slice(0, MAX_FOLDERS), truncated: all.length >= MAX_FOLDERS };
 }
 
-export type BankFilters = {
-  text: string;
-  position: string;
-  city: string;
-  skills: string;
-  name: string;
-  type: '' | 'pdf' | 'word' | 'image';
-  since: string; // YYYY-MM-DD
-  until: string;
-};
 
 const TYPES: Record<string, string> = {
   pdf: "mimeType = 'application/pdf'",
@@ -98,71 +90,14 @@ const TYPES: Record<string, string> = {
 // ---------------------------------------------------------------------
 // Слова запиту і варіанти написання
 // ---------------------------------------------------------------------
-// Пари українських і російських імен (резюме в архіві написані обома мовами)
-const NAME_PAIRS: [string, string][] = [
-  ['сергій', 'сергей'], ['олексій', 'алексей'], ['олександр', 'александр'], ['олександра', 'александра'],
-  ['тетяна', 'татьяна'], ['наталія', 'наталья'], ['наталя', 'наталья'], ['юлія', 'юлия'], ['віктор', 'виктор'],
-  ['вікторія', 'виктория'], ['володимир', 'владимир'], ['дмитро', 'дмитрий'], ['андрій', 'андрей'], ['микола', 'николай'],
-  ['ірина', 'ирина'], ['олена', 'елена'], ['євген', 'евгений'], ['євгенія', 'евгения'], ['іван', 'иван'], ['петро', 'петр'],
-  ['михайло', 'михаил'], ['юрій', 'юрий'], ['анатолій', 'анатолий'], ['василь', 'василий'], ['віталій', 'виталий'],
-  ['світлана', 'светлана'], ['катерина', 'екатерина'], ['анастасія', 'анастасия'], ['ігор', 'игорь'],
-  ['григорій', 'григорий'], ['павло', 'павел'], ['федір', 'федор'], ['леонід', 'леонид'], ['станіслав', 'станислав'],
-  ['костянтин', 'константин'], ['артем', 'артём'], ['валерій', 'валерий'], ['геннадій', 'геннадий'], ['ганна', 'анна'],
-  ['марія', 'мария'], ['софія', 'софия'], ['дарія', 'дарья'], ['валентин', 'валентин'], ['аліна', 'алина'],
-  ['вадим', 'вадим'], ['кирило', 'кирилл'], ['ілля', 'илья'], ['олег', 'олег'], ['яків', 'яков'], ['лілія', 'лилия'],
-  ['людмила', 'людмила'], ['любов', 'любовь'], ['надія', 'надежда'], ['віра', 'вера'], ['зоряна', 'зоряна'],
-  ['вячеслав', 'вячеслав'], ['ярослав', 'ярослав'], ['борис', 'борис'], ['тимофій', 'тимофей'], ['матвій', 'матвей'],
-  ['аркадій', 'аркадий'], ['едуард', 'эдуард'], ['денис', 'денис'], ['руслан', 'руслан'], ['інна', 'инна'], ['оксана', 'оксана'],
-];
-const PAIR = new Map<string, string>();
-for (const [ua, ru] of NAME_PAIRS) if (ua !== ru) { PAIR.set(ua, ru); PAIR.set(ru, ua); }
-
-const APOS = /['’ʼ`]/g;
-const HAS_APOS = /['’ʼ`]/;
-
-/** Для порівняння: нижній регістр, без апострофів, ё→е */
-export function norm(s: string): string {
-  return s.toLowerCase().replace(APOS, '').replace(/ё/g, 'е');
-}
-
-/** Слова з поля пошуку: «Бойко Вячеслав» → ['Бойко', 'Вячеслав'] (порядок не важливий) */
-export function words(value: string): string[] {
-  return value
-    .split(/[\s,;:/|+]+/)
-    .map((w) => w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ''))
-    .filter((w) => w.length >= 2 || /\d/.test(w));
-}
-
-function sameCase(model: string, word: string): string {
-  if (model === model.toUpperCase()) return word.toUpperCase();
-  if (model[0] === model[0].toUpperCase()) return word[0].toUpperCase() + word.slice(1);
-  return word;
-}
-
-/** Варіанти написання слова: апострофи (В’ячеслав / В'ячеслав / Вячеслав) і українська/російська форма імені */
-export function variants(word: string): string[] {
-  const out = new Set<string>();
-  const plain = word.replace(APOS, '');
-  out.add(word.replace(APOS, "'"));
-  if (HAS_APOS.test(word)) {
-    out.add(word.replace(APOS, '’'));
-    out.add(plain);
-  } else {
-    // Апостроф після губних і «р» перед я/ю/є/ї: Вячеслав → В'ячеслав
-    const m = plain.match(/^(.*?[бпвмфрБПВМФР])([яюєїЯЮЄЇ].*)$/);
-    if (m) {
-      out.add(`${m[1]}'${m[2]}`);
-      out.add(`${m[1]}’${m[2]}`);
-    }
-  }
-  const pair = PAIR.get(norm(word));
-  if (pair) out.add(sameCase(word, pair));
-  return [...out].slice(0, 5);
-}
-
 export function buildQuery(f: BankFilters): string {
   const parts = ['trashed = false', `mimeType != '${FOLDER}'`];
-  const all = [f.text, f.position, f.city, ...f.skills.split(',')].flatMap(words);
+  const fields = [f.text, f.position, f.city, ...f.skills.split(',')].map(splitPhones);
+  // Номер телефону — у будь-якому записі: 066-942-43-47, 0669424347, +38 066 942 43 47
+  for (const phone of [...new Set(fields.flatMap((x) => x.phones))].slice(0, 3)) {
+    parts.push(`(${phoneVariants(phone).map((v) => `fullText contains ${q(v)}`).join(' or ')})`);
+  }
+  const all = fields.flatMap((x) => words(x.rest));
   // Кожне слово має бути в резюме (у тексті або в назві файлу), у будь-якому порядку
   for (const w of [...new Set(all)].slice(0, 12)) {
     const vs = variants(w.slice(0, 60)).map((v) => `fullText contains ${q(v)}`);
@@ -185,7 +120,7 @@ export function isJunk(name: string, size?: string): boolean {
 
 /** Скільки слів запиту (ПІБ, «Будь-які слова», назва файлу) є в назві файлу — для сортування: спершу точні збіги */
 export function nameScore(fileName: string, f: BankFilters): { hits: number; total: number } {
-  const ws = [...new Set([...words(f.text), ...words(f.name)])];
+  const ws = [...new Set([...words(splitPhones(f.text).rest), ...words(f.name)])];
   const name = norm(fileName);
   const hits = ws.filter((w) => variants(w).some((v) => name.includes(norm(v)))).length;
   return { hits, total: ws.length };
