@@ -190,3 +190,24 @@ export async function setVacancyStage(vacancyId: string, stageId: string, enable
   revalidatePath('/pipeline');
   return { ok: 'Збережено' };
 }
+
+// «Критична проблема» вакансії: рекрутер записує прямо в картці — і вакансія одразу
+// з'являється на дашборді у «Вакансії під ризиком». Порожній текст — проблему знято.
+export async function saveCriticalIssue(vacancyId: string, text: string): Promise<FormState> {
+  if (!uuidSchema.safeParse(vacancyId).success) return { error: 'Невірна вакансія' };
+  const issue = String(text ?? '').trim();
+  if (issue.length > 500) return { error: 'Не довше 500 символів' };
+  const supabase = await createClient();
+  const { data: auth } = await supabase.auth.getUser();
+  const { data, error } = await supabase
+    .from('vacancies')
+    .update(issue ? { critical_issue: issue, critical_issue_at: new Date().toISOString(), critical_issue_by: auth.user?.id ?? null } : { critical_issue: null, critical_issue_at: null, critical_issue_by: null })
+    .eq('id', vacancyId)
+    .select('id');
+  if (error) return { error: translateError(error) };
+  if (!data?.length) return { error: 'Немає права редагувати цю вакансію' };
+  revalidatePath(`/vacancies/${vacancyId}`);
+  revalidatePath('/vacancies');
+  revalidatePath('/', 'layout');
+  return { ok: issue ? 'Збережено — видно на дашборді' : 'Проблему знято' };
+}
