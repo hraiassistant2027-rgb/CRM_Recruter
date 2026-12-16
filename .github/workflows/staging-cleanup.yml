@@ -57,3 +57,35 @@ jobs:
             psql -X -q -At -v ON_ERROR_STOP=1 -f .github/staging-cleanup/backup.sql > bk.txt 2>&1 || { cat bk.txt | grep -v '^psql' ; exit 1; }
             printf '::notice title=backup::%s\n' "$(grep -oE '(BACKUP|MISMATCH)[^\r]*' bk.txt | sed ':a;N;$!ba;s/\n/%0A/g')"
           fi
+      - name: Очищення бази
+        run: |
+          STEP=$(cat .github/staging-cleanup/step)
+          [ "$STEP" = "wipe" ] || exit 0
+          DP=$(cat .github/staging-cleanup/del_projects)
+          psql -X -q -At -v del_projects="$DP" -f .github/staging-cleanup/wipe.sql > wp.txt 2>&1 || { grep -oE '(ERROR|KEEP_CHECK|WIPE_CHECK)[^\r]*' wp.txt | sed 's/^/::error title=wipe::/'; exit 1; }
+          printf '::notice title=wipe::%s\n' "$(grep -oE 'WIPE_OK[^\r]*' wp.txt)"
+      - name: Перенесення файлів кандидатів у закриту резервну папку
+        run: |
+          STEP=$(cat .github/staging-cleanup/step)
+          [ "$STEP" = "wipe" ] || exit 0
+          KEY=$(curl -sf -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+            "https://api.supabase.com/v1/projects/$PROJECT_REF/api-keys?reveal=true" \
+            | jq -r '([.[]|select(.name=="service_role")][0].api_key) // ([.[]|select(.type=="secret")][0].api_key)')
+          echo "::add-mask::$KEY"
+          psql -X -At -F $'\t' -c "select bucket_id, name from storage.objects where bucket_id in ('resumes','avatars') and name like 'candidates/%'" > files.tsv
+          OK=0; FAIL=0
+          while IFS=$'\t' read -r B N; do
+            BODY=$(jq -nc --arg b "$B" --arg s "$N" --arg d "_backup_20261216/$N" '{bucketId:$b,sourceKey:$s,destinationKey:$d}')
+            if curl -sf -o /dev/null -X POST "https://$PROJECT_REF.supabase.co/storage/v1/object/move" \
+                 -H "apikey: $KEY" -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" -d "$BODY"; then
+              OK=$((OK+1)); else FAIL=$((FAIL+1)); fi
+          done < files.tsv
+          rm -f files.tsv
+          echo "::notice title=files::moved=$OK failed=$FAIL"
+      - name: Інвентаризація (після)
+        run: |
+          STEP=$(cat .github/staging-cleanup/step)
+          [ "$STEP" = "wipe" ] || exit 0
+          psql -X -q -At -v ON_ERROR_STOP=1 -f .github/staging-cleanup/inventory.sql | grep -v '^AUDIT' > inv2.txt
+          split -l 30 inv2.txt after_
+          for f in after_*; do printf '::notice title=inventory-after %s::%s\n' "$f" "$(sed ':a;N;$!ba;s/\n/%0A/g' "$f")"; done
