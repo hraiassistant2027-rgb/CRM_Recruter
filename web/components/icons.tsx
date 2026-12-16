@@ -25,6 +25,7 @@ import {
   Library,
   Sun,
   SlidersHorizontal,
+  MessageSquareWarning,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -55,6 +56,7 @@ const ICONS: Record<string, LucideIcon> = {
   library: Library,
   sun: Sun,
   sliders: SlidersHorizontal,
+  'message-square-warning': MessageSquareWarning,
 };
 
 export function MenuIcon({ name, className }: { name: string | null; className?: string }) {
