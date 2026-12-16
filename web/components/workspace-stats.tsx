@@ -1,5 +1,5 @@
 // Блок показників простору на дашборді: кандидати за джерелами, відкриті вакансії за юрособами, активні відгуки.
-// Використовується для поточного простору і (у KAN) для дашборду HomeHub під основним.
+// Використовується для поточного простору і (у KAN) для дашборду Home Talent під основним.
 import { createClient } from '@/lib/supabase/server';
 import { can, type Permissions } from '@/lib/permissions';
 import { switchHref, type WorkspaceCode } from '@/lib/workspace';

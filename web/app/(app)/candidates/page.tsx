@@ -64,7 +64,7 @@ export default async function CandidatesPage({ searchParams }: { searchParams: P
   const category = isCategory(params.category) ? params.category : null;
   const review = params.review === 'unreviewed' || params.review === 'reviewed' ? params.review : null;
 
-  // Бази для пошуку: поточний простір або кілька (перемикачі «KAN» / «HomeHub» — для тих, хто має доступ до обох)
+  // Бази для пошуку: поточний простір або кілька (перемикачі «KAN» / «Home Talent» — для тих, хто має доступ до обох)
   const { current, list: workspaces } = await getWorkspaces();
   const curCode: WorkspaceCode = current?.code ?? 'kan';
   const asked = (Array.isArray(sp.base) ? sp.base : sp.base ? [sp.base] : []).filter(isWorkspaceCode);

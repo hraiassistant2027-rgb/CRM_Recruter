@@ -1,5 +1,5 @@
 // Аналітичні блоки дашборда: тривалість роботи над вакансіями, воронка, причини відмов, джерела.
-// Однаково працює для KAN Talent і HomeHub (дані — з простору ws).
+// Однаково працює для KAN Talent і Home Talent (дані — з простору ws).
 import { createClient } from '@/lib/supabase/server';
 import { ChartCard, HBarChart, KpiTile } from '@/components/dashboard-charts';
 import { switchHref, type WorkspaceCode } from '@/lib/workspace';

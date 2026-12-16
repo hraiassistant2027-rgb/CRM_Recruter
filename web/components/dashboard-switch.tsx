@@ -7,7 +7,7 @@ import { resolveView, type DashboardView } from '@/lib/dashboard-view';
 
 export type { DashboardView };
 
-// Перемикач головної сторінки: мій робочий стіл / дашборд простору / KAN + HomeHub
+// Перемикач головної сторінки: мій робочий стіл / дашборд простору / KAN + Home Talent
 export function DashboardSwitch({ view, homehub, label = 'KAN Talent' }: { view: DashboardView; homehub: boolean; label?: string }) {
   const btn = (active: boolean) =>
     `inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-sm font-semibold transition-colors max-md:px-3 max-md:text-[13px] ${active ? 'bg-accent text-on-accent' : 'text-ink-soft hover:bg-panel hover:text-ink'}`;
@@ -21,7 +21,7 @@ export function DashboardSwitch({ view, homehub, label = 'KAN Talent' }: { view:
       </Link>
       {homehub && (
         <Link href="/?view=both" aria-current={view === 'both' ? 'page' : undefined} className={btn(view === 'both')}>
-          KAN + HomeHub
+          KAN + Home Talent
         </Link>
       )}
     </nav>

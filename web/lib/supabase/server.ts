@@ -5,7 +5,7 @@ import { publicEnv } from '@/lib/env';
 import { isWorkspaceCode, WORKSPACE_COOKIE } from '@/lib/workspace';
 
 // Клієнт від імені поточного користувача: усі запити проходять через RLS бази.
-// Простір (KAN Talent / HomeHub) передається заголовком x-workspace; база сама перевіряє доступ.
+// Простір (KAN Talent / Home Talent) передається заголовком x-workspace; база сама перевіряє доступ.
 // opts.workspace — інший простір або кілька через кому (пошук в обох базах).
 export async function createClient(opts: { workspace?: string } = {}) {
   const cookieStore = await cookies();

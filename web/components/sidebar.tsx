@@ -12,7 +12,7 @@ import { switchHref, type WorkspaceCode } from '@/lib/workspace';
 type Ws = { code: WorkspaceCode; name: string; icon: string };
 
 // Логотип простору. Якщо доступно кілька просторів (Супер адміністратор, Адміністратор) —
-// клік відкриває перемикач KAN Talent / HomeHub.
+// клік відкриває перемикач KAN Talent / Home Talent.
 function WorkspaceLogo({ workspace, workspaces, mini = false }: { workspace: Ws; workspaces: Ws[]; mini?: boolean }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);

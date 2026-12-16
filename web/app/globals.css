@@ -1,6 +1,6 @@
 @import 'tailwindcss';
 
-/* Кольори простору KAN Talent: темно-синій #344a73, сіро-синій #526589, золото #a59266. HomeHub — нижче */
+/* Кольори простору KAN Talent: темно-синій #344a73, сіро-синій #526589, золото #a59266. Home Talent — нижче */
 @theme {
   --color-accent: #344a73;
   --color-accent-strong: #2a3c5f;
@@ -23,7 +23,7 @@
   --font-sans: var(--font-fira), 'Fira Sans', 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
 }
 
-/* Простір HomeHub: темно-зелений #355c47, шавлія #537562, світло-зелений #759c6c, оливкове золото #a59a55 */
+/* Простір Home Talent: темно-зелений #355c47, шавлія #537562, світло-зелений #759c6c, оливкове золото #a59a55 */
 [data-theme='homehub'] {
   --color-accent: #355c47;
   --color-accent-strong: #2a4a39;
@@ -102,7 +102,7 @@ body {
 }
 
 /* ───────────── Теми оформлення (вибір користувача, html[data-ui]) ─────────────
-   «Класична» — без атрибута: кольори просторів KAN / HomeHub вище.
+   «Класична» — без атрибута: кольори просторів KAN / Home Talent вище.
    Теми нижче перекривають кольори обох просторів (у тому числі вкладені [data-theme]). */
 
 /* Спільне для темних тем */
@@ -291,7 +291,7 @@ html[data-ui='night'] .nav-active {
 }
 
 /* 5. Пісочна: кремовий фон, пісок і золото, банери просторів.
-   KAN Talent — темно-синє меню і банер, HomeHub — темно-зелені (див. нижче) */
+   KAN Talent — темно-синє меню і банер, Home Talent — темно-зелені (див. нижче) */
 html[data-ui='sand'],
 html[data-ui='sand'] [data-theme] {
   --color-accent: #a59266;
@@ -348,7 +348,7 @@ html[data-ui='sand'] .nav-active {
 
 
 
-/* Пісочна тема у просторі HomeHub: усе, що в KAN темно-синє, тут темно-зелене */
+/* Пісочна тема у просторі Home Talent: усе, що в KAN темно-синє, тут темно-зелене */
 html[data-ui='sand'] [data-theme='homehub'] {
   --color-accent: #a59a55;
   --color-on-accent: #1f2b24;
@@ -411,13 +411,13 @@ html[data-ui='sand'] .ws-name-homehub {
   color: #355c47;
 }
 
-/* HomeHub у банері — на білій плашці */
+/* Home Talent у банері — на білій плашці */
 .ws-heading img[src*='homehub'] {
   background: #ffffff;
 }
 
 /* ───────── 6. KAN Преміум (макет «Faina Town»): кремовий фон, темно-синє меню на всю висоту,
-   кремові модулі з тонкими пісочними контурами, золоті кнопки. У HomeHub синє → смарагдове. ───────── */
+   кремові модулі з тонкими пісочними контурами, золоті кнопки. У Home Talent синє → смарагдове. ───────── */
 html[data-ui='faina'],
 html[data-ui='faina'] [data-theme] {
   --color-accent: #e0bc7c;
@@ -549,7 +549,7 @@ html[data-ui='faina'] .stat-icon svg {
   stroke-width: 2.4;
 }
 
-/* HomeHub у темі «KAN Преміум»: усе синє → зелено-смарагдове */
+/* Home Talent у темі «KAN Преміум»: усе синє → зелено-смарагдове */
 html[data-ui='faina'] [data-theme='homehub'] {
   --color-accent-strong: #1f5a47;
   --chart-1: #4f8f78;
@@ -566,7 +566,7 @@ html[data-ui='faina'] [data-theme='homehub'] .stat-icon {
   color: #2f6b55;
 }
 
-/* «KAN Преміум»: модулі HomeHub — світло-смарагдові, щоб простори відрізнялись на дашборді */
+/* «KAN Преміум»: модулі Home Talent — світло-смарагдові, щоб простори відрізнялись на дашборді */
 html[data-ui='faina'] [data-theme='homehub'] {
   --color-panel: #eef6f1;
   --color-white: #e6f1ea;
@@ -870,7 +870,7 @@ html:is([data-ui='neo'], [data-ui='carbon'], [data-ui='carbonblue']) [data-theme
   --shadow-card: var(--neo-raise-lg);
   --gradient-soft: var(--neo-convex);
 }
-/* HomeHub у цій темі: ледь зеленуватий фон і зелений акцент, щоб простори відрізнялись */
+/* Home Talent у цій темі: ледь зеленуватий фон і зелений акцент, щоб простори відрізнялись */
 html[data-ui='neo'] [data-theme='homehub'] {
   --neo-bg: #e7eeea;
   --neo-hi: #f2f7f3;
@@ -1066,7 +1066,7 @@ html:is([data-ui='neo'], [data-ui='carbon'], [data-ui='carbonblue']) tbody tr:ho
 }
 
 /* «Неоморфізм» на «Моєму столі»: опуклі кільце плану, смуги воронки і діаграма джерел,
-   з рухом при наведенні (як у перемикачі «Мій стіл / KAN Talent / KAN + HomeHub») */
+   з рухом при наведенні (як у перемикачі «Мій стіл / KAN Talent / KAN + Home Talent») */
 html:is([data-ui='neo'], [data-ui='carbon'], [data-ui='carbonblue']) :is(.desk-dial, .desk-donut) {
   padding: 6px;
   overflow: visible;
@@ -1200,7 +1200,7 @@ html:is([data-ui='carbon'], [data-ui='carbonblue']) [data-theme] {
   --chart-search: #f5b041;
   --chart-unknown: #4b5058;
 }
-/* HomeHub у «Графіті»: ледь зеленуватий графіт і зелений акцент, щоб простори відрізнялись */
+/* Home Talent у «Графіті»: ледь зеленуватий графіт і зелений акцент, щоб простори відрізнялись */
 html:is([data-ui='carbon'], [data-ui='carbonblue']) [data-theme='homehub'] {
   --neo-bg: #24292a;
   --neo-hi: #2a3031;
@@ -1304,7 +1304,7 @@ html:is([data-ui='gold'], [data-ui='night'], [data-ui='emerald'], [data-ui='carb
   content: url('/banners/kan-lid-dark.webp?v=2');
 }
 html:is([data-ui='gold'], [data-ui='night'], [data-ui='emerald'], [data-ui='carbon'], [data-ui='carbonblue']) img[src^='/banners/homehub-lid'] {
-  content: url('/banners/homehub-lid-dark.webp?v=3');
+  content: url('/banners/homehub-lid-dark.webp?v=4');
 }
 
 /* «Графіт блу»: підкладка кнопок-акцентів у колір акценту простору. Спільне правило неоморфізму
