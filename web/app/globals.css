@@ -1366,3 +1366,8 @@ html:is([data-ui='neo'], [data-ui='carbon'], [data-ui='carbonblue']) .bottom-tab
   .kira-avatar .kira-ring { animation: none !important; }
   .kira-avatar .kira-avatar-anim { display: none; }
 }
+
+/* KIRA-гід: підсвічена кнопка/поле («ось тут») */
+.kira-highlight { position: relative; z-index: 5; outline: 3px solid #8b7bff !important; outline-offset: 3px; border-radius: 12px; animation: kira-point 1s ease-in-out 4; }
+@keyframes kira-point { 0%, 100% { box-shadow: 0 0 0 0 rgb(139 123 255 / 0.55); } 50% { box-shadow: 0 0 0 10px rgb(139 123 255 / 0); } }
+@media (prefers-reduced-motion: reduce) { .kira-highlight { animation: none; } }

@@ -354,7 +354,7 @@ function Textarea(props: TextareaHTMLAttributes<HTMLTextAreaElement>) {
 }
 
 // Додати матеріал до курсу: файл або посилання
-export function MaterialForm({ eventId }: { eventId: string }) {
+export function MaterialForm({ eventId, projectId }: { eventId?: string; projectId?: string }) {
   const [state, action, pending] = useActionState<FormState, FormData>(addLearningMaterial, {});
   const formRef = useRef<HTMLFormElement>(null);
   const router = useRouter();
@@ -366,7 +366,8 @@ export function MaterialForm({ eventId }: { eventId: string }) {
   }, [state, router]);
   return (
     <form ref={formRef} action={action} className="space-y-3">
-      <input type="hidden" name="event_id" value={eventId} />
+      {eventId && <input type="hidden" name="event_id" value={eventId} />}
+      {projectId && <input type="hidden" name="project_id" value={projectId} />}
       <div className="grid gap-3 md:grid-cols-2">
         <Field label="Файл" htmlFor="lm-file" hint="PDF, Word, Excel, PowerPoint, картинка, ZIP — до 20 МБ">
           <Input id="lm-file" name="file" type="file" accept={MATERIAL_ACCEPT} disabled={pending} className="file:mr-3 file:rounded-lg file:border-0 file:bg-panel file:px-3 file:py-1.5 file:text-sm file:font-semibold" />
