@@ -8,6 +8,8 @@ import { uuidSchema } from '@/lib/validation';
 import { todayKyiv } from '@/lib/time';
 import { Alert, Badge, Card } from '@/components/ui';
 import { UniLogo } from '@/components/uni-tag';
+import { ProjectCard, projectStats } from '@/components/project-card';
+import { PROJECT_COLUMNS, type GrowthProject } from '@/lib/projects';
 import { FORMAT_LABELS, LEARNING_COLUMNS, eventDates, isPast, priceLabel, type LearningEvent } from '@/lib/learning';
 import { AddEventForm, DeleteEventButton, EventCheck, EventLinkForm } from '../../learning/client';
 import { ContactForm, DeleteContact, DeleteUniversity, EditUniversity, PhotoControls, type UniversityRow } from '../client';
@@ -37,6 +39,10 @@ export default async function UniversityPage({ params, searchParams }: Props) {
   ]);
   const uni = uniData as UniversityRow | null;
   if (!uni) notFound();
+  // Проєкти участі з цим вузом: дати, учасники, матеріали, студенти-контакти
+  const { data: projData } = await supabase.from('growth_projects').select(PROJECT_COLUMNS).eq('university_id', id).order('starts_on', { ascending: false, nullsFirst: false });
+  const projects = (projData ?? []) as GrowthProject[];
+  const pStats = await projectStats(supabase, projects);
   const contacts = (contactData ?? []) as Contact[];
   const today = todayKyiv();
   const all = (eventData ?? []) as LearningEvent[];
@@ -175,6 +181,29 @@ export default async function UniversityPage({ params, searchParams }: Props) {
           </details>
         </Card>
       </div>
+
+      <section className="space-y-3" aria-label="Проєкти участі з вузом">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-lg font-bold text-ink">Проєкти участі</h2>
+          <Link
+            href={`/growth-projects?new=1&university=${uni.id}`}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-on-accent shadow-sm transition hover:-translate-y-0.5"
+          >
+            + Новий проєкт з вузом
+          </Link>
+        </div>
+        {projects.length === 0 ? (
+          <Card>
+            <p className="text-sm text-ink-soft">Ще немає проєктів із цим вузом. Створіть проєкт, щоб зберегти матеріали заходу, учасників і кількість студентів-контактів.</p>
+          </Card>
+        ) : (
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {projects.map((p) => (
+              <ProjectCard key={p.id} p={p} stats={pStats.get(p.id)} uni={null} eventTitle={p.event_id ? (all.find((e) => e.id === p.event_id)?.title ?? null) : null} />
+            ))}
+          </div>
+        )}
+      </section>
     </div>
   );
 }

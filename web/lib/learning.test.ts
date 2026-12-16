@@ -127,3 +127,31 @@ describe('plan and materials', async () => {
     expect(fileSizeLabel(1536 * 1024)).toBe('1,5 МБ');
   });
 });
+
+describe('priceKind', async () => {
+  const { priceKind } = await import('./learning');
+  it('classifies prices', () => {
+    expect(priceKind({ price: 'Безкоштовно', is_free: null })).toBe('free');
+    expect(priceKind({ price: null, is_free: true })).toBe('free');
+    expect(priceKind({ price: '0 грн', is_free: null })).toBe('free');
+    expect(priceKind({ price: '4 900 грн', is_free: null })).toBe('paid');
+    expect(priceKind({ price: 'Платно', is_free: null })).toBe('paid');
+    expect(priceKind({ price: null, is_free: null })).toBe('unknown');
+  });
+});
+
+describe('projects', async () => {
+  const { defaultStudentEvent, projectFormSchema } = await import('./projects');
+  it('builds the Students label like the import does', () => {
+    expect(defaultStudentEvent('КНУБА', '2025-03-14')).toBe('КНУБА, березень 2025');
+    expect(defaultStudentEvent('КНУБА', null)).toBe('КНУБА');
+    expect(defaultStudentEvent(null, '2025-03-14')).toBeNull();
+  });
+  it('validates the form', () => {
+    const base = { title: 'День кар’єри', university_id: '', event_id: '', starts_on: '2027-03-10', ends_on: '2027-03-09', participant_ids: [], participants_note: '', student_event: '', summary: '' };
+    expect(projectFormSchema.safeParse(base).success).toBe(false);
+    const ok = projectFormSchema.parse({ ...base, ends_on: '' });
+    expect(ok.ends_on).toBeNull();
+    expect(ok.university_id).toBeNull();
+  });
+});

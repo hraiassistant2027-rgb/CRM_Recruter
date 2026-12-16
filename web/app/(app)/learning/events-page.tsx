@@ -9,7 +9,7 @@ import { appUrl } from '@/lib/env';
 import { todayKyiv } from '@/lib/time';
 import { translateError } from '@/lib/errors';
 import { Alert, Badge, Card, PageHeader } from '@/components/ui';
-import { FORMAT_LABELS, ITEM_TYPE_LABELS, KIND_INFO, isMaterial, LEARNING_COLUMNS, REGION_LABELS, eventDates, isPast, priceLabel, type LearningEvent, type LearningKind } from '@/lib/learning';
+import { FORMAT_LABELS, ITEM_TYPE_LABELS, priceKind, KIND_INFO, isMaterial, LEARNING_COLUMNS, REGION_LABELS, eventDates, isPast, priceLabel, type LearningEvent, type LearningKind } from '@/lib/learning';
 import { learningConfigured } from '@/lib/learning-scan';
 import { UNI_BRIEF_COLUMNS, UniTag, type UniBrief } from '@/components/uni-tag';
 import { AddEventForm, DeleteEventButton, EventLinkForm, EventCheck, HideButton, RefreshWhileRunning, ScanButton, SeenMarker } from './client';
@@ -48,7 +48,7 @@ const WHEN = new Intl.DateTimeFormat('uk-UA', {
   timeZone: 'Europe/Kyiv',
 });
 
-type ListState = { tab: Tab; region: string; format: string; type: string };
+type ListState = { tab: Tab; region: string; format: string; type: string; price: string };
 function href(base: string, sp: ListState, patch: Partial<ListState>) {
   const q = new URLSearchParams();
   const v = { ...sp, ...patch };
@@ -56,6 +56,7 @@ function href(base: string, sp: ListState, patch: Partial<ListState>) {
   if (v.region) q.set('region', v.region);
   if (v.format) q.set('format', v.format);
   if (v.type) q.set('type', v.type);
+  if (v.price) q.set('price', v.price);
   const s = q.toString();
   return s ? `${base}?${s}` : base;
 }
@@ -119,6 +120,7 @@ export async function EventsPage({ kind, searchParams }: { kind: LearningKind; s
   const region = ['ua', 'intl'].includes(one(sp, 'region')) ? one(sp, 'region') : '';
   const format = ['online', 'offline'].includes(one(sp, 'format')) ? one(sp, 'format') : '';
   const type = kind === 'training' && ['events', 'materials'].includes(one(sp, 'type')) ? one(sp, 'type') : '';
+  const price = ['free', 'paid'].includes(one(sp, 'price')) ? one(sp, 'price') : '';
   const today = todayKyiv();
   const seenCookie = kind === 'career' ? 'kt_career_seen' : 'kt_learn_seen';
   const seenAt = (await cookies()).get(seenCookie)?.value ?? '';
@@ -161,7 +163,8 @@ export async function EventsPage({ kind, searchParams }: { kind: LearningKind; s
     (e) =>
       (!region || e.region === region) &&
       (!format || isMaterial(e.item_type) || e.format === format || e.format === 'hybrid') &&
-      (!type || (type === 'materials') === isMaterial(e.item_type)),
+      (!type || (type === 'materials') === isMaterial(e.item_type)) &&
+      (!price || priceKind(e) === price),
   );
   const groups: Record<Tab, LearningEvent[]> = {
     upcoming: byFilters.filter((e) => marks.get(e.id) !== 'hidden' && !isPast(e, today)),
@@ -171,7 +174,7 @@ export async function EventsPage({ kind, searchParams }: { kind: LearningKind; s
   };
   const list = groups[tab];
   const newCount = groups.upcoming.filter(isNew).length;
-  const state = { tab, region, format, type };
+  const state = { tab, region, format, type, price };
 
   const th = 'px-3 py-3 text-left text-xs font-semibold uppercase tracking-wide text-ink-soft';
   const td = 'px-3 py-3 align-top';
@@ -279,6 +282,17 @@ export async function EventsPage({ kind, searchParams }: { kind: LearningKind; s
             </Chip>
           </nav>
         )}
+        <nav className="inline-flex rounded-2xl bg-panel p-1" aria-label="Вартість">
+          <Chip active={!price} href={href(info.path, state, { price: '' })}>
+            Будь-яка ціна
+          </Chip>
+          <Chip active={price === 'free'} href={href(info.path, state, { price: 'free' })}>
+            Безкоштовно
+          </Chip>
+          <Chip active={price === 'paid'} href={href(info.path, state, { price: 'paid' })}>
+            Платно
+          </Chip>
+        </nav>
         {tab === 'upcoming' && newCount > 0 && <Badge tone="ok">Нових з минулого перегляду: {newCount}</Badge>}
       </div>
 

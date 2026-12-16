@@ -225,7 +225,8 @@ export function calendarDay(e: Pick<LearningEvent, 'starts_on' | 'ends_on'>, tod
 // ---- Матеріали до курсів і заходів ----
 export type LearningMaterial = {
   id: string;
-  event_id: string;
+  event_id: string | null;
+  project_id: string | null;
   title: string;
   url: string | null;
   file_path: string | null;
@@ -236,7 +237,7 @@ export type LearningMaterial = {
   created_by: string | null;
   created_at: string;
 };
-export const MATERIAL_COLUMNS = 'id, event_id, title, url, file_path, file_name, file_size, mime_type, note, created_by, created_at';
+export const MATERIAL_COLUMNS = 'id, event_id, project_id, title, url, file_path, file_name, file_size, mime_type, note, created_by, created_at';
 export const MATERIAL_MAX_BYTES = 20 * 1024 * 1024;
 export const MATERIAL_MIME: Record<string, string> = {
   pdf: 'application/pdf',
@@ -318,3 +319,11 @@ export function inMonth(e: Pick<LearningEvent, 'starts_on' | 'ends_on'>, monthSt
 
 // Кольори заходів у сітці (по черзі; читаються на світлих і темних темах)
 export const PLAN_COLORS = ['#e8590c', '#1c7ed6', '#2f9e44', '#ae3ec9', '#f08c00', '#0c8599', '#d6336c', '#5c7cfa'];
+
+// Платно / безкоштовно / невідомо — для фільтра за вартістю
+export function priceKind(e: Pick<LearningEvent, 'price' | 'is_free'>): 'free' | 'paid' | 'unknown' {
+  const p = (e.price ?? '').trim();
+  if (e.is_free || /безкошт|free|^0\s*(грн|₴|uah|\$|€)?$/i.test(p)) return 'free';
+  if (e.is_free === false || /\d/.test(p) || /платн|paid|донат/i.test(p)) return 'paid';
+  return 'unknown';
+}

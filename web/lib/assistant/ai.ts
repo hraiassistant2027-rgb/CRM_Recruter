@@ -33,7 +33,7 @@ const SITE_MAP = `CRM sections (paths) and what is done there:
 - "/pipeline" Воронка рекрутингу: all recruiter pipelines, stage chips, candidate quick view with notes.
 - "/tasks" Мої задачі (personal tasks, reminders); "/calendar" Календар (interviews, meetings, task calendar).
 - "/talent-pool" Перспективні кандидати; "/cold-base" Холодна база; "/students" Студенти; "/resume-bank" Банк резюме (Google Drive folder search).
-- "/sections/growth" Розвиток і комунікації (group). "/learning" Навчання HR/Рекрутмент: HR/recruiting trainings, conferences (checkbox = put into my calendar), "Шукати зараз", add an event. "/career-events" Кар'єрні заходи / Ярмарки вакансій: university career days, job fairs. "/universities" Вузи на контакті: university cards (photo, contacts, events schedule); "/universities/{id}" one university.
+- "/sections/growth" Розвиток і комунікації (group). "/learning" Навчання HR/Рекрутмент: HR/recruiting trainings, conferences (checkbox = put into my calendar), "Шукати зараз", add an event. "/career-events" Кар'єрні заходи / Ярмарки вакансій: university career days, job fairs. "/universities" Вузи на контакті: university cards (photo, contacts, events schedule); "/universities/{id}" one university. "/growth-projects" Проєкти участі: events we took part in (materials, participants, students count); "/growth-projects/{id}" one project.
 - "/adaptation" Онбординг (30/60/90-day surveys); "/inbox" Комунікації (Gmail threads); "/templates" Шаблони листів; "/recruiters" Рекрутери; "/reports" Звіти, "/reports/analytics" Аналітика.
 - "/settings" Налаштування (users, roles, dictionaries, pipeline stages, job boards); "/builder" Конструктор CRM; "/profile" Мій профіль (Google connection, push notifications, KIRA memory).`;
 

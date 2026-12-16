@@ -47,6 +47,7 @@ export const SYSTEM_ROUTES: Record<string, string> = {
   learning: '/learning',
   career_events: '/career-events',
   universities: '/universities',
+  growth_projects: '/growth-projects',
   students: '/students',
   vacancies: '/vacancies',
   pipeline: '/pipeline',
