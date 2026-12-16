@@ -9,7 +9,8 @@ import { Alert, Button, Field, Input, Select } from '@/components/ui';
 import { CustomFieldInputs } from '@/components/custom-field-inputs';
 import { fieldsForCategory, type FieldDef } from '@/lib/custom-fields';
 import { CATEGORY_LABELS, type VacancyCategory } from '@/lib/vacancies';
-import { LEGAL_BASIS_LABELS, MATCH_LABELS, type CandidateRow } from '@/lib/candidates';
+import { CANDIDATE_EDIT_KEYS, LEGAL_BASIS_LABELS, MATCH_LABELS, type CandidateRow } from '@/lib/candidates';
+import { EDIT_SNAPSHOT_FIELD, editSnapshot } from '@/lib/edit-conflict';
 
 type Source = { id: string; name: string };
 
@@ -99,6 +100,7 @@ export function CandidateForm({
       }}
     >
       {c && <input type="hidden" name="id" value={c.id} />}
+      {c && <input type="hidden" name={EDIT_SNAPSHOT_FIELD} value={editSnapshot(c, CANDIDATE_EDIT_KEYS)} />}
       {vacancyId && <input type="hidden" name="vacancy_id" value={vacancyId} />}
       <input ref={confirmRef} type="hidden" name="confirm_duplicates" value="no" />
 
