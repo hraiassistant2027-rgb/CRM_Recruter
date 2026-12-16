@@ -1,0 +1,59 @@
+# Тимчасовий робочий процес для очищення ТЕСТОВОЇ бази (staging) перед тестуванням.
+# Працює лише з гілки claude/project-thread-fytg08, у main не зливається.
+# Крок задає файл .github/staging-cleanup/step: inventory | backup | wipe.
+# У журнал виводяться лише кількості, жодних персональних даних.
+name: staging-cleanup
+
+on:
+  push:
+    branches: ['claude/project-thread-fytg08']
+    paths: ['.github/staging-cleanup/**', '.github/workflows/staging-cleanup.yml']
+
+concurrency:
+  group: database-deploy
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    environment: staging
+    env:
+      RAW_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      RAW_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Ключі
+        run: |
+          if [ -z "$RAW_ACCESS_TOKEN" ] || [ -z "$RAW_DB_PASSWORD" ] || [ -z "$PROJECT_REF" ]; then
+            echo "::error title=no-keys::staging keys are not available to this branch"; exit 1
+          fi
+          ./.github/scripts/check_token.sh staging
+      - name: Підключення
+        run: |
+          echo "::add-mask::$PROJECT_REF"
+          command -v psql || (sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client)
+          curl -sf -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+            "https://api.supabase.com/v1/projects/$PROJECT_REF/config/database/pooler" > pooler.json
+          HOST=$(jq -r '[.[]|select(.database_type=="PRIMARY")][0].db_host' pooler.json)
+          USER=$(jq -r '[.[]|select(.database_type=="PRIMARY")][0].db_user' pooler.json)
+          echo "::add-mask::$HOST"; echo "::add-mask::$USER"
+          {
+            echo "PGHOST=$HOST"; echo "PGPORT=5432"; echo "PGUSER=$USER"; echo "PGDATABASE=postgres"; echo "PGSSLMODE=require"
+            echo "PGPASSWORD<<__PW_EOF__"; echo "$SUPABASE_DB_PASSWORD"; echo "__PW_EOF__"
+          } >> "$GITHUB_ENV"
+          rm pooler.json
+      - name: Перевірка з'єднання
+        run: psql -X -At -c "select 'CONNECTED db_size_mb=' || pg_database_size(current_database())/1048576" | sed 's/^/::notice title=conn::/'
+      - name: Інвентаризація (до)
+        run: |
+          psql -X -q -At -v ON_ERROR_STOP=1 -f .github/staging-cleanup/inventory.sql > inv.txt
+          split -l 30 inv.txt part_
+          for f in part_*; do printf '::notice title=inventory-before %s::%s\n' "$f" "$(sed ':a;N;$!ba;s/\n/%0A/g' "$f")"; done
+      - name: Бекап у базі
+        run: |
+          STEP=$(cat .github/staging-cleanup/step)
+          if [ "$STEP" = "backup" ] || [ "$STEP" = "wipe" ]; then
+            psql -X -q -At -v ON_ERROR_STOP=1 -f .github/staging-cleanup/backup.sql > bk.txt 2>&1 || { cat bk.txt | grep -v '^psql' ; exit 1; }
+            printf '::notice title=backup::%s\n' "$(grep -oE '(BACKUP|MISMATCH)[^\r]*' bk.txt | sed ':a;N;$!ba;s/\n/%0A/g')"
+          fi
