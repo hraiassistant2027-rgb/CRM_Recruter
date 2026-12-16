@@ -124,7 +124,7 @@ export function UserActions({ user, roles, canRoles, isSelf, canDelete = false }
   );
 }
 
-// Доступ до просторів KAN Talent / HomeHub
+// Доступ до просторів KAN Talent / Home Talent
 export function WorkspaceAccess({
   userId,
   workspaces,

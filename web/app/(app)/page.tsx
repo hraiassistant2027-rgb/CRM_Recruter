@@ -21,7 +21,7 @@ export const metadata: Metadata = { title: 'Дашборд' };
 const HEADERS: Record<string, { src: string; alt: string; w: number; h: number; attached?: boolean }> = {
   // Вузькі шапки-плашки з будинками, що виступають над рамкою; лежать «кришкою» на модулі
   kan: { src: '/banners/kan-lid.webp?v=6', alt: 'KAN Talent', w: 1249, h: 215, attached: true },
-  homehub: { src: '/banners/homehub-lid.webp?v=7', alt: 'HomeHub', w: 1249, h: 215, attached: true },
+  homehub: { src: '/banners/homehub-lid.webp?v=8', alt: 'Home Talent', w: 1249, h: 215, attached: true },
 };
 
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -33,9 +33,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
   const { current, list: workspaces } = await getWorkspaces();
   const curCode: WorkspaceCode = current?.code ?? 'kan';
-  // У KAN Talent адміністратор може показати під основним дашборд HomeHub
+  // У KAN Talent адміністратор може показати під основним дашборд Home Talent
   const homehub = curCode === 'kan' ? workspaces.find((w) => w.code === 'homehub') : undefined;
-  // Рекрутер після входу бачить «Мій стіл»; адміністратор — дашборд простору (або KAN + HomeHub)
+  // Рекрутер після входу бачить «Мій стіл»; адміністратор — дашборд простору (або KAN + Home Talent)
   const view: DashboardView = resolveView(viewParam, !!homehub, isDeskFirst(p));
   if (view === 'desk') return <RecruiterDesk extra={<DeskWork userId={session.userId} permissions={p} />} />;
   const both = view === 'both';

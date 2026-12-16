@@ -2,9 +2,9 @@ import type { ReactNode } from 'react';
 
 export type SplitRow = { key: string; left: ReactNode; right: ReactNode };
 
-// Дашборд KAN Talent і HomeHub поруч. Модулі йдуть рядами: модуль KAN і відповідний модуль HomeHub
+// Дашборд KAN Talent і Home Talent поруч. Модулі йдуть рядами: модуль KAN і відповідний модуль Home Talent
 // стоять в одному рядку і мають однакову висоту (менший розтягується під більший).
-// Вигляд (лише KAN / KAN + HomeHub / мій стіл) обирається перемикачем DashboardSwitch.
+// Вигляд (лише KAN / KAN + Home Talent / мій стіл) обирається перемикачем DashboardSwitch.
 export function SplitView({ rows, both, controls }: { rows: SplitRow[]; both: boolean; controls?: ReactNode }) {
   const cell = 'flex min-w-0 flex-col [&>*]:flex-1';
   return (

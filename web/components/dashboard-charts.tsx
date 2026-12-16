@@ -7,7 +7,7 @@ export type FunnelRow = { name: string; reached: number; rejected_company: numbe
 export type Slice = { name: string; count: number; color: string };
 
 // Палітра діаграм — у фіксованому порядку (як у зразку: малиновий, блакитний, зелений, фіолетовий, жовтий…)
-// Кольори графіків задає тема простору (globals.css): KAN — синьо-фіолетові, HomeHub — зелені, салатові, помаранчеві
+// Кольори графіків задає тема простору (globals.css): KAN — синьо-фіолетові, Home Talent — зелені, салатові, помаранчеві
 export const CATEGORICAL = [1, 2, 3, 4, 5, 6, 7, 8].map((i) => `var(--chart-${i})`);
 const GREEN = 'var(--chart-pass)';
 const RED = 'var(--chart-out)';

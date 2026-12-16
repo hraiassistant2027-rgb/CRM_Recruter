@@ -1,9 +1,9 @@
-// Простори CRM: KAN Talent і HomeHub (управляюча компанія). Окремі бази в одній CRM.
+// Простори CRM: KAN Talent і Home Talent (управляюча компанія). Окремі бази в одній CRM.
 export type WorkspaceCode = 'kan' | 'homehub';
 
 export const WORKSPACES: Record<WorkspaceCode, { name: string; short: string; icon: string; theme: string }> = {
   kan: { name: 'KAN Talent', short: 'KAN', icon: '/logo-icon.png', theme: 'kan' },
-  homehub: { name: 'HomeHub', short: 'HomeHub', icon: '/homehub-icon.png', theme: 'homehub' },
+  homehub: { name: 'Home Talent', short: 'Home Talent', icon: '/homehub-icon.png', theme: 'homehub' },
 };
 
 export const WORKSPACE_COOKIE = 'kt_ws';

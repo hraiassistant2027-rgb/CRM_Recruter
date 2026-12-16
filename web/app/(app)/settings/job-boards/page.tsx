@@ -95,7 +95,7 @@ export default async function JobBoardsPage() {
           <h2 className="text-lg font-bold tracking-tight">Підключити кабінет</h2>
           <AddAccountForm />
           <div className="space-y-1 text-xs text-ink-soft">
-            <p>Кабінет підключається до простору, у якому ви зараз (KAN Talent або HomeHub). Кабінетів може бути кілька.</p>
+            <p>Кабінет підключається до простору, у якому ви зараз (KAN Talent або Home Talent). Кабінетів може бути кілька.</p>
             <p>Використовуйте логін і пароль, з якими входите на robota.ua як роботодавець. Якщо змінюєте пароль на сайті — оновіть його тут.</p>
           </div>
         </Card>

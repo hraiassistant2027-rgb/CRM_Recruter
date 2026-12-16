@@ -176,7 +176,7 @@ export async function resetUserMfa(_prev: FormState, formData: FormData): Promis
   return { ok: 'Двофакторну перевірку скинуто. При наступному вході користувач налаштує її заново.' };
 }
 
-// Доступ до просторів (KAN Talent / HomeHub). Супер адміністратор і Адміністратор мають доступ до всіх автоматично.
+// Доступ до просторів (KAN Talent / Home Talent). Супер адміністратор і Адміністратор мають доступ до всіх автоматично.
 export async function setUserWorkspaces(_prev: FormState, formData: FormData): Promise<FormState> {
   const userId = uuidSchema.safeParse(formData.get('user_id'));
   if (!userId.success) return { error: 'Невірний користувач' };
