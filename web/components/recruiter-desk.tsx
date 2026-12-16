@@ -1,5 +1,6 @@
 import Link from 'next/link';
-import { ArrowRight, Briefcase, CalendarCheck, ListTodo, Plus, Sparkles, TrendingUp, Users } from 'lucide-react';
+import { ArrowRight, Briefcase, CalendarCheck, ListTodo, Plus, Sparkles, TrendingUp, UserCheck, UserMinus, Users } from 'lucide-react';
+import { loadDismissalStats } from '@/lib/dismissals';
 import { createClient } from '@/lib/supabase/server';
 import { KIND_LABELS } from '@/lib/interviews';
 import { addDays, dateToKyiv, formatTime, todayKyiv } from '@/lib/time';
@@ -25,6 +26,12 @@ type Desk = {
   sources: { name: string; count: number }[];
   waiting: number;
 };
+
+// Дата на n місяців раніше/пізніше (YYYY-MM-DD)
+function addMonthsIso(d: string, n: number): string {
+  const [y, m, day] = d.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1 + n, day)).toISOString().slice(0, 10);
+}
 
 const MONTHS = ['Січ', 'Лют', 'Бер', 'Кві', 'Тра', 'Чер', 'Лип', 'Сер', 'Вер', 'Жов', 'Лис', 'Гру'];
 const WEEKDAYS = ['НД', 'ПН', 'ВТ', 'СР', 'ЧТ', 'ПТ', 'СБ'];
@@ -237,10 +244,13 @@ function Agenda({ items }: { items: Desk['agenda'] }) {
 export async function RecruiterDesk({ extra }: { extra?: React.ReactNode }) {
   const supabase = await createClient();
   const today = todayKyiv();
-  const [{ data, error }, { data: taskRows }] = await Promise.all([
+  const hiresFrom = addMonthsIso(today, -6);
+  const [{ data, error }, { data: taskRows }, myHires] = await Promise.all([
     supabase.rpc('recruiter_desk'),
     // Мої задачі (особисті, бачу лише я): відкриті, найближчі першими
     supabase.from('recruiter_tasks').select(TASK_COLUMNS).is('done_at', null).order('due_date', { ascending: true, nullsFirst: false }).order('due_at', { ascending: true, nullsFirst: true }).limit(200),
+    // Мої найми за 6 місяців: скільки ще працюють і скільки звільнились (лише мій простір)
+    loadDismissalStats(supabase, hiresFrom, today, null, true),
   ]);
   const d = data as Desk | null;
   const tasks = (taskRows ?? []) as Task[];
@@ -383,6 +393,41 @@ export async function RecruiterDesk({ extra }: { extra?: React.ReactNode }) {
               <Agenda items={d.agenda} />
             </Panel>
           </div>
+
+          {myHires && (
+            <Panel
+              title="Мої найми за 6 місяців"
+              action={
+                <Link href={`/candidates?review=dismissed&mine=1&hired_from=${hiresFrom}`} className="text-sm text-ink-soft hover:text-ink">
+                  Звільнені →
+                </Link>
+              }
+            >
+              <div className="grid grid-cols-3 gap-3">
+                <div className="rounded-2xl bg-panel p-3 md:p-4">
+                  <p className="flex items-center gap-1.5 text-xs font-semibold text-ink-soft"><UserCheck className="h-4 w-4" aria-hidden /> Найнято</p>
+                  <p className="mt-1 text-3xl font-bold tabular-nums">{myHires.hires}</p>
+                  <p className="text-xs text-ink-soft">вийшли на роботу</p>
+                </div>
+                <div className="rounded-2xl bg-panel p-3 md:p-4">
+                  <p className="text-xs font-semibold text-ink-soft">Працюють</p>
+                  <p className="mt-1 text-3xl font-bold tabular-nums text-ok">{myHires.hires - myHires.hires_left}</p>
+                  <p className="text-xs text-ink-soft">
+                    утримання {myHires.hires ? `${Math.round(((myHires.hires - myHires.hires_left) / myHires.hires) * 100)}%` : '—'}
+                  </p>
+                </div>
+                <Link
+                  href={`/candidates?review=dismissed&mine=1&hired_from=${hiresFrom}`}
+                  className="rounded-2xl bg-panel p-3 transition hover:-translate-y-0.5 hover:shadow-card md:p-4"
+                  title="Список моїх звільнених з причинами"
+                >
+                  <p className="flex items-center gap-1.5 text-xs font-semibold text-ink-soft"><UserMinus className="h-4 w-4" aria-hidden /> Звільнились</p>
+                  <p className={`mt-1 text-3xl font-bold tabular-nums ${myHires.hires_left ? 'text-danger' : ''}`}>{myHires.hires_left}</p>
+                  <p className="text-xs text-ink-soft">{myHires.hires_left ? `${myHires.hires_left_early} — у перші 3 міс.` : 'ніхто не звільнився'}</p>
+                </Link>
+              </div>
+            </Panel>
+          )}
 
           <div className="grid gap-5 xl:grid-cols-5">
             <Panel className="xl:col-span-3" title="Аналітика по джерелах">

@@ -4,7 +4,8 @@ import { useState, useTransition, type ReactNode } from 'react';
 import { loadHrKpis } from '@/app/(app)/dashboard-actions';
 import type { HrKpis } from '@/components/hr-kpis-types';
 import { Avatar } from '@/components/avatar';
-import { AlertTriangle, BarChart3, CalendarRange, CheckCircle2, Clock, Handshake, Hourglass, UserX, type LucideIcon } from 'lucide-react';
+import { AlertTriangle, BarChart3, CalendarRange, CheckCircle2, Clock, Handshake, Hourglass, UserMinus, UserX, type LucideIcon } from 'lucide-react';
+import { DISMISSAL_LABELS } from '@/lib/dismissals';
 
 const FIELD =
   'rounded-xl border border-field-line bg-field px-3 py-1.5 text-sm focus:border-accent-strong focus:bg-white focus:outline-none focus:ring-4 focus:ring-accent/15';
@@ -88,6 +89,15 @@ export function HrKpisPanel({ ws, initial, today, compact }: { ws: string; initi
     (x, y) => Number(!!y.issue) - Number(!!x.issue) || Math.max(y.over ?? 0, y.idle ?? 0) - Math.max(x.over ?? 0, x.idle ?? 0),
   );
   const closedOffers = d.offers.accepted + d.offers.declined;
+  // Звільнення за період (якщо база ще без міграції — нулі)
+  const dis = d.dismissals ?? { dismissed: 0, early: 0, reasons: [], hires: 0, hires_left: 0, hires_left_early: 0, cohort: 0, cohort_stayed: 0 };
+  const maxReason = Math.max(1, ...dis.reasons.map((r) => r.count));
+  const dismissedHref = (reason?: string) => {
+    const qs = new URLSearchParams({ review: 'dismissed', from, to });
+    if (category) qs.set('category', category);
+    if (reason) qs.set('reason', reason);
+    return `/candidates?${qs}`;
+  };
 
   return (
     <section className="flex flex-col rounded-[28px] bg-panel p-4 shadow-card">
@@ -144,7 +154,7 @@ export function HrKpisPanel({ ws, initial, today, compact }: { ws: string; initi
 
       <div className="space-y-3">
         {/* Результат і швидкість */}
-        <div className={`grid gap-2 ${compact ? 'grid-cols-2 xl:grid-cols-3' : 'grid-cols-2 md:grid-cols-3 xl:grid-cols-6'}`}>
+        <div className={`grid gap-2 ${compact ? 'grid-cols-2 xl:grid-cols-4' : 'grid-cols-2 md:grid-cols-4'}`}>
           <Tile
             tone="soft"
             label="Закрито вакансій"
@@ -178,12 +188,31 @@ export function HrKpisPanel({ ws, initial, today, compact }: { ws: string; initi
             tone={d.interviews.total > 0 && d.interviews.no_show / d.interviews.total > 0.2 ? 'warn' : 'plain'}
             hint="Частка співбесід за період, на які кандидат не прийшов. Більше 20% — варто нагадувати кандидатам"
           />
+          <Link href={dismissedHref()} className="block rounded-2xl transition hover:-translate-y-0.5 hover:shadow-card" title="Відкрити список звільнених за період">
+            <Tile
+              label="Звільнено"
+              icon={UserMinus}
+              value={<span className={dis.dismissed ? 'text-danger' : ''}>{dis.dismissed}</span>}
+              note={dis.dismissed ? `з них ${dis.early} — до 3 міс. роботи` : 'за обраний період ніхто не звільнився'}
+              tone={dis.dismissed > 0 && dis.early / dis.dismissed >= 0.5 ? 'warn' : 'plain'}
+              hint="Скільки працевлаштованих звільнилися за період (позначка «Звільнено» в картці кандидата). До 3 міс. — пішли в перші 90 днів після виходу на роботу"
+            />
+          </Link>
+          <Tile
+            label="Утримання 3 міс."
+            value={pct(dis.cohort_stayed, dis.cohort)}
+            ring={dis.cohort > 0 ? (dis.cohort_stayed / dis.cohort) * 100 : 0}
+            note={dis.cohort ? `${dis.cohort_stayed} з ${dis.cohort} найнятих за рік пропрацювали 3 міс.` : 'ще немає наймів старших за 3 міс.'}
+            tone={dis.cohort > 0 && dis.cohort_stayed / dis.cohort < 0.8 ? 'warn' : 'plain'}
+            hint="Найняті за 12 місяців до кінця періоду, які вже могли пропрацювати 3 місяці: яка частка з них не звільнилась у перші 90 днів"
+          />
         </div>
         <p className="truncate px-1 text-[11px] text-ink-soft">
           Потік за період: нових кандидатів у базі — <b className="text-ink">{d.new_candidates}</b>, додано у вакансії — <b className="text-ink">{d.new_applications}</b>.
         </p>
 
         {/* Ризики: вакансії, що прострочені або стоять без кандидатів (кандидати, що «зависли», — на робочому столі рекрутера) */}
+        <div className={`grid gap-3 ${compact ? '' : 'lg:grid-cols-2'}`}>
         <RiskList
           icon={Hourglass}
           title="Вакансії під ризиком"
@@ -214,6 +243,28 @@ export function HrKpisPanel({ ws, initial, today, compact }: { ws: string; initi
             </li>
           ))}
         </RiskList>
+
+        {/* Причини звільнень за період: натиснувши причину — список звільнених з нею */}
+        <RiskList
+          icon={UserMinus}
+          title="Причини звільнень"
+          empty="За обраний період звільнень немає."
+          count={dis.dismissed}
+          hint="Причини з позначки «Звільнено» в картці кандидата (в одного звільнення може бути кілька причин). Натисніть причину — відкриється список звільнених"
+        >
+          {dis.reasons.map((r) => (
+            <li key={r.code}>
+              <Link href={dismissedHref(r.code)} className="grid grid-cols-[9.5rem_1fr_1.75rem] items-center gap-2 rounded-lg px-1 py-0.5 hover:bg-surface" title={`${DISMISSAL_LABELS[r.code] ?? r.code}: ${r.count}`}>
+                <span className="truncate">{DISMISSAL_LABELS[r.code] ?? r.code}</span>
+                <span className="h-2 rounded-full bg-accent-soft">
+                  <span className={`block h-2 rounded-full ${r.code === 'other' ? 'bg-ink-soft/50' : 'bg-accent'}`} style={{ width: `${(r.count / maxReason) * 100}%` }} />
+                </span>
+                <b className="text-right tabular-nums">{r.count}</b>
+              </Link>
+            </li>
+          ))}
+        </RiskList>
+        </div>
 
         {/* Рекрутери */}
         {(

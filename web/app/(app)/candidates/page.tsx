@@ -12,6 +12,7 @@ import { CATEGORY_LABELS, isCategory } from '@/lib/vacancies';
 import { getWorkspaces } from '@/lib/workspace-server';
 import { isWorkspaceCode, switchHref, type WorkspaceCode } from '@/lib/workspace';
 import { NavLink } from '@/components/nav-link';
+import { DismissedList } from '@/components/dismissed-list';
 
 import { candidateTitle } from '@/lib/candidate-name';
 
@@ -57,6 +58,18 @@ export default async function CandidatesPage({ searchParams }: { searchParams: P
     page: one(sp.page),
     category: one(sp.category),
   };
+  // Статус «Звільнені» — окремий список: хто, з якої вакансії, коли і чому звільнився
+  if (params.review === 'dismissed' && can(session.permissions, 'applications.read')) {
+    return (
+      <>
+        <PageHeader title="Звільнені кандидати" description="Працевлаштовані, яких позначили «Звільнено» в картці кандидата" />
+        <DismissedList
+          userId={session.userId}
+          params={{ reason: one(sp.reason), from: one(sp.from), to: one(sp.to), category: params.category, mine: params.mine, hired_from: one(sp.hired_from) }}
+        />
+      </>
+    );
+  }
   const canTrash = can(session.permissions, 'candidates.restore');
   const trash = canTrash && params.trash === '1';
   const page = Math.max(1, Math.min(10000, Number(params.page) || 1));
@@ -185,6 +198,7 @@ export default async function CandidatesPage({ searchParams }: { searchParams: P
               <option value="">Усі</option>
               <option value="unreviewed">Не перевірені (з імпорту)</option>
               <option value="reviewed">Перевірені</option>
+              {can(session.permissions, 'applications.read') && <option value="dismissed">Звільнені</option>}
             </Select>
           </label>
           <label className="block max-md:hidden max-md:group-has-[.filters-toggle:checked]/f:block">

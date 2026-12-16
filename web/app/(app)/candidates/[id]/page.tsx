@@ -38,6 +38,7 @@ import {
 } from './card-actions';
 import { AddToVacancyForm } from './add-to-vacancy';
 import { ApplicationStage } from '@/components/application-stage';
+import { CandidateDismissal, type DismissalData } from '@/components/candidate-dismissal';
 import type { Reason } from '@/components/pipeline-board';
 import type { Site } from '@/components/location-picker';
 import { CATEGORY_LABELS, type Stage } from '@/lib/vacancies';
@@ -120,12 +121,12 @@ export default async function CandidatePage({
   const names = new Map(((profiles.data ?? []) as { id: string; full_name: string }[]).map((p) => [p.id, p.full_name]));
 
   // Відгуки на вакансії та історія етапів
-  type App = { id: string; vacancy_id: string; stage_id: string; stage_changed_at: string; rejection_reason_id: string | null; rejection_comment: string | null; created_at: string };
+  type App = { id: string; vacancy_id: string; stage_id: string; stage_changed_at: string; rejection_reason_id: string | null; rejection_comment: string | null; created_at: string; hired_at: string | null } & DismissalData;
   type Hist = { id: number; application_id: string; to_stage_id: string; changed_by: string | null; changed_at: string; comment: string | null };
   const canApps = can(session.permissions, 'applications.read');
   const [appsRes, stagesRes, reasonsRes, vacanciesRes] = canApps
     ? await Promise.all([
-        supabase.from('applications').select('id, vacancy_id, stage_id, stage_changed_at, rejection_reason_id, rejection_comment, created_at').eq('candidate_id', id).order('created_at', { ascending: false }),
+        supabase.from('applications').select('id, vacancy_id, stage_id, stage_changed_at, rejection_reason_id, rejection_comment, created_at, hired_at, dismissed_on, dismissal_reasons, dismissal_other, dismissal_note').eq('candidate_id', id).order('created_at', { ascending: false }),
         supabase.from('pipeline_stages').select('id, code, name, color, sort_order, kind, sla_days, contact_kind, pipeline_id, is_active').order('sort_order'),
         supabase.from('rejection_reasons').select('id, name, side, is_active').order('sort_order'),
         supabase.from('vacancies').select('id, title, status, recruiter_id, hiring_manager_id, pipeline_id, site_id').order('opened_at', { ascending: false }).limit(500),
@@ -692,6 +693,12 @@ export default async function CandidatePage({
                             }
                           />
                         );
+                      })()}
+                      {a.hired_at && (() => {
+                        const v = vacancyOf.get(a.vacancy_id);
+                        const canEdit = !deleted && !!v && canOn(session.permissions, 'applications.update', v.recruiter_id === session.userId || v.hiring_manager_id === session.userId);
+                        if (!canEdit && !a.dismissed_on) return null;
+                        return <CandidateDismissal applicationId={a.id} candidateId={id} hiredAt={a.hired_at} initial={a} canEdit={canEdit} />;
                       })()}
                       {a.rejection_reason_id && (
                         <div className="mt-1 text-xs text-danger">

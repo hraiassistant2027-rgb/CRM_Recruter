@@ -8,6 +8,7 @@ import { uuidSchema } from '@/lib/validation';
 import { isCategory } from '@/lib/vacancies';
 import type { Overview } from '@/components/dashboard-types';
 import { loadCriticalIssues } from '@/lib/critical-issues';
+import { loadDismissalStats } from '@/lib/dismissals';
 
 // Дані воронки, відмов і джерел для одного блоку дашборда (фільтр «Для вакансії» без перезавантаження сторінки)
 const isDate = (d: string | null | undefined) => !d || /^\d{4}-\d{2}-\d{2}$/.test(d);
@@ -51,10 +52,11 @@ export async function loadHrKpis(ws: string, from: string, to: string, category 
   if (from > to) return { error: 'Дата «з» пізніше за дату «по»' };
   const sb = await createClient({ workspace: ws });
   const cat = isCategory(category) ? category : null;
-  const [{ data, error }, critical] = await Promise.all([
+  const [{ data, error }, critical, dismissals] = await Promise.all([
     sb.rpc('hr_kpis', { p_from: from, p_to: to, p_category: cat }),
     loadCriticalIssues(sb, cat),
+    loadDismissalStats(sb, from, to, cat),
   ]);
   if (error || !data) return { error: 'Не вдалося оновити показники' };
-  return { data: { ...(data as HrKpis), critical } };
+  return { data: { ...(data as HrKpis), critical, dismissals } };
 }
