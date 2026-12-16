@@ -50,7 +50,8 @@ const HOW_TO = `How-to guide (button labels exactly as on screen):
 - Trainings/conferences: /learning → "Додати захід"; career days and job fairs: /career-events.
 - Email templates: /templates → "Новий шаблон". Gmail letters: /inbox → "Новий лист".
 - Onboarding surveys: /adaptation → "Створити опитувальник". Reports: /reports, analytics: /reports/analytics.
-- Users, roles, sources and other dictionaries, pipeline stages: /settings (dictionaries /settings/dictionaries, stages /settings/pipeline, users /settings/users). Google connection and push notifications: /profile.`;
+- Users, roles, sources and other dictionaries, pipeline stages: /settings (dictionaries /settings/dictionaries, stages /settings/pipeline, users /settings/users). Google connection and push notifications: /profile.
+- Video instructions (відеоінструкція, відео, як це працює, навчальне відео): header button "Відеохелпер" on every page; it opens short videos, the first ones about the current page.`;
 
 // Незмінна частина інструкції (кешується між запитами разом з інструментами)
 const SYSTEM = `You are «${ASSISTANT_NAME}», the friendly female voice assistant inside a Ukrainian recruiting CRM (KAN Talent), like Siri for recruiters. A recruiter speaks or types a command in Ukrainian (sometimes Russian or surzhyk, often with speech-recognition errors: names may be misspelled). You carry it out by calling tools, exactly as the recruiter would with the mouse, keyboard or touch.
