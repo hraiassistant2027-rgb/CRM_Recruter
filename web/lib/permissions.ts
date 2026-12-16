@@ -60,6 +60,7 @@ export const SYSTEM_ROUTES: Record<string, string> = {
   templates: '/templates',
   settings: '/settings',
   builder: '/builder',
+  feedback: '/feedback',
 };
 
 export function menuHref(item: Pick<MenuItemRow, 'target_type' | 'target_ref'>): string | null {

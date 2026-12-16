@@ -1,11 +1,11 @@
 'use client';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Bell, Clock, UserRoundPlus, ClipboardList } from 'lucide-react';
+import { Bell, Clock, UserRoundPlus, ClipboardList, MessageSquareWarning } from 'lucide-react';
 import { clearNotifications, loadNotifications, markNotificationsRead, type Notice } from '@/app/(app)/notifications-actions';
 
 const WHEN = new Intl.DateTimeFormat('uk-UA', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Kyiv' });
-const KIND_ICON: Record<string, typeof Bell> = { stuck: Clock, transfer: UserRoundPlus, adaptation: ClipboardList };
+const KIND_ICON: Record<string, typeof Bell> = { stuck: Clock, transfer: UserRoundPlus, adaptation: ClipboardList, feedback: MessageSquareWarning };
 
 // Дзвіночок: нагадування про «завислих» кандидатів, передані колегами кандидати, анкети адаптації
 export function NotificationBell() {
