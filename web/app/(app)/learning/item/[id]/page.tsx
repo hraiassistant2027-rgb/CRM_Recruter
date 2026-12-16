@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ArrowLeft, CalendarRange, ExternalLink, FileText, Link2, Pencil } from 'lucide-react';
+import { ArrowLeft, CalendarRange, ExternalLink, Pencil } from 'lucide-react';
 import { requireSession } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { uuidSchema } from '@/lib/validation';
@@ -15,13 +15,13 @@ import {
   MATERIAL_COLUMNS,
   REGION_LABELS,
   eventDates,
-  fileSizeLabel,
   isMaterial,
   priceLabel,
   type LearningEvent,
   type LearningMaterial,
 } from '@/lib/learning';
-import { AddEventForm, DeleteEventButton, DeleteMaterialButton, EventCheck, MaterialForm } from '../../client';
+import { AddEventForm, DeleteEventButton, EventCheck } from '../../client';
+import { MaterialsCard } from '@/components/materials-card';
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -33,7 +33,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: data?.title ?? 'Курс' };
 }
 
-const ADDED = new Intl.DateTimeFormat('uk-UA', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Kyiv' });
 
 function Info({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -95,7 +94,9 @@ export default async function LearningItemPage({ params }: Props) {
           </div>
           {e.origin === 'manual' && e.created_by === session.userId && <DeleteEventButton id={e.id} />}
         </div>
-        <p className="text-sm text-ink-soft">{picked ? 'Ви відмітили цей захід — він у вашому календарі.' : 'Поставте галочку, щоб додати в календар і план.'}</p>
+        <p className="text-sm text-ink-soft">
+          {picked ? 'Ви відмітили цей захід — він у вашому календарі.' : 'Поставте галочку, щоб додати в календар і план.'}
+        </p>
 
         <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Info label={info.provider}>{e.provider ?? '—'}</Info>
@@ -113,62 +114,34 @@ export default async function LearningItemPage({ params }: Props) {
         {e.value && <Info label="Практична цінність для нас">{e.value}</Info>}
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
           {e.url && (
-            <a href={e.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-semibold text-accent-strong hover:underline">
+            <a
+              href={e.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 font-semibold text-accent-strong hover:underline"
+            >
               Сторінка заходу <ExternalLink className="h-3.5 w-3.5" aria-hidden />
             </a>
           )}
           {going.length > 0 && <span className="text-ink-soft">Ідуть: {going.join(', ')}</span>}
+          <Link
+            href={`/growth-projects?new=1&event=${e.id}${e.university_id ? `&university=${e.university_id}` : ''}`}
+            className="inline-flex items-center gap-1 font-semibold text-accent-strong hover:underline"
+          >
+            + Проєкт участі з матеріалами
+          </Link>
         </div>
       </Card>
 
-      <Card className="space-y-4 md:p-6">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-lg font-bold text-ink">Матеріали</h2>
-          <span className="text-sm text-ink-soft">Презентації, записи, конспекти, сертифікати — бачить уся команда</span>
-        </div>
-        {materials.length === 0 ? (
-          <p className="text-sm text-ink-soft">Ще немає матеріалів. Додайте файл або посилання нижче.</p>
-        ) : (
-          <ul className="divide-y divide-line">
-            {materials.map((m) => {
-              const Icon = m.file_path ? FileText : Link2;
-              const href = m.file_path ? `/api/learning-material/${m.id}` : m.url!;
-              return (
-                <li key={m.id} className="flex items-start gap-3 py-3">
-                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-panel text-accent-strong">
-                    <Icon className="h-4 w-4" aria-hidden />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <a href={href} {...(m.file_path ? {} : { target: '_blank', rel: 'noopener noreferrer' })} className="font-semibold text-ink hover:text-accent-strong hover:underline">
-                      {m.title}
-                    </a>
-                    <p className="text-xs text-ink-soft">
-                      {m.file_path ? `${m.file_name} · ${fileSizeLabel(m.file_size)}` : m.url?.replace(/^https?:\/\/(www\.)?/, '').slice(0, 80)}
-                      {' · '}
-                      {m.created_by && who.get(m.created_by) ? `${who.get(m.created_by)}, ` : ''}
-                      {ADDED.format(new Date(m.created_at))}
-                    </p>
-                    {m.note && <p className="mt-1 text-sm text-ink">{m.note}</p>}
-                  </div>
-                  {m.created_by === session.userId && <DeleteMaterialButton id={m.id} />}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-        <details className="rounded-2xl bg-surface/60 p-4" open={materials.length === 0}>
-          <summary className="cursor-pointer select-none text-sm font-semibold text-ink">Додати матеріал</summary>
-          <div className="mt-3">
-            <MaterialForm eventId={e.id} />
-          </div>
-        </details>
-      </Card>
+      <MaterialsCard materials={materials} who={who} userId={session.userId} eventId={e.id} />
 
       <details className="rounded-3xl bg-white p-5 shadow-card">
         <summary className="inline-flex cursor-pointer select-none items-center gap-2 text-base font-semibold text-ink">
           <Pencil className="h-4 w-4" aria-hidden /> Редагувати дані
         </summary>
-        <p className="mt-1 text-sm text-ink-soft">Виправте назву, дати, вартість чи опис. Якщо змінити дату, вона оновиться і в календарях тих, хто відмітив захід.</p>
+        <p className="mt-1 text-sm text-ink-soft">
+          Виправте назву, дати, вартість чи опис. Якщо змінити дату, вона оновиться і в календарях тих, хто відмітив захід.
+        </p>
         <div className="mt-4">
           <AddEventForm kind={e.kind} event={e} universities={e.kind === 'career' ? unis : []} />
         </div>

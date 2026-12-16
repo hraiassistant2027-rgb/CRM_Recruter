@@ -255,7 +255,8 @@ export async function addEventFromLink(_prev: FormState, formData: FormData): Pr
 }
 
 const materialSchema = z.object({
-  event_id: uuidSchema,
+  event_id: z.union([z.literal(''), uuidSchema]),
+  project_id: z.union([z.literal(''), uuidSchema]),
   title: z.string().trim().max(300),
   url: z.union([
     z.literal(''),
@@ -272,13 +273,16 @@ const materialSchema = z.object({
 export async function addLearningMaterial(_prev: FormState, formData: FormData): Promise<FormState> {
   const session = await requireSession();
   const parsed = materialSchema.safeParse({
-    event_id: formData.get('event_id'),
+    event_id: formData.get('event_id') ?? '',
+    project_id: formData.get('project_id') ?? '',
     title: formData.get('title') ?? '',
     url: formData.get('url') ?? '',
     note: formData.get('note') ?? '',
   });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? 'Перевірте дані' };
   const d = parsed.data;
+  if (!d.event_id === !d.project_id) return { error: 'Невірний захід чи проєкт' };
+  const ownerId = (d.event_id || d.project_id)!;
   const file = formData.get('file');
   const hasFile = file instanceof File && file.size > 0;
   if (!hasFile && !d.url) return { error: 'Додайте файл або посилання' };
@@ -288,13 +292,17 @@ export async function addLearningMaterial(_prev: FormState, formData: FormData):
   const title = d.title || (hasFile ? file.name.replace(/\.[^.]*$/, '') : d.url.replace(/^https?:\/\/(www\.)?/, '').slice(0, 120));
 
   const supabase = await createClient();
-  const { data: ev } = await supabase.from('learning_events').select('id').eq('id', d.event_id).maybeSingle();
-  if (!ev) return { error: 'Курс не знайдено' };
+  const { data: owner } = await supabase
+    .from(d.event_id ? 'learning_events' : 'growth_projects')
+    .select('id')
+    .eq('id', ownerId)
+    .maybeSingle();
+  if (!owner) return { error: d.event_id ? 'Курс не знайдено' : 'Проєкт не знайдено' };
 
   let path: string | null = null;
   const admin = createAdminClient();
   if (hasFile) {
-    path = `${d.event_id}/${crypto.randomUUID()}-${storageName(file.name)}`;
+    path = `${d.project_id ? 'projects/' : ''}${ownerId}/${crypto.randomUUID()}-${storageName(file.name)}`;
     const { error: upErr } = await admin.storage.from('learning').upload(path, Buffer.from(await file.arrayBuffer()), { contentType: mime!, upsert: false });
     if (upErr) {
       console.error('learning material upload', upErr.message);
@@ -302,7 +310,8 @@ export async function addLearningMaterial(_prev: FormState, formData: FormData):
     }
   }
   const { error } = await supabase.from('learning_materials').insert({
-    event_id: d.event_id,
+    event_id: d.event_id || null,
+    project_id: d.project_id || null,
     title: title.slice(0, 300),
     url: d.url || null,
     file_path: path,
@@ -316,9 +325,7 @@ export async function addLearningMaterial(_prev: FormState, formData: FormData):
     if (path) await admin.storage.from('learning').remove([path]);
     return { error: translateError(error) };
   }
-  revalidatePath(`/learning/item/${d.event_id}`);
-  revalidatePath('/learning');
-  revalidatePath('/career-events');
+  revalidateMaterialOwner(d.event_id || null, d.project_id || null);
   return { ok: 'Матеріал додано' };
 }
 
@@ -327,13 +334,20 @@ export async function deleteLearningMaterial(materialId: string): Promise<FormSt
   const id = uuidSchema.safeParse(materialId);
   if (!id.success) return { error: 'Невірний матеріал' };
   const supabase = await createClient();
-  const { data, error } = await supabase.from('learning_materials').delete().eq('id', id.data).select('event_id, file_path');
+  const { data, error } = await supabase.from('learning_materials').delete().eq('id', id.data).select('event_id, project_id, file_path');
   if (error) return { error: translateError(error) };
-  const row = (data ?? [])[0] as { event_id: string; file_path: string | null } | undefined;
+  const row = (data ?? [])[0] as { event_id: string | null; project_id: string | null; file_path: string | null } | undefined;
   if (!row) return { error: 'Видалити може той, хто додав матеріал' };
   if (row.file_path) await createAdminClient().storage.from('learning').remove([row.file_path]);
-  revalidatePath(`/learning/item/${row.event_id}`);
+  revalidateMaterialOwner(row.event_id, row.project_id);
+  return { ok: 'Матеріал видалено' };
+}
+
+function revalidateMaterialOwner(eventId: string | null, projectId: string | null) {
+  if (eventId) revalidatePath(`/learning/item/${eventId}`);
+  if (projectId) revalidatePath(`/growth-projects/${projectId}`);
   revalidatePath('/learning');
   revalidatePath('/career-events');
-  return { ok: 'Матеріал видалено' };
+  revalidatePath('/growth-projects');
+  revalidatePath('/universities', 'layout');
 }
