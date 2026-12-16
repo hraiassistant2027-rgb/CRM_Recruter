@@ -4,7 +4,7 @@ import { useState, useTransition, type ReactNode } from 'react';
 import { loadHrKpis } from '@/app/(app)/dashboard-actions';
 import type { HrKpis } from '@/components/hr-kpis-types';
 import { Avatar } from '@/components/avatar';
-import { BarChart3, CalendarRange, CheckCircle2, Clock, Handshake, Hourglass, UserX, type LucideIcon } from 'lucide-react';
+import { AlertTriangle, BarChart3, CalendarRange, CheckCircle2, Clock, Handshake, Hourglass, UserX, type LucideIcon } from 'lucide-react';
 
 const FIELD =
   'rounded-xl border border-field-line bg-field px-3 py-1.5 text-sm focus:border-accent-strong focus:bg-white focus:outline-none focus:ring-4 focus:ring-accent/15';
@@ -76,14 +76,17 @@ export function HrKpisPanel({ ws, initial, today, compact }: { ws: string; initi
     });
 
   // Одна вакансія — один рядок: на скільки днів прострочена і скільки днів без кандидатів
-  const riskMap = new Map<string, { id: string; title: string; over: number | null; idle: number | null }>();
-  for (const v of d.overdue) riskMap.set(v.id, { id: v.id, title: v.title, over: v.days - v.plan, idle: null });
-  for (const v of d.no_candidates) {
-    const r = riskMap.get(v.id) ?? { id: v.id, title: v.title, over: null, idle: null };
-    r.idle = v.days;
-    riskMap.set(v.id, r);
-  }
-  const risks = [...riskMap.values()].sort((x, y) => Math.max(y.over ?? 0, y.idle ?? 0) - Math.max(x.over ?? 0, x.idle ?? 0));
+  // + критична проблема, яку рекрутер записав у картці вакансії (такі вакансії — першими)
+  type Risk = { id: string; title: string; over: number | null; idle: number | null; issue: string | null };
+  const riskMap = new Map<string, Risk>();
+  const riskOf = (id: string, title: string) => riskMap.get(id) ?? { id, title, over: null, idle: null, issue: null };
+  for (const v of d.overdue) riskMap.set(v.id, { ...riskOf(v.id, v.title), over: v.days - v.plan });
+  for (const v of d.no_candidates) riskMap.set(v.id, { ...riskOf(v.id, v.title), idle: v.days });
+  const critical = d.critical ?? [];
+  for (const v of critical) riskMap.set(v.id, { ...riskOf(v.id, v.title), issue: v.issue });
+  const risks = [...riskMap.values()].sort(
+    (x, y) => Number(!!y.issue) - Number(!!x.issue) || Math.max(y.over ?? 0, y.idle ?? 0) - Math.max(x.over ?? 0, x.idle ?? 0),
+  );
   const closedOffers = d.offers.accepted + d.offers.declined;
 
   return (
@@ -187,18 +190,27 @@ export function HrKpisPanel({ ws, initial, today, compact }: { ws: string; initi
           empty="Усі вакансії в межах плану і з кандидатами в роботі."
           count={risks.length}
           counters={[
+            { label: 'критична проблема', value: critical.length, tone: 'danger' },
             { label: 'прострочені', value: d.overdue.length, tone: 'danger' },
             { label: 'без кандидатів', value: d.no_candidates.length, tone: 'warn' },
           ]}
-          hint="Прострочена — відкрита довше за планову тривалість закриття. Без кандидатів — скільки днів у вакансії немає жодного кандидата в роботі (від останнього руху по кандидатах або від відкриття)"
+          hint="Прострочена — відкрита довше за планову тривалість закриття. Без кандидатів — скільки днів у вакансії немає жодного кандидата в роботі (від останнього руху по кандидатах або від відкриття). Критична проблема — те, що рекрутер записав у картці вакансії"
         >
           {risks.slice(0, 30).map((v) => (
-            <li key={v.id} className="flex items-center justify-between gap-2">
-              <Link href={`/vacancies/${v.id}`} className="truncate hover:underline">{v.title}</Link>
-              <span className="flex shrink-0 gap-1.5 tabular-nums">
-                {v.over != null && <span className="rounded-full bg-danger-soft px-2 py-0.5 font-semibold text-danger">прострочена на {v.over} дн.</span>}
-                {v.idle != null && <span className="rounded-full bg-warn-soft px-2 py-0.5 font-semibold text-warn">без кандидатів {v.idle} дн.</span>}
-              </span>
+            <li key={v.id}>
+              <div className="flex items-center justify-between gap-2">
+                <Link href={`/vacancies/${v.id}`} className="truncate hover:underline">{v.title}</Link>
+                <span className="flex shrink-0 gap-1.5 tabular-nums">
+                  {v.over != null && <span className="rounded-full bg-danger-soft px-2 py-0.5 font-semibold text-danger">прострочена на {v.over} дн.</span>}
+                  {v.idle != null && <span className="rounded-full bg-warn-soft px-2 py-0.5 font-semibold text-warn">без кандидатів {v.idle} дн.</span>}
+                </span>
+              </div>
+              {v.issue && (
+                <p className="mt-0.5 flex items-start gap-1 rounded-lg bg-danger-soft px-2 py-1 text-danger" title={v.issue}>
+                  <AlertTriangle className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden />
+                  <span className="line-clamp-2"><b>Критична проблема:</b> {v.issue}</span>
+                </p>
+              )}
             </li>
           ))}
         </RiskList>

@@ -17,6 +17,7 @@ import { fieldsForCategory } from '@/lib/custom-fields';
 import { PipelineBoard } from '@/components/pipeline-board';
 import { VacancyStages } from '@/components/vacancy-stages';
 import { VacancySuggestions } from '@/components/vacancy-suggestions';
+import { VacancyCriticalIssue } from '@/components/vacancy-critical-issue';
 import { AddCandidate } from './add-candidate';
 import { loadBoard } from '../load';
 import { loadAdData } from '../../ad-costs/load';
@@ -160,6 +161,9 @@ export default async function VacancyPage({
               <div className="sm:col-span-2"><dt className="text-ink-soft">Адреса об'єкта</dt><dd>{(site as { address: string }).address}</dd></div>
             )}
           </dl>
+          {(['open', 'on_hold', 'draft'].includes(v.status) || v.critical_issue) && (
+            <VacancyCriticalIssue vacancyId={v.id} initial={v.critical_issue} since={v.critical_issue_at} canEdit={canEdit} />
+          )}
           {v.requirements && <p className="mt-4 whitespace-pre-wrap rounded-lg bg-surface p-3 text-sm">{v.requirements}</p>}
           {customFields.length > 0 && (
             <div className="mt-4 border-t border-line pt-4">
