@@ -17,6 +17,7 @@ import { firstNameOf } from '@/lib/email';
 import { CommandPalette, QuickSearchButton } from '@/components/command-palette';
 import { NotificationBell } from '@/components/notification-bell';
 import { FeedbackButton } from '@/components/feedback-button';
+import { VideoHelper } from '@/components/video-helper';
 import { ThemePicker } from '@/components/theme-picker';
 import { HeaderDashboardSwitch } from '@/components/dashboard-switch';
 import { isDeskFirst } from '@/lib/dashboard-view';
@@ -93,6 +94,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             />
           </Suspense>
           <QuickSearchButton />
+          <VideoHelper />
           <FeedbackButton />
           <NotificationBell />
           <div className="hidden md:block">
