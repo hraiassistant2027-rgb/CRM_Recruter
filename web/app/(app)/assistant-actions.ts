@@ -429,7 +429,10 @@ export async function learnCommand(command: string, stepsIn: Step[], say: string
   });
   if (!steps.length || steps.every((s) => s.type === 'remember')) return;
   // Натискання запам'ятовуємо за назвою кнопки: номери елементів на сторінці щоразу інші
-  const replay = isReplayable(steps) && !isCompound(String(command)) ? steps.map((s) => (s.type === 'click' ? { type: 'click' as const, label: s.label } : s)) : null;
+  const replay: Step[] | null = isReplayable(steps) && !isCompound(String(command)) ? steps.map((s) => (s.type === 'click' ? { type: 'click' as const, label: s.label } : s)) : null;
+  // Відповідь гіда («Нового кандидата додають…») повторюємо тими ж словами
+  const spoken = String(say ?? '').trim().slice(0, 1000);
+  if (replay && spoken && steps.some((s) => s.type === 'point')) replay.push({ type: 'say', text: spoken });
   const supabase = await createClient();
   await supabase.rpc('assistant_remember', {
     p_kind: 'phrase',

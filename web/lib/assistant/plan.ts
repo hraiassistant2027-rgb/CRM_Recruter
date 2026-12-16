@@ -14,6 +14,7 @@ export type PageElement = {
   value?: string;
   options?: string[];
   inView?: boolean;
+  required?: boolean; // обов'язкове поле
 };
 
 export type PageContext = {
@@ -23,6 +24,8 @@ export type PageContext = {
   elements: PageElement[];
   menu: { label: string; href: string }[];
   text: string; // короткий видимий текст сторінки (для відповідей «що на екрані»)
+  // З чим людина щойно працювала мишкою: форма, поле, остання натиснута кнопка
+  active?: { form?: string; field?: string; lastClick?: string };
 };
 
 const str = (max: number) => z.string().trim().min(1).max(max);
@@ -72,6 +75,10 @@ export const stepSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('call'), candidate: optStr(200) }),
   z.object({ type: z.literal('remember'), phrase: str(300), meaning: str(500) }),
   z.object({ type: z.literal('say'), text: str(1000) }),
+  // «Збережи / збережи зміни»: зберегти форму, з якою працюємо (спершу перевірити обов'язкові поля)
+  z.object({ type: z.literal('submit_form'), form: optStr(200) }),
+  // Гід: показати, де це робиться — перейти в розділ і підсвітити кнопку/поле
+  z.object({ type: z.literal('point'), href: z.string().regex(/^\/(?!\/)[^\s]*$/).max(300).optional().nullable(), label: optStr(200) }),
 ]);
 export type Step = z.infer<typeof stepSchema>;
 
@@ -164,7 +171,7 @@ export function normalizePhrase(s: string): string {
 export function isReplayable(steps: Step[]): boolean {
   if (!steps.length) return false;
   return steps.every((s) => {
-    if (s.type === 'navigate' || s.type === 'back' || s.type === 'scroll' || s.type === 'search') return true;
+    if (s.type === 'navigate' || s.type === 'back' || s.type === 'scroll' || s.type === 'search' || s.type === 'point' || s.type === 'submit_form') return true;
     if (s.type === 'click') return !!s.label && !isRiskyLabel(s.label);
     return false;
   });
@@ -173,6 +180,10 @@ export function isReplayable(steps: Step[]): boolean {
 // ---------- Прості правила без AI (миттєво і безкоштовно) ----------
 
 const NAV_VERBS = /^(відкрий|відкрити|перейди|перейти|покажи|показати|іди|йди|зайди|go|open)( на| в| у| до)?\s+/;
+// «Збережи», «збережи зміни», «зберегти», «збережіть картку»
+const SAVE = /^(збережи|зберегти|збережіть|зберігай|save)( зміни| це| форму| картку| кандидата| вакансію| все)?$/;
+// «Знайди кнопку / фільтр / поле …» — це про екран, а не пошук кандидата
+const UI_WORDS = /^(кнопк\S*|фільтр\S*|пол[еяі]\S*|розділ\S*|вкладк\S*|меню|де|як|сторінк\S*|форм\S*)(\s|$)/i;
 const SEARCH_VERBS = /^(знайди|знайти|шукай|шукати|пошук|search|find)\s+/;
 
 // Українські відмінки: «задачі/задач», «календар/календарі», «кандидатів» — порівнюємо за основою
@@ -240,6 +251,7 @@ const SYNONYMS: [RegExp, string][] = [
 ];
 
 export function isCompound(text: string): boolean {
+  if (SAVE.test(normalizePhrase(text))) return false; // «збережи зміни» — одна дія
   return COMPOUND.test(stripName(text).replace(/^[^\s]+\s/, ' '));
 }
 
@@ -261,6 +273,8 @@ export function ruleCommand(text: string, ctx: Pick<PageContext, 'menu'>): Plan 
   if (!t) return null;
   const call = callTarget(text);
   if (call !== undefined) return { say: '', steps: [{ type: 'call', candidate: call }] };
+  // До перевірки на складену команду: «збережи зміни» — не «зміни щось»
+  if (SAVE.test(t)) return { say: '', steps: [{ type: 'submit_form' }] };
   if (isCompound(text)) return null;
   if (/^(назад|повернись|поверни назад|крок назад)$/.test(t)) return { say: 'Повертаюсь назад', steps: [{ type: 'back' }] };
   for (const [re, dir] of SCROLL) if (re.test(t)) return { say: '', steps: [{ type: 'scroll', dir }] };
@@ -287,7 +301,7 @@ export function ruleCommand(text: string, ctx: Pick<PageContext, 'menu'>): Plan 
   const search = t.match(SEARCH_VERBS);
   if (search) {
     const query = text.trim().split(/\s+/).slice(1).join(' ').replace(/^(кандидата|кандидатку|кандидатів|вакансію|вакансії)\s+/i, '').trim();
-    if (query.length >= 2) {
+    if (query.length >= 2 && !UI_WORDS.test(query)) {
       const open = /^(знайди|знайти|шукай)\s+вакансі/i.test(text.trim()) ? 'vacancy' : 'any';
       return { say: '', steps: [{ type: 'search', query: query.slice(0, 100), open }] };
     }
