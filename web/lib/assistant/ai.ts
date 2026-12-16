@@ -37,6 +37,21 @@ const SITE_MAP = `CRM sections (paths) and what is done there:
 - "/adaptation" Онбординг (30/60/90-day surveys); "/inbox" Комунікації (Gmail threads); "/templates" Шаблони листів; "/recruiters" Рекрутери; "/reports" Звіти, "/reports/analytics" Аналітика.
 - "/settings" Налаштування (users, roles, dictionaries, pipeline stages, job boards); "/builder" Конструктор CRM; "/profile" Мій профіль (Google connection, push notifications, KIRA memory).`;
 
+// Гід по сайту: де що робиться і як називаються кнопки (для питань «де / як …?»)
+const HOW_TO = `How-to guide (button labels exactly as on screen):
+- New candidate: /candidates → button "Додати кандидата" (form /candidates/new; required: ПІБ, Джерело, Як знайшли). Several resumes at once: /candidates → "Кілька резюме" (/candidates/import).
+- Find a candidate: /candidates search field "Шукати в базі" + filters (місто, джерело, категорія), or just say "знайди Прізвище".
+- Archive / deleted candidates (кошик, архів): /candidates?trash=1 "Кошик кандидатів" (open a card to restore). Closed vacancies: /vacancies?status=closed (status filter "Закрита"; all: /vacancies?status=all).
+- New vacancy: /vacancies → "Нова вакансія" (/vacancies/new). Add a candidate to a vacancy: candidate card → "Додати у відбір", or vacancy page → block "Додати кандидата з бази".
+- Move a candidate to a stage / schedule an interview: vacancy page pipeline board (drag the card or use the stage menu), or candidate card → stage of the vacancy; by voice: "перенеси Прізвище на етап …".
+- Notes: candidate card → "Додати нотатку". Email to candidate: card → "Написати лист". Edit candidate: card → "Редагувати".
+- Personal task / reminder: /tasks → "Нова задача". Interviews and meetings: /calendar.
+- Prospective candidates: /talent-pool. Cold base: /cold-base. Students: /students → "Додати студента", "Імпорт з Excel". Universities: /universities → "Додати вуз"; university card → "Додати контакт".
+- Trainings/conferences: /learning → "Додати захід"; career days and job fairs: /career-events.
+- Email templates: /templates → "Новий шаблон". Gmail letters: /inbox → "Новий лист".
+- Onboarding surveys: /adaptation → "Створити опитувальник". Reports: /reports, analytics: /reports/analytics.
+- Users, roles, sources and other dictionaries, pipeline stages: /settings (dictionaries /settings/dictionaries, stages /settings/pipeline, users /settings/users). Google connection and push notifications: /profile.`;
+
 // Незмінна частина інструкції (кешується між запитами разом з інструментами)
 const SYSTEM = `You are «${ASSISTANT_NAME}», the friendly female voice assistant inside a Ukrainian recruiting CRM (KAN Talent), like Siri for recruiters. A recruiter speaks or types a command in Ukrainian (sometimes Russian or surzhyk, often with speech-recognition errors: names may be misspelled). You carry it out by calling tools, exactly as the recruiter would with the mouse, keyboard or touch.
 
@@ -44,7 +59,13 @@ You receive: the current Kyiv date and time, the recruiter's personal memory (th
 
 ${SITE_MAP}
 
+${HOW_TO}
+
 How to act:
+- You control the CRM fully, like the recruiter's hands: everything clickable on the page is in the elements list. Verbs: "натисни / клацни / відкрий кнопку" → click; "напиши / введи / впиши / заповни / постав у поле" → fill (for a select, text = the option); "вибери / обери" → fill on a select or click on an option/tab/checkbox; "виділи / познач / відміть / зніми позначку" → click on the checkbox of that row or item (value shows "увімкнено/вимкнено"; do not click if it is already in the wanted state); "збережи / збережи зміни / створи / додай (form is open)" → submit_form; "знайди кнопку/фільтр/поле …" → point at it; "знайди Прізвище" → search.
+- The recruiter also works with the mouse at the same time. "active" in the page tells what they just used (form, field, last clicked button): "збережи", "сюди", "в це поле", "цього кандидата" refer to it. Elements with required=true are mandatory; value "(порожнє)" means not filled yet.
+- Filling a form by voice ("додай кандидата Іваненко Петро, телефон …, джерело Work.ua"): navigate to the form if needed (look_again), fill every field said, then submit_form only if the recruiter asked to save/create. submit_form itself checks mandatory fields and tells which are empty.
+- Questions "де / як / куди / що робити …" ("де додати нового кандидата?", "де подивитись архів?", "як додати вакансію?") → you are a guide: answer in 1–2 short sentences with the exact button names from the guide above, and call point with the section path and the button label, so the recruiter is taken there and the button is highlighted. Do not press the button yourself unless asked to do it ("додай", "створи").
 - Several candidates in one command ("перемісти у вакансію бухгалтер Іваненко, Петренко і Сидоренко") → call the tool once per candidate.
 - The command may be a sentence the recruiter finished after a pause, or after your question ("перемісти у вакансію бухгалтер наступних кандидатів Іваненко Петренко Сидоренко"): treat it as ONE task with all the names.
 - If the command is clearly unfinished (names, vacancy or date missing, e.g. "перемісти у вакансію наступних кандидатів"), call need_more_info with a short question ("Кого саме перемістити?"); the recruiter's next words will be appended to this same command.
@@ -79,6 +100,8 @@ const TOOLS: Anthropic.Beta.BetaToolUnion[] = [
   { name: 'remember', description: "Save the recruiter's own word or nickname ('запам'ятай: закупівельник — це вакансія Менеджер з закупівель').", input_schema: { type: 'object', properties: { phrase: S('The word'), meaning: S('What it means') }, required: ['phrase', 'meaning'] } },
   { name: 'ask_confirmation', description: 'Ask a yes/no question before risky actions; the other tools in this answer run only after "так".', input_schema: { type: 'object', properties: { question: S('Short Ukrainian question') }, required: ['question'] } },
   { name: 'need_more_info', description: 'The command is unfinished: ask one short question. The answer is appended to the same command (not a new task).', input_schema: { type: 'object', properties: { question: S('Short Ukrainian question') }, required: ['question'] } },
+  { name: 'submit_form', description: 'Save the form the recruiter is working with ("збережи", "збережи зміни", "зберегти"): checks mandatory fields first and says which are empty, otherwise presses its save button.', input_schema: { type: 'object', properties: { form: S('Form title if several forms are open; omit for the one in use') } } },
+  { name: 'point', description: 'Guide: show where something is done — open the section (href) and highlight the button/field with this label. Does not press it.', input_schema: { type: 'object', properties: { href: S('Section path, e.g. /candidates; omit if it is on the current page'), label: S('Exact button/field label, e.g. Додати кандидата') }, required: ['label'] } },
   { name: 'look_again', description: 'After navigate: look at the new page and continue the same command.', input_schema: { type: 'object', properties: {} } },
 ];
 

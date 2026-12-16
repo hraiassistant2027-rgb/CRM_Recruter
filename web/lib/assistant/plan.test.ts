@@ -148,3 +148,24 @@ describe('перепитування', () => {
     expect(p.steps).toEqual([]);
   });
 });
+
+describe('повне керування голосом', () => {
+  const menu = [{ label: 'Кандидати', href: '/candidates' }];
+  it('«збережи», «збережи зміни» — миттєво зберегти форму', () => {
+    for (const t of ['Кіра, збережи зміни', 'Збережи', 'зберегти', 'збережи картку']) expect(ruleCommand(t, { menu })?.steps).toEqual([{ type: 'submit_form' }]);
+  });
+  it('«знайди кнопку / фільтр» — не пошук кандидата', () => {
+    expect(ruleCommand('знайди кнопку імпорт', { menu })).toBeNull();
+    expect(ruleCommand('знайди фільтр джерело', { menu })).toBeNull();
+    expect(ruleCommand('знайди Іваненко', { menu })?.steps[0]).toMatchObject({ type: 'search', query: 'Іваненко' });
+  });
+  it('гід і збереження з інструментів AI', () => {
+    const p = planFromToolCalls('Нового кандидата додають кнопкою «Додати кандидата».', [
+      { name: 'point', input: { href: '/candidates', label: 'Додати кандидата' } },
+      { name: 'submit_form', input: {} },
+    ]);
+    expect(p.steps).toEqual([{ type: 'point', href: '/candidates', label: 'Додати кандидата' }, { type: 'submit_form' }]);
+    expect(isReplayable(p.steps)).toBe(true);
+    expect(planFromToolCalls('', [{ name: 'point', input: { href: 'https://evil.com', label: 'x' } }]).steps).toEqual([]);
+  });
+});

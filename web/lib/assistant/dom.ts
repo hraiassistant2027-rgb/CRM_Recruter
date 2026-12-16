@@ -98,6 +98,10 @@ export function collectPage(menu: { label: string; href: string }[]): PageContex
       e.options = Array.from(el.options).slice(0, 25).map((o) => clean(o.text, 50));
     }
     if (el.getAttribute('aria-selected') === 'true' || el.getAttribute('aria-current')) e.value = 'активне';
+    if ((el instanceof HTMLInputElement || el instanceof HTMLSelectElement || el instanceof HTMLTextAreaElement) && el.required) {
+      e.required = true;
+      if (isEmpty(el)) e.value = '(порожнє)';
+    }
     if (!inView(el)) e.inView = false;
     elements.push(e);
   });
@@ -115,6 +119,7 @@ export function collectPage(menu: { label: string; href: string }[]): PageContex
     elements,
     menu,
     text: clean((main as HTMLElement).innerText, 3000),
+    active: activeContext(),
   };
 }
 
@@ -220,4 +225,207 @@ export function scrollPage(dir: 'up' | 'down' | 'top' | 'bottom') {
   if (dir === 'top') window.scrollTo({ top: 0, behavior: 'smooth' });
   else if (dir === 'bottom') window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' });
   else window.scrollBy({ top: dir === 'down' ? by : -by, behavior: 'smooth' });
+}
+
+// ---------- Синхронізація з мишкою: з чим людина зараз працює ----------
+
+let lastForm: HTMLFormElement | null = null;
+let lastField = '';
+let lastClick = '';
+let lastSubmitAt = 0;
+
+function outsideKira(t: EventTarget | null): t is HTMLElement {
+  return t instanceof HTMLElement && !t.closest('[data-kira]');
+}
+
+// Назва форми: заголовок поруч (картка, діалог) або назва кнопки «Зберегти …»
+function formTitle(form: HTMLFormElement): string {
+  const own = form.getAttribute('aria-label') || form.querySelector('legend, h1, h2, h3')?.textContent;
+  if (clean(own)) return clean(own, 80);
+  let p: HTMLElement | null = form.parentElement;
+  for (let i = 0; p && i < 5; i++, p = p.parentElement) {
+    const h = p.querySelector('h1, h2, h3, [role=dialog] [id$=title]');
+    if (h && clean(h.textContent)) return clean(h.textContent, 80);
+  }
+  const btn = form.querySelector<HTMLElement>('button[type=submit], button:not([type])');
+  return btn ? clean(btn.innerText, 80) : 'форма';
+}
+
+// Назва поля для озвучення: «Джерело *» → «Джерело»
+export function fieldName(el: HTMLElement): string {
+  return labelOf(el).replace(/\s*\*\s*$/, '').replace(/[:*]+$/, '').trim() || 'без назви';
+}
+
+function isEmpty(el: Element): boolean {
+  if (el instanceof HTMLInputElement) {
+    if (el.type === 'checkbox' || el.type === 'radio') {
+      if (el.type === 'radio' && el.name && el.form) return !Array.from(el.form.querySelectorAll<HTMLInputElement>(`input[type=radio][name="${CSS.escape(el.name)}"]`)).some((r) => r.checked);
+      return !el.checked;
+    }
+    if (el.type === 'file') return !el.files?.length;
+    return !el.value.trim();
+  }
+  if (el instanceof HTMLSelectElement || el instanceof HTMLTextAreaElement) return !el.value.trim();
+  return false;
+}
+
+// Незаповнені обов'язкові поля форми (лише ті, що видно)
+export function missingRequired(form: HTMLFormElement): string[] {
+  const names: string[] = [];
+  for (const el of Array.from(form.elements)) {
+    if (!(el instanceof HTMLInputElement || el instanceof HTMLSelectElement || el instanceof HTMLTextAreaElement)) continue;
+    if (!el.required || el.disabled || !visible(el)) continue;
+    if (!isEmpty(el)) continue;
+    const n = fieldName(el);
+    if (!names.includes(n)) names.push(n);
+  }
+  return names;
+}
+
+export function missingText(names: string[]): string {
+  return names.length === 1 ? `Не заповнене поле «${names[0]}».` : `Не заповнені поля: ${names.map((n) => `«${n}»`).join(', ')}.`;
+}
+
+// Форма, з якою людина працює: остання, де вона щось вводила, інакше єдина видима форма зі «Зберегти»
+function activeForm(hint?: string | null): HTMLFormElement | null {
+  const forms = Array.from(document.querySelectorAll<HTMLFormElement>('form')).filter((f) => !f.closest('[data-kira]') && visible(f) && f.method !== 'get');
+  if (hint) {
+    let best: HTMLFormElement | null = null;
+    let score = 0;
+    for (const f of forms) {
+      const s = similarity(hint, formTitle(f));
+      if (s > score) {
+        score = s;
+        best = f;
+      }
+    }
+    if (best && score >= 0.5) return best;
+  }
+  if (lastForm && lastForm.isConnected && visible(lastForm)) return lastForm;
+  const withSave = forms.filter((f) => Array.from(f.querySelectorAll<HTMLElement>('button')).some((b) => /зберег|створ|додати|надісл|застосув|готово/i.test(b.innerText)));
+  return withSave.length === 1 ? withSave[0] : forms.length === 1 ? forms[0] : null;
+}
+
+export function activeContext(): { form?: string; field?: string; lastClick?: string } | undefined {
+  const ctx: { form?: string; field?: string; lastClick?: string } = {};
+  // Поле й форма — лише якщо людина ще на тій самій сторінці
+  if (lastForm?.isConnected) {
+    ctx.form = formTitle(lastForm);
+    if (lastField) ctx.field = lastField;
+  }
+  if (lastClick) ctx.lastClick = lastClick;
+  return Object.keys(ctx).length ? ctx : undefined;
+}
+
+// «Збережи / збережи зміни»: перевіряємо обов'язкові поля і натискаємо кнопку збереження форми
+export function submitActiveForm(hint?: string | null): { error?: string; missing?: string[]; saved?: string } {
+  const form = activeForm(hint);
+  if (!form) {
+    // Кнопка «Зберегти» без форми (діалоги, налаштування)
+    const btn = Array.from(document.querySelectorAll<HTMLElement>('button')).filter((b) => outsideKira(b) && visible(b)).find((b) => /^зберегти/i.test(clean(b.innerText)));
+    if (btn) {
+      clickElement(btn);
+      return { saved: clean(btn.innerText) };
+    }
+    return { error: 'Не бачу на цій сторінці форми, яку можна зберегти.' };
+  }
+  const missing = missingRequired(form);
+  if (missing.length) {
+    const first = Array.from(form.elements).find((el) => el instanceof HTMLElement && (el as HTMLInputElement).required && isEmpty(el)) as HTMLElement | undefined;
+    if (first) {
+      first.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      first.focus({ preventScroll: true });
+      highlightElement(first);
+    }
+    return { missing };
+  }
+  const submit = form.querySelector<HTMLElement>('button[type=submit], button:not([type]), input[type=submit]');
+  if (submit && visible(submit)) submit.click();
+  else form.requestSubmit();
+  return { saved: formTitle(form) };
+}
+
+// Підсвітити елемент (гід по сайту: «ось кнопка “Додати кандидата”»)
+export function highlightElement(el: HTMLElement, ms = 5000) {
+  el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  el.classList.remove('kira-highlight');
+  void el.offsetWidth; // перезапуск анімації
+  el.classList.add('kira-highlight');
+  window.setTimeout(() => el.classList.remove('kira-highlight'), ms);
+}
+
+// Стежимо за мишкою/клавіатурою (без KIRA) і за незаповненими полями при збереженні.
+// onMissing — коли браузер не дав зберегти форму через порожні обов'язкові поля;
+// onError — коли після збереження з'явилось повідомлення про помилку.
+export function watchUser(onMissing: (names: string[]) => void, onError: (text: string) => void): () => void {
+  const onFocus = (e: Event) => {
+    if (!outsideKira(e.target)) return;
+    const t = e.target;
+    if (t instanceof HTMLInputElement || t instanceof HTMLSelectElement || t instanceof HTMLTextAreaElement) {
+      if (t.form) lastForm = t.form;
+      lastField = fieldName(t);
+    }
+  };
+  const onClick = (e: Event) => {
+    if (!outsideKira(e.target)) return;
+    const el = (e.target as HTMLElement).closest<HTMLElement>(SELECTOR);
+    if (el) {
+      lastClick = labelOf(el);
+      const f = el.closest('form');
+      if (f) lastForm = f;
+    }
+  };
+  let pend: string[] = [];
+  let timer = 0;
+  const onInvalid = (e: Event) => {
+    if (!outsideKira(e.target)) return;
+    const n = fieldName(e.target as HTMLElement);
+    if (!pend.includes(n)) pend.push(n);
+    window.clearTimeout(timer);
+    timer = window.setTimeout(() => {
+      const names = pend;
+      pend = [];
+      if (names.length) onMissing(names);
+    }, 150);
+  };
+  // Форми з noValidate браузер не перевіряє — самі дивимось, які обов'язкові поля порожні,
+  // і називаємо всі одразу (сервер показав би лише першу помилку)
+  const onSubmit = (e: Event) => {
+    if (!outsideKira(e.target) || !(e.target instanceof HTMLFormElement)) return;
+    lastForm = e.target;
+    const missing = e.target.noValidate ? missingRequired(e.target) : [];
+    if (missing.length) {
+      lastSubmitAt = 0;
+      onMissing(missing);
+    } else lastSubmitAt = Date.now();
+  };
+  // Помилка після збереження (сервер не прийняв: «Вкажіть джерело», «Такий кандидат уже є»)
+  const mo = new MutationObserver((records) => {
+    if (Date.now() - lastSubmitAt > 8000) return;
+    for (const r of records) {
+      for (const n of Array.from(r.addedNodes)) {
+        if (!(n instanceof HTMLElement) || n.closest('[data-kira]')) continue;
+        const alert = n.matches('[role=alert]') ? n : n.querySelector<HTMLElement>('[role=alert]');
+        const txt = clean(alert?.innerText, 200);
+        if (txt) {
+          lastSubmitAt = 0;
+          onError(txt);
+          return;
+        }
+      }
+    }
+  });
+  document.addEventListener('focusin', onFocus, true);
+  document.addEventListener('click', onClick, true);
+  document.addEventListener('invalid', onInvalid, true);
+  document.addEventListener('submit', onSubmit, true);
+  mo.observe(document.body, { childList: true, subtree: true });
+  return () => {
+    document.removeEventListener('focusin', onFocus, true);
+    document.removeEventListener('click', onClick, true);
+    document.removeEventListener('invalid', onInvalid, true);
+    document.removeEventListener('submit', onSubmit, true);
+    mo.disconnect();
+    window.clearTimeout(timer);
+  };
 }

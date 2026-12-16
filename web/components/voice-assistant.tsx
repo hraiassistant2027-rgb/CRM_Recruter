@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { ChevronDown, ChevronUp, Loader2, Mic, Minus, Phone, Send, Volume2, VolumeX, X } from 'lucide-react';
 import { interpretCommand, learnCommand, runAssistantStep } from '@/app/(app)/assistant-actions';
 import { ASSISTANT_NAME, SERVER_STEPS, afterWakeWord, isRiskyLabel, type Plan, type Step } from '@/lib/assistant/plan';
-import { clickElement, collectPage, elementLabel, fillElement, fillEmailDraft, findElement, scrollPage } from '@/lib/assistant/dom';
+import { clickElement, collectPage, elementLabel, fillElement, fillEmailDraft, findElement, highlightElement, missingText, scrollPage, submitActiveForm, watchUser } from '@/lib/assistant/dom';
 import { TASKS_CHANGED } from '@/lib/tasks';
 import { prepareSpeech } from '@/lib/assistant/speech';
 import { KiraFace } from '@/components/kira-face';
@@ -67,6 +67,7 @@ const IS_MOBILE = () => typeof navigator !== 'undefined' && /Android|iPhone|iPad
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 const VOICE_KEY = 'kt_kira_voice';
+const HINTS_KEY = 'kt_kira_hints'; // '0' — не підказувати голосом незаповнені поля
 
 // Українські голоси браузера, найкращі — першими. Браузер може віддати список у різному порядку
 // або спершу «синтетичний» локальний голос — тому не беремо перший-ліпший.
@@ -221,6 +222,8 @@ function describeStep(s: Step): string {
     case 'click': return `натиснуто «${s.label ?? s.ref}»`;
     case 'fill': return `введено «${s.text}» у «${s.label ?? s.ref}»`;
     case 'search': return `пошук «${s.query}»`;
+    case 'submit_form': return 'збережено форму';
+    case 'point': return `показано «${s.label ?? ''}»`;
     default: return s.type;
   }
 }
@@ -319,6 +322,27 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
     };
   }, []);
 
+  // Працюєте мишкою і натиснули «Зберегти» з порожніми обов'язковими полями — KIRA називає їх голосом
+  const [hints, setHints] = useState(true);
+  const hintsRef = useRef(true);
+  hintsRef.current = hints;
+  useEffect(() => {
+    setHints(localStorage.getItem(HINTS_KEY) !== '0');
+    return watchUser(
+      (names) => {
+        if (!hintsRef.current) return;
+        setReply(missingText(names));
+        setSpeaking(true);
+        speak(missingText(names), mutedRef.current, () => setSpeaking(false));
+      },
+      (text) => {
+        if (!hintsRef.current) return;
+        setSpeaking(true);
+        speak(text, mutedRef.current, () => setSpeaking(false));
+      },
+    );
+  }, []);
+
   // success — задачу виконано: у режимі «коротко» голосом лише «Готово», подробиці — текстом
   const say = useCallback((text: string, success = false) => {
     setReply(text);
@@ -362,6 +386,7 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
       let spoken = plan.say;
       const facts: string[] = [];
       let refresh = false;
+      let guide = false; // відповідь гіда — озвучуємо повністю навіть у режимі «Коротко»
       for (let i = 0; i < plan.steps.length; i++) {
         const step = plan.steps[i];
         if (SERVER_STEPS.has(step.type)) {
@@ -417,6 +442,31 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
           if (!el) return fail(`Не знайшла на екрані «${step.label ?? step.ref}».`);
           clickElement(el);
           await sleep(450);
+        } else if (step.type === 'submit_form') {
+          const r = submitActiveForm(step.form);
+          if (r.error) return fail(r.error);
+          // Не зберегла: кажемо, яких полів бракує (і продовжуємо розмову — можна одразу їх назвати)
+          if (r.missing) {
+            setStatus('idle');
+            say(`${missingText(r.missing)} Заповніть, будь ласка, і скажіть «збережи».`);
+            return;
+          }
+          spoken = spoken || 'Зберегла.';
+          await sleep(800);
+        } else if (step.type === 'point') {
+          if (step.href && step.href.split('?')[0] !== location.pathname) {
+            router.push(step.href);
+            await waitForPath(step.href);
+          }
+          guide = true;
+          if (step.label) {
+            let el: HTMLElement | null = null;
+            for (let k = 0; k < 10 && !el; k++) {
+              el = findElement(null, step.label);
+              if (!el) await sleep(300);
+            }
+            if (el) highlightElement(el);
+          }
         } else if (step.type === 'fill') {
           const el = findElement(step.ref, step.label);
           if (!el) return fail(`Не знайшла поле «${step.label ?? step.ref}».`);
@@ -440,7 +490,7 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
       setStatus('idle');
       // Факти від сервера («Додала…», «Співбесіда на 10.12…») точніші за загальне «Готово»
       if (facts.length) spoken = facts.join(' ');
-      say(spoken || (executed.length ? 'Готово' : ''), executed.length > 0);
+      say(spoken || (executed.length ? 'Готово' : ''), executed.length > 0 && !guide);
       if (executed.length) void learnCommand(command, executed, spoken);
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1030,6 +1080,22 @@ export function VoiceAssistant({ menu }: { menu: { label: string; href: string }
               попросіть адміністратора підключити хмарний український голос.
             </p>
           )}
+          <label className="mt-3 flex cursor-pointer items-start gap-2 rounded-xl bg-panel px-3 py-2">
+            <input
+              type="checkbox"
+              checked={hints}
+              onChange={() => {
+                const v = !hints;
+                setHints(v);
+                localStorage.setItem(HINTS_KEY, v ? '1' : '0');
+              }}
+              className="mt-0.5 h-4 w-4 accent-[var(--color-accent-strong)]"
+            />
+            <span>
+              <span className="font-medium">Підказувати незаповнені поля</span>
+              <span className="block text-[11px] text-ink-soft">Коли ви зберігаєте форму мишкою, а обов&apos;язкове поле порожнє, KIRA скаже, яке саме.</span>
+            </span>
+          </label>
           {micOk && (
             <label className="mt-3 flex cursor-pointer items-start gap-2 rounded-xl bg-panel px-3 py-2">
               <input type="checkbox" checked={wakeOn} onChange={toggleWake} className="mt-0.5 h-4 w-4 accent-[var(--color-accent-strong)]" />
