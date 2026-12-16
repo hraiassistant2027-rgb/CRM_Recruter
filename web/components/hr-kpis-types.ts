@@ -1,3 +1,4 @@
+import type { DismissalStats } from '@/lib/dismissals';
 export type HrKpis = {
   hires: number;
   time_to_hire: number | null;
@@ -12,6 +13,8 @@ export type HrKpis = {
   no_candidates: { id: string; title: string; days: number }[];
   /** Вакансії з «Критичною проблемою» (з картки вакансії) */
   critical?: { id: string; title: string; issue: string; since: string | null }[];
+  /** Звільнення за період (з картки кандидата) */
+  dismissals?: DismissalStats | null;
   stuck_total: number;
   stuck: { candidate_id: string; name: string; vacancy_id: string; vacancy: string; stage: string; days: number; over: number }[];
   recruiters: { id: string; avatar: string | null; name: string; vacancies: number; active: number; hires: number; closed?: number; time_to_hire: number | null; stuck: number }[];
