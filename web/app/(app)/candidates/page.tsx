@@ -13,6 +13,7 @@ import { getWorkspaces } from '@/lib/workspace-server';
 import { isWorkspaceCode, switchHref, type WorkspaceCode } from '@/lib/workspace';
 import { NavLink } from '@/components/nav-link';
 import { DismissedList } from '@/components/dismissed-list';
+import { SubmitOnChangeCheckbox } from '@/components/submit-on-change';
 
 import { candidateTitle } from '@/lib/candidate-name';
 
@@ -229,9 +230,9 @@ export default async function CandidatesPage({ searchParams }: { searchParams: P
                 {workspaces.map((w) => (
                   <label
                     key={w.code}
-                    className="flex cursor-pointer items-center gap-1.5 rounded-full border border-field-line bg-field px-2.5 py-1 md:px-3 has-[:checked]:border-accent-strong has-[:checked]:bg-accent-soft has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent/40 focus:bg-white"
+                    className="entity-chip flex cursor-pointer items-center gap-1.5 rounded-full border border-field-line bg-field px-2.5 py-1 md:px-3 has-[:checked]:border-accent-strong has-[:checked]:bg-accent-soft has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent/40 focus:bg-white"
                   >
-                    <input type="checkbox" name="base" value={w.code} defaultChecked={searchBases.includes(w.code)} className="sr-only" />
+                    <SubmitOnChangeCheckbox name="base" value={w.code} defaultChecked={searchBases.includes(w.code)} className="sr-only" />
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={w.icon} alt="" aria-hidden="true" className="h-4 w-4 rounded-sm object-contain" />
                     {w.name}
@@ -240,7 +241,7 @@ export default async function CandidatesPage({ searchParams }: { searchParams: P
               </fieldset>
             )}
             <label className="flex items-center gap-2">
-              <input type="checkbox" name="mine" value="1" defaultChecked={params.mine === '1'} className="accent-[var(--color-accent-strong)]" />
+              <SubmitOnChangeCheckbox name="mine" value="1" defaultChecked={params.mine === '1'} className="accent-[var(--color-accent-strong)]" />
               Лише мої кандидати
             </label>
             {filtered && (
