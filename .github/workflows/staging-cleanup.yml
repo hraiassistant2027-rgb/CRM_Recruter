@@ -67,18 +67,19 @@ jobs:
       - name: Перенесення файлів кандидатів у закриту резервну папку
         run: |
           STEP=$(cat .github/staging-cleanup/step)
-          [ "$STEP" = "wipe" ] || exit 0
+          { [ "$STEP" = "wipe" ] || [ "$STEP" = "files" ]; } || exit 0
           KEY=$(curl -sf -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
             "https://api.supabase.com/v1/projects/$PROJECT_REF/api-keys?reveal=true" \
             | jq -r '([.[]|select(.name=="service_role")][0].api_key) // ([.[]|select(.type=="secret")][0].api_key)')
           echo "::add-mask::$KEY"
+          echo "::notice title=keydiag::key_len=${#KEY}"
           psql -X -At -F $'\t' -c "select bucket_id, name from storage.objects where bucket_id in ('resumes','avatars') and name like 'candidates/%'" > files.tsv
           OK=0; FAIL=0
           while IFS=$'\t' read -r B N; do
             BODY=$(jq -nc --arg b "$B" --arg s "$N" --arg d "_backup_20261217/$N" '{bucketId:$b,sourceKey:$s,destinationKey:$d}')
-            if curl -sf -o /dev/null -X POST "https://$PROJECT_REF.supabase.co/storage/v1/object/move" \
-                 -H "apikey: $KEY" -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" -d "$BODY"; then
-              OK=$((OK+1)); else FAIL=$((FAIL+1)); fi
+            CODE=$(curl -s -o resp.txt -w '%{http_code}' -X POST "https://$PROJECT_REF.supabase.co/storage/v1/object/move" \
+                 -H "apikey: $KEY" -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" -d "$BODY")
+            if [ "$CODE" = "200" ]; then OK=$((OK+1)); else FAIL=$((FAIL+1)); [ $FAIL -le 1 ] && echo "::notice title=filediag::code=$CODE $(head -c 200 resp.txt | tr -d '\n' | sed 's/candidates[^\"]*//g')"; fi
           done < files.tsv
           rm -f files.tsv
           echo "::notice title=files::moved=$OK failed=$FAIL"
