@@ -15,6 +15,7 @@ const KINDS = {
   it_contacts: { table: 'it_contacts', extra: 'email' },
   legal_entities: { table: 'legal_entities', extra: null },
   projects: { table: 'projects', extra: null },
+  budget_categories: { table: 'budget_categories', extra: null },
 } as const;
 type Kind = keyof typeof KINDS;
 
@@ -38,6 +39,7 @@ export async function addDictionaryItem(_prev: FormState, formData: FormData): P
   const { error } = await supabase.from(cfg.table).insert(row);
   if (error) return { error: error.code === '23505' ? 'Такий запис уже є' : translateError(error) };
   revalidatePath('/settings/dictionaries');
+  if (kind === 'budget_categories') revalidatePath('/budget', 'layout');
   return { ok: `Додано: ${parsed.data.name}` };
 }
 
@@ -54,6 +56,7 @@ export async function setDictionaryItemActive(_prev: FormState, formData: FormDa
   if (error) return { error: translateError(error) };
   if (!data?.length) return { error: 'Немає права на цю дію' };
   revalidatePath('/settings/dictionaries');
+  if (kind === 'budget_categories') revalidatePath('/budget', 'layout');
   return { ok: 'Збережено' };
 }
 
@@ -122,7 +125,8 @@ export async function updateSourceColor(_prev: FormState, formData: FormData): P
   const id = uuidSchema.safeParse(formData.get('id'));
   const color = String(formData.get('color') ?? '');
   if (!id.success || !/^#[0-9a-fA-F]{6}$/.test(color)) return { error: 'Невірний колір' };
-  const table = formData.get('kind') === 'legal_entities' ? 'legal_entities' : 'sources';
+  const kind = formData.get('kind');
+  const table = kind === 'legal_entities' ? 'legal_entities' : kind === 'budget_categories' ? 'budget_categories' : 'sources';
   const supabase = await createClient();
   const { data, error } = await supabase.from(table).update({ color }).eq('id', id.data).select('id');
   if (error) return { error: translateError(error) };

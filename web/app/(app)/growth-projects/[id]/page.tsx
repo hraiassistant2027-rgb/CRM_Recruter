@@ -11,6 +11,9 @@ import { PROJECT_COLUMNS, type GrowthProject } from '@/lib/projects';
 import { projectStats, studentsHref } from '@/components/project-card';
 import { MaterialsCard } from '@/components/materials-card';
 import { UniTag } from '@/components/uni-tag';
+import { ProjectBudget } from '@/components/project-budget';
+import { can } from '@/lib/permissions';
+import { kyivToday } from '@/lib/vacancy-report';
 import { DeleteProjectButton, ProjectForm } from '../client';
 import { projectOptions } from '../options';
 
@@ -96,6 +99,8 @@ export default async function GrowthProjectPage({ params, searchParams }: Props)
         </div>
         {p.summary && <p className="whitespace-pre-line text-sm leading-relaxed text-ink">{p.summary}</p>}
       </Card>
+
+      {can(session.permissions, 'budget.manage') && <ProjectBudget projectId={p.id} today={kyivToday()} />}
 
       <MaterialsCard materials={materials} who={who} userId={session.userId} projectId={p.id} hint="Усе, що розробили для заходу: презентації, анкети, роздатка, фото, сценарій" />
 

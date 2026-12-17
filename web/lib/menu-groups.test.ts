@@ -20,6 +20,8 @@ const all = [
   link('recruiters', 'Рекрутери', '/recruiters'),
   link('reports', 'Звіти та аналітика', '/reports'),
   link('ad_costs', 'Витрати на пошук', '/ad-costs'),
+  link('budget', 'Огляд бюджету', '/budget'),
+  link('budget_expenses', 'Реєстр витрат', '/budget/expenses'),
   link('templates', 'Шаблони листів', '/templates'),
   link(null, 'Власна сторінка', '/p/x'),
   link('settings', 'Налаштування', '/settings'),
@@ -29,7 +31,7 @@ const all = [
 describe('groupedNav', () => {
   it('складає меню з груп у погодженому порядку', () => {
     expect(groupedNav(all).map((e) => e.name)).toEqual([
-      'Дашборд', 'База кандидатів', 'Банк резюме', 'Вакансії', 'Мій день', 'Аналітика', 'Адаптація', 'Власна сторінка', 'Налаштування',
+      'Дашборд', 'База кандидатів', 'Банк резюме', 'Вакансії', 'Мій день', 'Аналітика', 'Бюджет на підбір', 'Адаптація', 'Власна сторінка', 'Налаштування',
     ]);
     const bank = groupedNav(all).find((e) => e.name === 'Банк резюме')!;
     expect(bank.href).toBe('/sections/resumes');
@@ -37,10 +39,19 @@ describe('groupedNav', () => {
   });
 
   it('ховає групу без доступних підрозділів', () => {
-    const recruiter = all.filter((i) => !['settings', 'builder', 'templates', 'recruiters', 'reports', 'ad_costs'].includes(i.ref ?? ''));
+    const recruiter = all.filter((i) => !['settings', 'builder', 'templates', 'recruiters', 'reports', 'ad_costs', 'budget', 'budget_expenses'].includes(i.ref ?? ''));
     const names = groupedNav(recruiter).map((e) => e.name);
     expect(names).not.toContain('Налаштування');
     expect(names).not.toContain('Аналітика');
+    expect(names).not.toContain('Бюджет на підбір');
+  });
+
+  it('рекрутер бачить у «Бюджеті на підбір» лише «Витрати на пошук»', () => {
+    const recruiter = all.filter((i) => !['budget', 'budget_expenses'].includes(i.ref ?? ''));
+    const budget = groupedNav(recruiter).find((e) => e.name === 'Бюджет на підбір')!;
+    expect(budget.match).toEqual(['/ad-costs']);
+    const full = groupedNav(all).find((e) => e.name === 'Бюджет на підбір')!;
+    expect(full.match).toEqual(['/budget', '/budget/expenses', '/ad-costs']);
   });
 });
 

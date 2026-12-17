@@ -94,6 +94,22 @@ export default async function VacancyPage({
         return vacancyCosts([{ id: v.id, title: v.title, category: v.category, status: v.status, recruiter_id: v.recruiter_id, opened_at: v.opened_at, closed_at: v.closed_at }], d.publications, d.hires, stats)[0] ?? null;
       })
     : undefined;
+  // Інші витрати бюджету на цю вакансію (агенція, бонус за рекомендацію тощо) — для ціни найму
+  const otherSpend = can(p, 'budget.manage')
+    ? await supabase
+        .from('budget_expenses')
+        .select('amount')
+        .eq('vacancy_id', v.id)
+        .eq('status', 'paid')
+        .then(({ data }) => ((data ?? []) as { amount: number }[]).reduce((a, e) => a + Number(e.amount), 0))
+    : 0;
+  const hires = ad
+    ? ad.hires
+    : otherSpend
+      ? ((await supabase.from('applications').select('id', { count: 'exact', head: true }).eq('vacancy_id', v.id).not('hired_at', 'is', null).is('deleted_at', null)).count ?? 0)
+      : 0;
+  const totalSpend = (ad?.cost ?? 0) + otherSpend;
+  const costPerHire = hires > 0 ? totalSpend / hires : null;
 
   return (
     <>
@@ -173,11 +189,16 @@ export default async function VacancyPage({
           {ad !== undefined && (
             <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line pt-4 text-sm">
               <span className="font-semibold">Витрати на пошук:</span>
-              {ad ? (
+              {ad || otherSpend ? (
                 <>
-                  <span>{ad.publications} публ. · <b className="tabular-nums">{money(ad.cost)}</b></span>
+                  {ad && <span>{ad.publications} публ. · <b className="tabular-nums">{money(ad.cost)}</b></span>}
+                  {otherSpend > 0 && (
+                    <Link href={`/budget/expenses?vacancy=${v.id}&from=2000-01-01&to=2100-12-31`} className="hover:underline">
+                      інші витрати: <b className="tabular-nums">{money(otherSpend)}</b>
+                    </Link>
+                  )}
                   <span className="text-ink-soft">
-                    ціна найму: <b className="tabular-nums text-ink">{ad.costPerHire == null ? 'ще немає найму' : money(ad.costPerHire)}</b>
+                    ціна найму: <b className="tabular-nums text-ink">{costPerHire == null ? 'ще немає найму' : money(costPerHire)}</b>
                   </span>
                 </>
               ) : (
