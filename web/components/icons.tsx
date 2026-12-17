@@ -27,6 +27,11 @@ import {
   Sun,
   SlidersHorizontal,
   MessageSquareWarning,
+  PiggyBank,
+  Receipt,
+  Repeat,
+  CalendarClock,
+  FileChartColumn,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -59,6 +64,11 @@ const ICONS: Record<string, LucideIcon> = {
   sun: Sun,
   sliders: SlidersHorizontal,
   'message-square-warning': MessageSquareWarning,
+  'piggy-bank': PiggyBank,
+  receipt: Receipt,
+  repeat: Repeat,
+  'calendar-clock': CalendarClock,
+  'file-chart': FileChartColumn,
 };
 
 export function MenuIcon({ name, className }: { name: string | null; className?: string }) {

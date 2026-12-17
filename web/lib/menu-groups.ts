@@ -44,10 +44,23 @@ export const MENU_GROUPS: MenuGroup[] = [
     key: 'analytics',
     name: 'Аналітика',
     icon: 'bar-chart-3',
-    description: 'Звіти, результати рекрутерів і витрати на пошук',
+    description: 'Звіти і результати рекрутерів',
     tiles: [
       { ref: 'reports', text: 'Збирається автоматично з вакансій, воронки кандидатів і календаря.' },
       { ref: 'recruiters', text: 'Навантаження зараз і результати кожного рекрутера за період.' },
+    ],
+  },
+  {
+    key: 'budget',
+    name: 'Бюджет на підбір',
+    icon: 'piggy-bank',
+    description: 'План і факт витрат на пошук людей: реклама, сервіси, заходи, навчання, агенції',
+    tiles: [
+      { ref: 'budget', text: 'План / факт за рік і місяць, структура витрат, залишок, найближчі платежі і що чекає погодження.' },
+      { ref: 'budget_expenses', text: 'Усі витрати з фільтрами, погодженням керівника і чеками. Реклама вакансій підтягується сама.' },
+      { ref: 'budget_recurring', text: 'Підписки на сайти, бази резюме й AI-сервіси: наступна оплата, нагадування і прогноз на рік.' },
+      { ref: 'budget_calendar', text: 'Що і коли оплатити цього місяця: заплановано, оплачено, прострочено.' },
+      { ref: 'budget_reports', text: 'Звіти за період з вибором розділів: друк, PDF і Excel.' },
       { ref: 'ad_costs', text: 'Ціна публікацій, собівартість кожної вакансії, вартість одного найму і порівняння джерел.' },
     ],
   },
@@ -78,7 +91,7 @@ export const MENU_GROUPS: MenuGroup[] = [
 ];
 
 // Порядок верхнього рівня меню. «*» — місце для пунктів поза групами (наприклад, власних сторінок з Конструктора).
-const TOP_ORDER = ['dashboard', 'candidates', 'group:resumes', 'group:vacancies', 'group:my-day', 'group:analytics', 'adaptation', 'group:growth', '*', 'group:settings'];
+const TOP_ORDER = ['dashboard', 'candidates', 'group:resumes', 'group:vacancies', 'group:my-day', 'group:analytics', 'group:budget', 'adaptation', 'group:growth', '*', 'group:settings'];
 
 export function groupHref(key: string) {
   return `/sections/${key}`;

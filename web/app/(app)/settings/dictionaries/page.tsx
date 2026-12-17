@@ -11,7 +11,8 @@ type Item = { id: string; name: string; is_active: boolean; address?: string | n
 
 function Section({ title, hint, kind, items, extraLabel }: { title: string; hint: string; kind: string; items: Item[]; extraLabel?: string }) {
   return (
-    <Card>
+    <Card className={kind === 'budget_categories' ? 'scroll-mt-20' : undefined}>
+      {kind === 'budget_categories' && <span id="budget" />}
       <h2 className="text-lg font-bold tracking-tight">{title}</h2>
       <p className="mb-3 text-xs text-ink-soft">{hint}</p>
       <ul className="mb-4 divide-y divide-line">
@@ -28,7 +29,7 @@ function Section({ title, hint, kind, items, extraLabel }: { title: string; hint
             </span>
             )}
             <span className="flex shrink-0 items-center gap-2">
-              {(kind === 'sources' || kind === 'legal_entities') && i.color && <SourceColor id={i.id} color={i.color} kind={kind} />}
+              {(kind === 'sources' || kind === 'legal_entities' || kind === 'budget_categories') && i.color && <SourceColor id={i.id} color={i.color} kind={kind} />}
               {!i.is_active && <Badge>вимкнено</Badge>}
               <ToggleItem kind={kind} id={i.id} active={i.is_active} />
             </span>
@@ -44,7 +45,7 @@ function Section({ title, hint, kind, items, extraLabel }: { title: string; hint
 export default async function DictionariesPage() {
   await requirePermission('settings.manage');
   const supabase = await createClient();
-  const [sites, departments, sources, reasons, hr, entities, projects, it] = await Promise.all([
+  const [sites, departments, sources, reasons, hr, entities, projects, it, budgetCats] = await Promise.all([
     supabase.from('sites').select('id, name, address, is_active').order('name'),
     supabase.from('departments').select('id, name, is_active').order('name'),
     supabase.from('sources').select('id, name, is_active, color').order('sort_order'),
@@ -53,6 +54,7 @@ export default async function DictionariesPage() {
     supabase.from('legal_entities').select('id, name, color, is_active').order('sort_order').order('name'),
     supabase.from('projects').select('id, name, is_active').order('sort_order').order('name'),
     supabase.from('it_contacts').select('id, name, email, is_active').order('name'),
+    supabase.from('budget_categories').select('id, name, color, is_active').order('sort_order').order('name'),
   ]);
   const r = (reasons.data ?? []) as Item[];
   return (
@@ -70,6 +72,7 @@ export default async function DictionariesPage() {
         <Section title="Об'єкти" hint="Будівельні об'єкти для вакансій" kind="sites" items={(sites.data ?? []) as Item[]} extraLabel="Адреса (необов'язково)" />
         <Section title="Підрозділи" hint="Відділи та служби компанії" kind="departments" items={(departments.data ?? []) as Item[]} />
         <Section title="Джерела кандидатів" hint="Звідки прийшов кандидат. Кольорова позначка — колір джерела у статистиці на головній" kind="sources" items={(sources.data ?? []) as Item[]} />
+        <Section title="Статті бюджету на підбір" hint="Розділ «Бюджет на підбір». «Реклама вакансій» рахується сама з «Витрат на пошук», її не вимкнути" kind="budget_categories" items={(budgetCats.data ?? []) as Item[]} />
         <Section title="Причини відмови компанії" hint="Етап «Відмова»" kind="company_reasons" items={r.filter((i) => i.side === 'company')} />
         <Section title="Причини відмови кандидата" hint="Етап «Кандидат відмовився»" kind="candidate_reasons" items={r.filter((i) => i.side === 'candidate')} />
       </div>

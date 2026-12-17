@@ -1,0 +1,84 @@
+-- Бюджет на підбір: статті, план, витрати з погодженням, регулярні платежі, кошторис заходу
+\set QUIET on
+set client_min_messages = notice;
+\echo '--- 57. Бюджет на підбір'
+select tst.ok((select count(*) from public.budget_categories where code is not null) = 8, 'статті бюджету створено');
+select tst.ok(exists (select 1 from public.menu_items where target_ref = 'budget_expenses'), 'у меню є «Реєстр витрат»');
+
+insert into public.growth_projects (id, title, created_by)
+values ('57000000-0000-0000-0000-000000000001', 'День кар''єри КНУБА', '00000000-0000-0000-0000-0000000000a1');
+
+set role authenticated;
+select set_config('request.headers', '{"x-workspace":"kan"}', false);
+
+-- Суперадміністратор веде бюджет і погоджує
+select tst.login('00000000-0000-0000-0000-0000000000a1', 'aal2');
+insert into public.budget_plans (category_id, month, amount)
+select id, date_trunc('month', current_date)::date, 20000 from public.budget_categories where code = 'events';
+select tst.ok((select count(*) from public.budget_plans) = 1, 'план на місяць збережено');
+select tst.blocked($$insert into public.budget_plans (category_id, month, amount) select id, current_date - extract(day from current_date)::int + 2, 1 from public.budget_categories where code = 'events'$$,
+                   'план — лише на перше число місяця');
+select tst.blocked($$insert into public.budget_expenses (category_id, title, amount, expense_date) select id, 'Work.ua пакет', 100, current_date from public.budget_categories where code = 'ads'$$,
+                   'рекламу вакансій вручну не внести — вона з «Витрат на пошук»');
+
+insert into public.budget_estimate_items (id, project_id, title, planned)
+values ('57100000-0000-0000-0000-000000000001', '57000000-0000-0000-0000-000000000001', 'Призи', 0);
+insert into public.budget_estimate_items (project_id, parent_id, title, quantity, unit_price)
+values ('57000000-0000-0000-0000-000000000001', '57100000-0000-0000-0000-000000000001', 'Powerbank', 3, 999.50);
+select tst.ok((select planned from public.budget_estimate_items where title = 'Powerbank') = 2998.50, 'сума підстатті = кількість × ціна');
+select tst.blocked($$insert into public.budget_estimate_items (project_id, parent_id, title) select project_id, id, 'Третій рівень' from public.budget_estimate_items where title = 'Powerbank'$$,
+                   'у кошторисі лише два рівні');
+
+insert into public.budget_expenses (id, category_id, title, amount, expense_date, status, estimate_item_id)
+select '57200000-0000-0000-0000-000000000001', id, 'Powerbank ×3', 2998.50, current_date, 'pending', '57100000-0000-0000-0000-000000000001'
+from public.budget_categories where code = 'events';
+select tst.ok((select project_id from public.budget_expenses where id = '57200000-0000-0000-0000-000000000001') = '57000000-0000-0000-0000-000000000001',
+              'витрата за статтею кошторису прив''язана до заходу');
+select tst.ok((select workspace_id from public.budget_expenses where id = '57200000-0000-0000-0000-000000000001') = 'a1000000-0000-0000-0000-000000000001',
+              'витрата записана в поточний простір');
+insert into public.budget_funding (project_id, kind, amount, received_on, source)
+values ('57000000-0000-0000-0000-000000000001', 'income', 5000, current_date, 'Партнер');
+select tst.ok((select count(*) from public.budget_funding) = 1, 'транш на захід записано');
+
+insert into public.budget_recurring (category_id, name, amount, period, next_date)
+select id, 'ChatGPT Team', 900, 'month', current_date + 5 from public.budget_categories where code = 'software';
+select tst.ok((select count(*) from public.budget_recurring) = 1, 'регулярний платіж додано');
+
+-- Рекрутер бюджету не бачить
+select tst.login('00000000-0000-0000-0000-0000000000a2');
+select tst.ok((select count(*) from public.budget_expenses) = 0 and (select count(*) from public.budget_plans) = 0
+          and (select count(*) from public.budget_recurring) = 0 and (select count(*) from public.budget_estimate_items) = 0,
+              'рекрутер бюджету не бачить');
+select tst.blocked($$insert into public.budget_expenses (category_id, title, amount, expense_date) select id, 'Кава', 100, current_date from public.budget_categories where code = 'other'$$,
+                   'рекрутер витрати не вносить');
+select tst.ok((select count(*) from public.budget_categories) >= 8, 'статті бачать усі (для довідників)');
+
+-- Адміністратор веде бюджет, але не погоджує
+reset role;
+insert into public.user_roles (user_id, role_id)
+select '00000000-0000-0000-0000-0000000000a3', id from public.roles where code = 'admin';
+set role authenticated;
+select tst.login('00000000-0000-0000-0000-0000000000a3', 'aal2');
+select tst.ok((select count(*) from public.budget_expenses) = 1, 'адміністратор бачить реєстр витрат');
+select tst.blocked($$update public.budget_expenses set status = 'approved' where id = '57200000-0000-0000-0000-000000000001'$$,
+                   'адміністратор без права погодження витрату не погоджує');
+select tst.ok(tst.rows($$update public.budget_expenses set amount = 2900 where id = '57200000-0000-0000-0000-000000000001'$$) = 1,
+              'адміністратор змінює суму витрати');
+
+select tst.login('00000000-0000-0000-0000-0000000000a1', 'aal2');
+select tst.ok(tst.rows($$update public.budget_expenses set status = 'approved', approval_note = 'Ок' where id = '57200000-0000-0000-0000-000000000001'$$) = 1,
+              'суперадміністратор погоджує витрату');
+select tst.ok((select approved_by = '00000000-0000-0000-0000-0000000000a1' and approved_at is not null
+               from public.budget_expenses where id = '57200000-0000-0000-0000-000000000001'), 'записано, хто і коли погодив');
+select tst.ok(tst.rows($$update public.budget_expenses set status = 'pending' where id = '57200000-0000-0000-0000-000000000001'$$) = 1,
+              'витрату можна повернути на погодження');
+select tst.ok((select approved_by is null from public.budget_expenses where id = '57200000-0000-0000-0000-000000000001'),
+              'повернення на погодження знімає позначку');
+select tst.blocked($$update public.budget_categories set is_active = false where code = 'ads'$$,
+                   'статтю «Реклама вакансій» не вимкнути');
+
+select set_config('request.headers', '', false);
+reset role;
+delete from public.user_roles where user_id = '00000000-0000-0000-0000-0000000000a3'
+  and role_id = (select id from public.roles where code = 'admin');
+\echo '=== Тести бюджету пройдено ==='
