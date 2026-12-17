@@ -6,7 +6,8 @@ import { Alert, Button, Field, Input, Select } from '@/components/ui';
 import { EntityColorPicker } from '@/components/entity-color-picker';
 import { CustomFieldInputs } from '@/components/custom-field-inputs';
 import { fieldsForCategory, type FieldDef } from '@/lib/custom-fields';
-import { CATEGORY_LABELS, CLASS_INFO, PRIORITY_LABELS, REQUEST_TYPE_LABELS, VACANCY_STATUS_LABELS, WORK_PLACE_LABELS, type VacancyRow } from '@/lib/vacancies';
+import { CATEGORY_LABELS, CLASS_INFO, PRIORITY_LABELS, REQUEST_TYPE_LABELS, VACANCY_STATUS_LABELS, WORK_PLACE_LABELS, VACANCY_EDIT_KEYS, type VacancyRow } from '@/lib/vacancies';
+import { EDIT_SNAPSHOT_FIELD, editSnapshot } from '@/lib/edit-conflict';
 
 type Option = { id: string; name: string };
 
@@ -50,6 +51,7 @@ export function VacancyForm({
       }}
     >
       {v && <input type="hidden" name="id" value={v.id} />}
+      {v && <input type="hidden" name={EDIT_SNAPSHOT_FIELD} value={editSnapshot(v, VACANCY_EDIT_KEYS)} />}
       {state.error && <Alert>{state.error}</Alert>}
 
       {/* Основні дані і «Для звіту по вакансіях» — поруч на широкому екрані */}

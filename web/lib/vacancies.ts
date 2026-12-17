@@ -113,3 +113,15 @@ export function salaryRange(min: number | null, max: number | null, currency: st
 export function daysOnStage(changedAt: string, now = new Date()): number {
   return Math.max(0, Math.floor((now.getTime() - new Date(changedAt).getTime()) / 86_400_000));
 }
+
+// Поля форми редагування вакансії — їх звіряємо, щоб не перезаписати зміни колеги
+export const VACANCY_EDIT_LABELS: Record<string, string> = {
+  title: 'назва', site_id: "об'єкт", department_id: 'підрозділ', hiring_manager_name: 'керівник-замовник',
+  hiring_manager_id: 'керівник-замовник', recruiter_id: 'рекрутер', headcount: 'кількість місць', salary_min: 'зарплата від',
+  salary_max: 'зарплата до', salary_currency: 'валюта', priority: 'пріоритет', status: 'статус', category: 'категорія',
+  opened_at: 'дата відкриття', requirements: 'вимоги', legal_entity_id: 'юр. особа', project_id: 'проект',
+  work_place: 'місце роботи', request_type: 'тип запиту', difficulty_class: 'клас складності',
+  planned_close_days: 'планові дні закриття', request_adjusted_at: 'дата коригування запиту', report_note: 'примітка для звіту',
+  client_emails: 'email замовника', custom: 'додаткові поля',
+};
+export const VACANCY_EDIT_KEYS = Object.keys(VACANCY_EDIT_LABELS);

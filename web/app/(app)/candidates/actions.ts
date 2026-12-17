@@ -1,4 +1,5 @@
 'use server';
+import { EDIT_SNAPSHOT_FIELD, changedSince, conflictMessage } from '@/lib/edit-conflict';
 import { enrichCandidate, describeEnrich } from '@/lib/resume-enrich';
 import { parseResumeStructure } from '@/lib/resume-structure';
 import { CUSTOM_MARKER, fieldsForCategory, readCustomValues, type CustomValues } from '@/lib/custom-fields';
@@ -21,7 +22,7 @@ import {
 } from '@/lib/validation';
 import { translateError } from '@/lib/errors';
 import { insertApplication } from '@/lib/applications';
-import type { DuplicateRow } from '@/lib/candidates';
+import { CANDIDATE_EDIT_KEYS, CANDIDATE_EDIT_LABELS, type DuplicateRow } from '@/lib/candidates';
 import { extractResumeText } from '@/lib/resume-text';
 import { PREVIEW_EXTS, convertForUser } from '@/lib/google-convert';
 import { FIELD_LABELS, firstLines, parseResumeText, type ResumeFields } from '@/lib/resume-parse';
@@ -315,7 +316,9 @@ export async function updateCandidate(_prev: CandidateFormState, formData: FormD
   if (!parsed.data.source_channel) return { error: 'Вкажіть, як знайшли кандидата', fieldErrors: { source_channel: 'Відгук на вакансію чи наш пошук — обов’язкове поле' } };
 
   const supabase = await createClient();
-  const { data: current } = await supabase.from('candidates').select('custom').eq('id', id.data).maybeSingle();
+  const { data: current } = await supabase.from('candidates').select(CANDIDATE_EDIT_KEYS.join(', ')).eq('id', id.data).maybeSingle<Record<string, unknown>>();
+  const changed = changedSince(formData.get(EDIT_SNAPSHOT_FIELD), current);
+  if (changed.length) return { error: conflictMessage(changed.map((k) => CANDIDATE_EDIT_LABELS[k] ?? k)) };
   const custom = await readCustom(supabase, formData, (current?.custom as CustomValues | null) ?? null);
   if (custom.errors) return { error: 'Перевірте виділені поля', fieldErrors: custom.errors };
   if (formData.get('confirm_duplicates') !== 'yes') {

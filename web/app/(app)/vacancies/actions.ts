@@ -1,4 +1,5 @@
 'use server';
+import { EDIT_SNAPSHOT_FIELD, changedSince, conflictMessage } from '@/lib/edit-conflict';
 import { randomUUID } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
@@ -9,7 +10,7 @@ import { insertApplication } from '@/lib/applications';
 import { createGoogleEvent } from '@/lib/calendar-events';
 import { kyivToDate } from '@/lib/time';
 import type { FormState } from '@/lib/form-state';
-import { CLASS_INFO } from '@/lib/vacancies';
+import { CLASS_INFO, VACANCY_EDIT_KEYS, VACANCY_EDIT_LABELS } from '@/lib/vacancies';
 import { CUSTOM_MARKER, fieldsForCategory, readCustomValues, type CustomValues } from '@/lib/custom-fields';
 import { loadFields } from '@/lib/custom-fields-load';
 
@@ -67,8 +68,10 @@ export async function saveVacancy(_prev: VacancyFormState, formData: FormData): 
 
   if (existingId) {
     if (!uuidSchema.safeParse(existingId).success) return { error: 'Невірна вакансія' };
-    const { data: current } = await supabase.from('vacancies').select('closed_at, status').eq('id', existingId).maybeSingle();
-    if (current?.closed_at && ['closed', 'cancelled'].includes(v.status)) row.closed_at = current.closed_at;
+    const { data: current } = await supabase.from('vacancies').select(['closed_at', ...VACANCY_EDIT_KEYS].join(', ')).eq('id', existingId).maybeSingle<Record<string, unknown>>();
+    const changed = changedSince(formData.get(EDIT_SNAPSHOT_FIELD), current);
+    if (changed.length) return { error: conflictMessage([...new Set(changed.map((k) => VACANCY_EDIT_LABELS[k] ?? k))]) };
+    if (current?.closed_at && ['closed', 'cancelled'].includes(v.status)) row.closed_at = String(current.closed_at);
     const { data, error } = await supabase.from('vacancies').update(row).eq('id', existingId).select('id');
     if (error) return { error: translateError(error) };
     if (!data?.length) return { error: 'Немає права редагувати цю вакансію' };

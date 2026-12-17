@@ -95,3 +95,12 @@ export type DuplicateRow = {
   city: string | null;
   owner_name: string | null;
 };
+
+// Поля форми редагування кандидата — їх звіряємо, щоб не перезаписати зміни колеги
+export const CANDIDATE_EDIT_LABELS: Record<string, string> = {
+  full_name: 'ПІБ', phone: 'телефон', email: 'email', city: 'місто', linkedin_url: 'LinkedIn',
+  current_position: 'посада', source_id: 'джерело', source_channel: 'як знайшли', total_experience_months: 'досвід',
+  desired_salary: 'бажана зарплата', salary_currency: 'валюта', available_from: 'готовий вийти', skills: 'навички',
+  summary: 'коротко про кандидата', category: 'категорія', custom: 'додаткові поля',
+};
+export const CANDIDATE_EDIT_KEYS = Object.keys(CANDIDATE_EDIT_LABELS);
