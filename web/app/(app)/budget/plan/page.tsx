@@ -2,11 +2,10 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { requirePermission } from '@/lib/auth';
 import { translateError } from '@/lib/errors';
-import { Alert, PageHeader } from '@/components/ui';
 import { kyivToday } from '@/lib/vacancy-report';
 import { byCategory } from '@/lib/budget';
 import { loadBudget } from '../load';
-import { BudgetNav } from '../ui';
+import { Top } from '../kfui';
 import { PlanGrid } from './grid';
 
 export const metadata: Metadata = { title: 'План бюджету' };
@@ -35,23 +34,18 @@ export default async function BudgetPlanPage({ searchParams }: { searchParams: P
 
   return (
     <>
-      <PageHeader
-        title={`План бюджету на ${year}`}
-        description="Скільки плануємо витратити на кожну статтю щомісяця. Порожня клітинка — плану немає. Щоб розкласти річну суму рівно на 12 місяців, впишіть її в останню колонку."
-        actions={
-          <div className="flex items-center gap-1 rounded-2xl bg-white p-1 shadow-card">
-            <Link href={`/budget/plan?year=${year - 1}`} className="rounded-xl px-3 py-1.5 text-sm font-semibold text-ink-soft hover:bg-panel" aria-label="Попередній рік">‹</Link>
-            <span className="px-2 text-sm font-bold tabular-nums">{year}</span>
-            <Link href={`/budget/plan?year=${year + 1}`} className="rounded-xl px-3 py-1.5 text-sm font-semibold text-ink-soft hover:bg-panel" aria-label="Наступний рік">›</Link>
-          </div>
-        }
-      />
-      <BudgetNav active="/budget/plan" />
-      {data.error && <Alert>{translateError(data.error)}</Alert>}
+      <Top title={`План бюджету на ${year}`} sub="Скільки плануємо витратити на кожну статтю щомісяця. Порожня клітинка — плану немає. Річну суму в останній колонці розкладемо рівно на 12 місяців.">
+        <Link href="/budget/settings" className="kf-btn secondary">← Налаштування</Link>
+        <Link href={`/budget/plan?year=${year - 1}`} className="kf-btn secondary" aria-label="Попередній рік">‹ {year - 1}</Link>
+        <Link href={`/budget/plan?year=${year + 1}`} className="kf-btn secondary" aria-label="Наступний рік">{year + 1} ›</Link>
+      </Top>
+      {data.error && <p className="err-note">{translateError(data.error)}</p>}
+      <div className="card">
       <PlanGrid key={year} year={year} rows={rows} />
-      <p className="mt-4 text-xs text-ink-soft">
+      </div>
+      <p className="muted">
         Статті бюджету можна додати, змінити колір чи вимкнути в{' '}
-        <Link href="/settings/dictionaries#budget" className="underline">Налаштування → Довідники → Статті бюджету</Link>.
+        <Link href="/settings/dictionaries#budget" className="link">Налаштування → Довідники → Статті бюджету</Link>.
       </p>
     </>
   );

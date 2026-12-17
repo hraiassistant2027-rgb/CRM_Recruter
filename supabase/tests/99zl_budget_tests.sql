@@ -77,6 +77,39 @@ select tst.ok((select approved_by is null from public.budget_expenses where id =
 select tst.blocked($$update public.budget_categories set is_active = false where code = 'ads'$$,
                    'статтю «Реклама вакансій» не вимкнути');
 
+-- Вигляд «KAN Finance»: доопрацювання, погоджена сума, джерело оплати, надходження без заходу, перерозподіл, архів звітів
+select tst.ok(tst.rows($$update public.budget_expenses set status = 'rework', approval_note = 'Додайте рахунок' where id = '57200000-0000-0000-0000-000000000001'$$) = 1,
+              'керівник повертає витрату на доопрацювання');
+select tst.ok(tst.rows($$update public.budget_expenses set status = 'approved', approved_amount = 2500, funding_source = 'received' where id = '57200000-0000-0000-0000-000000000001'$$) = 1,
+              'керівник погоджує меншу суму, джерело — отримані кошти');
+select tst.blocked($$update public.budget_expenses set funding_source = 'cash' where id = '57200000-0000-0000-0000-000000000001'$$,
+                   'джерело оплати — лише пряма оплата або отримані кошти');
+insert into public.budget_funding (kind, amount, received_on, source) values ('income', 1000, current_date, 'Фінвідділ');
+select tst.ok((select workspace_id from public.budget_funding where project_id is null) = 'a1000000-0000-0000-0000-000000000001',
+              'надходження на «Загальні витрати» — без заходу, у поточному просторі');
+insert into public.budget_funding (project_id, kind, amount, received_on) values
+  (null, 'transfer', -300, current_date),
+  ('57000000-0000-0000-0000-000000000001', 'transfer', 300, current_date);
+select tst.ok((select sum(amount) from public.budget_funding where kind = 'transfer') = 0, 'перерозподіл — пара записів мінус / плюс');
+select tst.blocked($$insert into public.budget_funding (kind, amount, received_on) values ('income', -5, current_date)$$,
+                   'від’ємна сума — лише для перерозподілу');
+insert into public.budget_funding (kind, amount, received_on, estimate_item_id)
+values ('income', 700, current_date, '57100000-0000-0000-0000-000000000001');
+select tst.ok((select project_id from public.budget_funding where amount = 700) = '57000000-0000-0000-0000-000000000001',
+              'цільове фінансування статті кошторису прив''язується до заходу');
+update public.growth_projects set finance_label = 'KAN · CAREER' where id = '57000000-0000-0000-0000-000000000001';
+select tst.ok((select finance_label from public.growth_projects where id = '57000000-0000-0000-0000-000000000001') = 'KAN · CAREER', 'підпис обкладинки фінансового кабінету');
+insert into public.budget_reports (title, kind, params) values ('Звіт · День кар''єри', 'event', '{"project":"57000000-0000-0000-0000-000000000001"}');
+select tst.ok((select count(*) from public.budget_reports) = 1, 'звіт збережено в архів');
+
+select tst.login('00000000-0000-0000-0000-0000000000a3', 'aal2');
+select tst.blocked($$update public.budget_expenses set approved_amount = 2900 where id = '57200000-0000-0000-0000-000000000001'$$,
+                   'адміністратор без права погодження не змінює погоджену суму');
+select tst.blocked($$update public.budget_expenses set status = 'rework' where id = '57200000-0000-0000-0000-000000000001'$$,
+                   'адміністратор без права погодження не повертає на доопрацювання');
+select tst.ok((select count(*) from public.budget_reports) = 1, 'адміністратор бачить архів звітів');
+select tst.login('00000000-0000-0000-0000-0000000000a1', 'aal2');
+
 select set_config('request.headers', '', false);
 reset role;
 delete from public.user_roles where user_id = '00000000-0000-0000-0000-0000000000a3'
