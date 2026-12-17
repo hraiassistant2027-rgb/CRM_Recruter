@@ -68,9 +68,11 @@ jobs:
         run: |
           STEP=$(cat .github/staging-cleanup/step)
           { [ "$STEP" = "wipe" ] || [ "$STEP" = "files" ]; } || exit 0
-          KEY=$(curl -sf -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
-            "https://api.supabase.com/v1/projects/$PROJECT_REF/api-keys?reveal=true" \
-            | jq -r '([.[]|select(.name=="service_role")][0].api_key) // ([.[]|select(.type=="secret")][0].api_key)')
+          C1=$(curl -s -o keys.json -w '%{http_code}' -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+            "https://api.supabase.com/v1/projects/$PROJECT_REF/api-keys?reveal=true")
+          echo "::notice title=keysdiag::http=$C1 shape=$(jq -c 'if type=="array" then [.[]|{name,type,len:((.api_key//"")|length)}] else keys end' keys.json 2>&1 | head -c 400)"
+          KEY=$(jq -r '([.[]|select(.type=="secret" and ((.api_key//"")|length)>20)][0].api_key) // ([.[]|select(.name=="service_role" and ((.api_key//"")|length)>20)][0].api_key) // empty' keys.json)
+          rm -f keys.json
           echo "::add-mask::$KEY"
           echo "::notice title=keydiag::key_len=${#KEY}"
           psql -X -At -F $'\t' -c "select bucket_id, name from storage.objects where bucket_id in ('resumes','avatars') and name like 'candidates/%'" > files.tsv
