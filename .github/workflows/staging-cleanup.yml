@@ -75,7 +75,7 @@ jobs:
           psql -X -At -F $'\t' -c "select bucket_id, name from storage.objects where bucket_id in ('resumes','avatars') and name like 'candidates/%'" > files.tsv
           OK=0; FAIL=0
           while IFS=$'\t' read -r B N; do
-            BODY=$(jq -nc --arg b "$B" --arg s "$N" --arg d "_backup_20261216/$N" '{bucketId:$b,sourceKey:$s,destinationKey:$d}')
+            BODY=$(jq -nc --arg b "$B" --arg s "$N" --arg d "_backup_20261217/$N" '{bucketId:$b,sourceKey:$s,destinationKey:$d}')
             if curl -sf -o /dev/null -X POST "https://$PROJECT_REF.supabase.co/storage/v1/object/move" \
                  -H "apikey: $KEY" -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" -d "$BODY"; then
               OK=$((OK+1)); else FAIL=$((FAIL+1)); fi
