@@ -27,7 +27,7 @@ export default async function BudgetSettingsPage() {
       <Top title="Налаштування" sub="Параметри бюджету на підбір" />
       <div className="grid">
         {tiles.map(([icon, name, text, href]) => (
-          <div key={name} className="card">
+          <div key={name} className="card rounded-3xl bg-white shadow-card">
             <div className="mark">{icon}</div>
             <h3 style={{ marginTop: 14 }}>{name}</h3>
             <p className="muted">{text}</p>

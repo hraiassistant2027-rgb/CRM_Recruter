@@ -46,8 +46,8 @@ export default async function BudgetCalendarPage({ searchParams }: { searchParam
   return (
     <ExpenseHub expenses={data.expenses} options={options} names={names} canApprove={can(session.permissions, 'budget.approve')} today={today}>
       <Top title="Календар оплат" sub="Контроль фінансових зобов’язань">
-        <Link className={`kf-btn ${view === 'calendar' ? 'primary' : 'secondary'}`} href={q(month, 'calendar')}>Календар</Link>
-        <Link className={`kf-btn ${view === 'list' ? 'primary' : 'secondary'}`} href={q(month, 'list')}>Список</Link>
+        <Link className={`kf-btn ${view === 'calendar' ? 'primary bg-accent text-on-accent' : 'secondary'}`} href={q(month, 'calendar')}>Календар</Link>
+        <Link className={`kf-btn ${view === 'list' ? 'primary bg-accent text-on-accent' : 'secondary'}`} href={q(month, 'list')}>Список</Link>
       </Top>
       <div className="grid">
         <Metric label="Заплановано" value={uah(sum(() => true))} />
@@ -55,7 +55,7 @@ export default async function BudgetCalendarPage({ searchParams }: { searchParam
         <Metric label="Залишилося" value={uah(sum(unpaid))} />
         <Metric label="Прострочено" value={uah(sum((i) => unpaid(i) && !!i.late))} tone={items.some((i) => unpaid(i) && i.late) ? 'red' : undefined} />
       </div>
-      <div className="card">
+      <div className="card rounded-3xl bg-white shadow-card">
         <div className="spread" style={{ marginBottom: 12 }}>
           <h2 style={{ margin: 0 }}>{title}</h2>
           <div className="row">
