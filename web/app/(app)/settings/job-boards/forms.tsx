@@ -14,8 +14,14 @@ export function AddAccountForm() {
   const [state, action] = useActionState(addJobBoardAccount, initialFormState);
   return (
     <form action={action} className="space-y-3">
-      <div className="grid gap-3 md:grid-cols-3">
-        <Field label="Назва (для себе)" htmlFor="jb-label" hint="Напр.: KAN — будівельні вакансії">
+      <div className="grid gap-3 md:grid-cols-4">
+        <Field label="Сайт" htmlFor="jb-provider">
+          <Select id="jb-provider" name="provider" defaultValue="work_ua">
+            <option value="work_ua">Work.ua</option>
+            <option value="robota_ua">robota.ua</option>
+          </Select>
+        </Field>
+        <Field label="Назва (для себе)" htmlFor="jb-label" hint="Напр.: Канбуд">
           <Input id="jb-label" name="label" maxLength={100} />
         </Field>
         <Field label="Логін кабінету (email)" htmlFor="jb-login">
@@ -25,7 +31,7 @@ export function AddAccountForm() {
           <Input id="jb-password" name="password" type="password" autoComplete="new-password" />
         </Field>
       </div>
-      <SubmitButton pendingText="Перевіряємо вхід на robota.ua…">Підключити кабінет</SubmitButton>
+      <SubmitButton pendingText="Перевіряємо вхід на сайт…">Підключити кабінет</SubmitButton>
       <Msg s={state} />
     </form>
   );

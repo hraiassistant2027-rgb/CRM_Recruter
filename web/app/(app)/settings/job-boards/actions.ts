@@ -7,7 +7,7 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getWorkspaces } from '@/lib/workspace-server';
 import { encryptToken } from '@/lib/google';
-import { attachPending, checkRobotaLogin, syncJobBoards } from '@/lib/job-boards';
+import { attachPending, checkRobotaLogin, checkWorkuaLogin, syncJobBoards, type Provider } from '@/lib/job-boards';
 import { uuidSchema } from '@/lib/validation';
 import type { FormState } from '@/lib/form-state';
 
@@ -22,6 +22,7 @@ async function guard(): Promise<{ workspaceId: string } | { error: string }> {
 }
 
 const accountSchema = z.object({
+  provider: z.enum(['robota_ua', 'work_ua'], { message: 'Оберіть сайт' }),
   label: z.string().trim().min(1, 'Вкажіть назву кабінету').max(100, 'Задовга назва'),
   login: z.string().trim().min(3, 'Вкажіть логін (email) кабінету').max(200, 'Задовгий логін'),
   password: z.string().min(1, 'Вкажіть пароль кабінету').max(200, 'Задовгий пароль'),
@@ -30,14 +31,19 @@ const accountSchema = z.object({
 export async function addJobBoardAccount(_prev: FormState, formData: FormData): Promise<FormState> {
   const g = await guard();
   if ('error' in g) return g;
-  const parsed = accountSchema.safeParse({ label: formData.get('label'), login: formData.get('login'), password: formData.get('password') });
+  const parsed = accountSchema.safeParse({
+    provider: formData.get('provider') ?? 'robota_ua',
+    label: formData.get('label'),
+    login: formData.get('login'),
+    password: formData.get('password'),
+  });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? 'Перевірте дані' };
-  const issue = await checkRobotaLogin(parsed.data.login, parsed.data.password);
+  const issue = await checkLogin(parsed.data.provider, parsed.data.login, parsed.data.password);
   if (issue) return { error: issue };
   const admin = createAdminClient();
   const { error } = await admin.from('job_board_accounts').insert({
     workspace_id: g.workspaceId,
-    provider: 'robota_ua',
+    provider: parsed.data.provider,
     label: parsed.data.label,
     login: parsed.data.login.toLowerCase(),
     password_encrypted: encryptToken(parsed.data.password),
@@ -46,6 +52,10 @@ export async function addJobBoardAccount(_prev: FormState, formData: FormData): 
   if (error) return { error: error.code === '23505' ? 'Цей кабінет уже підключено' : 'Не вдалося зберегти кабінет' };
   revalidatePath(PATH);
   return { ok: 'Кабінет підключено. Натисніть «Отримати відгуки зараз», щоб забрати вакансії та відгуки.' };
+}
+
+function checkLogin(provider: Provider, login: string, password: string): Promise<string | null> {
+  return provider === 'work_ua' ? checkWorkuaLogin(login, password) : checkRobotaLogin(login, password);
 }
 
 // Кабінет має належати поточному простору (перевіряємо через права користувача)
@@ -63,8 +73,8 @@ export async function updateJobBoardPassword(_prev: FormState, formData: FormDat
   if (!id.success || !(await ownAccount(id.data))) return { error: 'Кабінет не знайдено' };
   if (!password || password.length > 200) return { error: 'Вкажіть новий пароль' };
   const admin = createAdminClient();
-  const { data: acc } = await admin.from('job_board_accounts').select('login').eq('id', id.data).single();
-  const issue = await checkRobotaLogin(acc!.login, password);
+  const { data: acc } = await admin.from('job_board_accounts').select('login, provider').eq('id', id.data).single();
+  const issue = await checkLogin(acc!.provider as Provider, acc!.login, password);
   if (issue) return { error: issue };
   await admin
     .from('job_board_accounts')

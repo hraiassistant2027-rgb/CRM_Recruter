@@ -1,0 +1,135 @@
+import { describe, expect, it, vi, afterEach } from 'vitest';
+
+vi.mock('server-only', () => ({}));
+import {
+  WorkuaError,
+  dispositionName,
+  responseToCandidate,
+  workuaCheck,
+  workuaJobs,
+  workuaQuota,
+  workuaResponseFile,
+  workuaResponses,
+} from './workua';
+
+afterEach(() => vi.unstubAllGlobals());
+
+const creds = { login: 'crm@kan.ua', password: 'секрет' };
+const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
+  new Response(body === null ? null : JSON.stringify(body), { status, headers });
+
+describe('Work.ua API', () => {
+  it('кожен запит: Basic-авторизація, User-Agent з контактом і українська мова', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(json(null, 404));
+    vi.stubGlobal('fetch', fetchMock);
+    await workuaCheck(creds); // 404 = вакансій немає, вхід правильний
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('https://api.work.ua/jobs/my?page=1&limit=10');
+    const h = init.headers as Record<string, string>;
+    expect(Buffer.from(h.Authorization.replace('Basic ', ''), 'base64').toString('utf8')).toBe('crm@kan.ua:секрет');
+    expect(h['User-Agent']).toBe('KAN-CRM (crm@kan.ua)');
+    expect(h['X-Locale']).toBe('uk_UA');
+  });
+
+  it('коди помилок → зрозумілі причини', async () => {
+    for (const [status, kind] of [
+      [401, 'auth'],
+      [403, 'blocked'],
+      [429, 'rate'],
+      [500, 'temporary'],
+    ] as const) {
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({}, status)));
+      const err = await workuaCheck(creds).catch((e) => e);
+      expect(err).toBeInstanceOf(WorkuaError);
+      expect(err.kind).toBe(kind);
+    }
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({ status: 'error', errors: [{ id: 'x', message: 'не вибрано місто' }] }, 400)));
+    await expect(workuaCheck(creds)).rejects.toThrow(/не вибрано місто/);
+  });
+
+  it('вакансії гортаються сторінками до last_page', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(json({ status: 'ok', items: [{ id: 1, name: 'Прораб', active: 1, blocked: 0, region: 108 }], pagination: { last_page: 2 } }))
+      .mockResolvedValueOnce(json({ status: 'ok', items: [{ id: 2, name: 'Муляр', active: 0, blocked: 1 }], pagination: { last_page: 2 } }));
+    vi.stubGlobal('fetch', fetchMock);
+    const jobs = await workuaJobs(creds);
+    expect(jobs.map((j) => [j.id, j.active, j.blocked, j.region])).toEqual([
+      [1, true, false, 108],
+      [2, false, true, null],
+    ]);
+    expect(fetchMock.mock.calls[1][0]).toBe('https://api.work.ua/jobs/my?all=1&page=2&limit=100');
+  });
+
+  it('відгуки: параметри запиту і порожній результат при 404', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(json({ status: 'ok', items: [{ id: '15', job_id: 7 }, { id: 'x' }] }));
+    vi.stubGlobal('fetch', fetchMock);
+    const list = await workuaResponses(creds, { lastId: 10, sort: 1 });
+    expect(list.map((r) => r.id)).toEqual([15]);
+    expect(fetchMock.mock.calls[0][0]).toBe('https://api.work.ua/jobs/responses?limit=50&last_id=10&sort=1');
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(null, 404)));
+    expect(await workuaResponses(creds)).toEqual([]);
+  });
+
+  it('залишки публікацій і контактів', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(json([{ id: 'standart_job', total: 10 }]))
+        .mockResolvedValueOnce(json([{ region: null, in_stock: 5, expire_date: '2027-01-31' }])),
+    );
+    expect(await workuaQuota(creds)).toEqual({
+      publications: [{ id: 'standart_job', total: 10 }],
+      contacts: [{ region: null, in_stock: 5, expire_date: '2027-01-31' }],
+    });
+  });
+
+  it('файл відгуку: переходимо за тимчасовим посиланням без пароля', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(null, { status: 302, headers: { location: 'https://files.example/presigned?sig=1' } }))
+      .mockResolvedValueOnce(
+        new Response('PDFDATA', { status: 200, headers: { 'content-type': 'application/pdf', 'content-disposition': "attachment; filename*=UTF-8''%D0%A0%D0%B5%D0%B7%D1%8E%D0%BC%D0%B5.pdf" } }),
+      );
+    vi.stubGlobal('fetch', fetchMock);
+    const file = await workuaResponseFile(creds, 7, 15);
+    expect(file?.name).toBe('Резюме.pdf');
+    expect(file?.bytes.toString()).toBe('PDFDATA');
+    expect(fetchMock.mock.calls[0][0]).toBe('https://api.work.ua/response_files/7/15');
+    expect(fetchMock.mock.calls[1][1]?.headers).toBeUndefined();
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(null, 404)));
+    expect(await workuaResponseFile(creds, 7, 16)).toBeNull();
+  });
+
+  it('ім’я файлу з Content-Disposition', () => {
+    expect(dispositionName('attachment; filename="cv.docx"')).toBe('cv.docx');
+    expect(dispositionName(null)).toBeNull();
+  });
+});
+
+describe('відгук → картка кандидата', () => {
+  it('звичайний відгук з резюме', () => {
+    const c = responseToCandidate({
+      id: 1,
+      fio: 'Іваненко  Іван',
+      phone: '+380 (67) 123-45-67',
+      email: 'ivan@example.com',
+      type: 'resume',
+      text: '<p>Досвід: прораб 5 років</p>',
+      cover: 'Хочу у вашу команду',
+    });
+    expect(c.raw.full_name).toBe('Іваненко Іван');
+    expect(c.raw.phone).toBe('+380 (67) 123-45-67');
+    expect(c.raw.summary).toContain('Супровідний лист:\nХочу у вашу команду');
+    expect(c.raw.summary).toContain('Досвід: прораб 5 років');
+    expect(c.confidential).toBe(false);
+  });
+
+  it('конфіденційне резюме і відгук без резюме', () => {
+    const c = responseToCandidate({ id: 2, fio: '', type: 'easy', cover: 'Подзвоніть', from_type: 'send' });
+    expect(c.raw.full_name).toBe('Конфіденційне резюме (Work.ua)');
+    expect(c.raw.summary).toMatch(/^Конфіденційне резюме.*Відгук без резюме\./);
+    expect(c.confidential).toBe(true);
+  });
+});
