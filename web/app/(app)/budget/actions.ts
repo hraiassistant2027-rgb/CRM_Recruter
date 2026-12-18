@@ -1,5 +1,6 @@
 'use server';
 import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { requireSession } from '@/lib/auth';
 import { can } from '@/lib/permissions';
@@ -34,7 +35,7 @@ async function guard() {
 const DENIED = { error: 'Недостатньо прав для цієї дії' };
 
 function refresh(extra?: string) {
-  for (const p of ['/budget', '/budget/expenses', '/budget/recurring', '/budget/calendar', '/budget/reports']) revalidatePath(p);
+  revalidatePath('/budget', 'layout');
   if (extra) revalidatePath(extra);
 }
 
@@ -60,6 +61,7 @@ const expenseSchema = z.object({
   vacancy_id: optId,
   project_id: optId,
   estimate_item_id: optId,
+  funding_source: z.preprocess((v) => v || 'direct', z.enum(['direct', 'received'])),
   comment: optText(1000),
 });
 
@@ -91,8 +93,8 @@ export async function saveExpense(_prev: FormState, form: FormData): Promise<For
     ? ((await supabase.from('budget_expenses').select('status, file_path').eq('id', id).maybeSingle<Old>()).data ?? null)
     : null;
   if (id && !old) return { error: 'Витрату не знайдено' };
-  if ((v.status === 'approved' || v.status === 'rejected') && v.status !== old?.status && !can(session.permissions, 'budget.approve')) {
-    return { error: 'Погоджувати і відхиляти витрати може лише керівник з правом погодження' };
+  if ((v.status === 'approved' || v.status === 'rejected' || v.status === 'rework') && v.status !== old?.status && !can(session.permissions, 'budget.approve')) {
+    return { error: 'Погоджувати, відхиляти і повертати на доопрацювання може лише керівник з правом погодження' };
   }
   const row: Record<string, unknown> = { ...v, amount: round(v.amount), project_id: v.estimate_item_id ? null : v.project_id };
   const file = form.get('file');
@@ -115,31 +117,36 @@ export async function saveExpense(_prev: FormState, form: FormData): Promise<For
 
 const decisionSchema = z.object({
   id: uuidSchema,
-  status: z.enum(['pending', 'approved', 'rejected', 'paid']),
+  status: z.enum(['pending', 'approved', 'rework', 'rejected', 'paid']),
   approval_note: optText(1000),
+  approved_amount: z
+    .preprocess((v) => (v == null ? '' : typeof v === 'string' ? v.replace(/\s/g, '').replace(',', '.') : v), z.union([z.literal(''), z.coerce.number({ message: 'Погоджена сума — число' }).min(0, 'Погоджена сума — число').max(100_000_000, 'Завелика сума')]))
+    .transform((v) => (v === '' ? null : v)),
   expense_date: z.preprocess(blank, z.union([date, z.literal('')])).transform((v) => v || null),
 });
 
-// Погодження, відхилення, «оплачено», повернення на погодження
+// Форма погодження: погодити (з погодженою сумою), на доопрацювання, відхилити; «оплачено»; повернути на погодження
 export async function decideExpense(_prev: FormState, form: FormData): Promise<FormState> {
   const session = await guard();
   if (!session) return DENIED;
-  const parsed = decisionSchema.safeParse(Object.fromEntries(form));
+  const parsed = decisionSchema.safeParse(Object.fromEntries([...form.entries()].filter(([, v]) => typeof v === 'string')));
   if (!parsed.success) return { error: firstIssue(parsed.error) };
   const v = parsed.data;
-  if ((v.status === 'approved' || v.status === 'rejected') && !can(session.permissions, 'budget.approve')) {
-    return { error: 'Погоджувати і відхиляти витрати може лише керівник з правом погодження' };
+  const decision = v.status === 'approved' || v.status === 'rejected' || v.status === 'rework';
+  if (decision && !can(session.permissions, 'budget.approve')) {
+    return { error: 'Погоджувати, відхиляти і повертати на доопрацювання може лише керівник з правом погодження' };
   }
-  if (v.status === 'rejected' && !v.approval_note) return { error: 'Напишіть, чому витрату відхилено' };
+  if ((v.status === 'rejected' || v.status === 'rework') && !v.approval_note) return { error: 'Напишіть коментар: чому відхилено або що доопрацювати' };
   const row: Record<string, unknown> = { status: v.status };
   if (v.approval_note !== null) row.approval_note = v.approval_note;
+  if (v.status === 'approved') row.approved_amount = v.approved_amount == null ? null : round(v.approved_amount);
   if (v.status === 'paid' && v.expense_date) row.expense_date = v.expense_date;
   const supabase = await createClient();
   const { data, error } = await supabase.from('budget_expenses').update(row).eq('id', v.id).select('id');
   if (error) return { error: dbError(error) };
   if (!data?.length) return DENIED;
   refresh();
-  const labels = { pending: 'Повернуто на погодження', approved: 'Погоджено', rejected: 'Відхилено', paid: 'Позначено оплаченим' };
+  const labels = { pending: 'Надіслано на погодження', approved: 'Погоджено', rework: 'Повернуто на доопрацювання', rejected: 'Відхилено', paid: 'Позначено оплаченим' };
   return { ok: labels[v.status] };
 }
 
@@ -376,32 +383,129 @@ export async function deleteEstimateItem(id: string, projectId: string): Promise
 }
 
 const fundingSchema = z.object({
-  project_id: uuidSchema,
-  kind: z.enum(['income', 'refund']),
+  kind: z.enum(['income', 'refund', 'transfer', 'compensation']),
+  project_id: optId,
+  to_project_id: optId,
+  estimate_item_id: optId,
   amount,
   received_on: date,
   source: optText(200),
   comment: optText(1000),
 });
+const FUNDING_OK = { income: 'Надходження записано', refund: 'Повернення записано', transfer: 'Перерозподіл записано', compensation: 'Компенсацію записано' };
 
+// Надходження / повернення / компенсація на напрям (захід або «Загальні витрати»).
+// Перерозподіл — парою записів: мінус з одного напряму, плюс на інший.
 export async function saveFunding(_prev: FormState, form: FormData): Promise<FormState> {
   if (!(await guard())) return DENIED;
   const parsed = fundingSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: firstIssue(parsed.error) };
+  const { to_project_id, ...v } = parsed.data;
+  const base = { ...v, amount: round(v.amount) };
   const supabase = await createClient();
-  const { error } = await supabase.from('budget_funding').insert({ ...parsed.data, amount: round(parsed.data.amount) });
+  let rows: Record<string, unknown>[];
+  if (v.kind === 'transfer') {
+    if (v.project_id === to_project_id) return { error: 'Оберіть різні напрями: звідки і куди перерозподілити' };
+    rows = [
+      { ...base, estimate_item_id: null, amount: -base.amount },
+      { ...base, project_id: to_project_id, estimate_item_id: null },
+    ];
+  } else rows = [base];
+  const { error } = await supabase.from('budget_funding').insert(rows);
   if (error) return { error: dbError(error) };
-  refresh(`/growth-projects/${parsed.data.project_id}`);
-  return { ok: parsed.data.kind === 'income' ? 'Надходження записано' : 'Повернення записано' };
+  refresh(v.project_id ? `/growth-projects/${v.project_id}` : undefined);
+  return { ok: FUNDING_OK[v.kind] };
 }
 
 export async function deleteFunding(id: string, projectId: string): Promise<FormState> {
   if (!(await guard())) return DENIED;
-  if (!uuidSchema.safeParse(id).success || !uuidSchema.safeParse(projectId).success) return { error: 'Невірні дані' };
+  if (!uuidSchema.safeParse(id).success || (projectId && !uuidSchema.safeParse(projectId).success)) return { error: 'Невірні дані' };
   const supabase = await createClient();
   const { data, error } = await supabase.from('budget_funding').delete().eq('id', id).select('id');
   if (error) return { error: dbError(error) };
   if (!data?.length) return DENIED;
-  refresh(`/growth-projects/${projectId}`);
+  refresh(projectId ? `/growth-projects/${projectId}` : undefined);
   return { ok: 'Запис видалено' };
+}
+
+// ---------------------------------------------------------------------
+// Івенти: новий захід з бюджету, підпис обкладинки фінансового кабінету
+// ---------------------------------------------------------------------
+const eventSchema = z.object({
+  title: z.string().trim().min(3, 'Назва заходу — від 3 символів').max(300),
+  starts_on: date,
+  planned: optNumber(100_000_000, 'План — сума в гривнях'),
+  finance_label: optText(40),
+});
+
+export async function createEvent(_prev: FormState, form: FormData): Promise<FormState> {
+  if (!(await guard())) return DENIED;
+  const parsed = eventSchema.safeParse(Object.fromEntries(form));
+  if (!parsed.success) return { error: firstIssue(parsed.error) };
+  const v = parsed.data;
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('growth_projects')
+    .insert({ title: v.title, starts_on: v.starts_on, finance_label: v.finance_label })
+    .select('id')
+    .maybeSingle<{ id: string }>();
+  if (error || !data) return { error: error ? dbError(error) : 'Не вдалося створити захід' };
+  if (v.planned !== '' && v.planned > 0) {
+    const { error: e2 } = await supabase.from('budget_estimate_items').insert({ project_id: data.id, title: 'Організація заходу', planned: round(v.planned), sort_order: 1 });
+    if (e2) return { error: dbError(e2) };
+  }
+  refresh('/growth-projects');
+  redirect(`/budget/events/${data.id}`);
+}
+
+export async function saveEventLabel(_prev: FormState, form: FormData): Promise<FormState> {
+  if (!(await guard())) return DENIED;
+  const id = uuidSchema.safeParse(form.get('id'));
+  const label = optText(40).safeParse(form.get('finance_label'));
+  if (!id.success || !label.success) return { error: 'Підпис — до 40 символів' };
+  const supabase = await createClient();
+  const { data, error } = await supabase.from('growth_projects').update({ finance_label: label.data }).eq('id', id.data).select('id');
+  if (error) return { error: dbError(error) };
+  if (!data?.length) return { error: 'Змінити підпис може автор заходу або адміністратор' };
+  refresh();
+  return { ok: 'Підпис збережено' };
+}
+
+// ---------------------------------------------------------------------
+// Архів звітів
+// ---------------------------------------------------------------------
+const reportSchema = z.object({
+  title: z.string().trim().min(2, 'Вкажіть назву звіту').max(200),
+  kind: z.string().trim().max(40),
+  params: z.string().max(4000),
+});
+
+export async function archiveReport(_prev: FormState, form: FormData): Promise<FormState> {
+  if (!(await guard())) return DENIED;
+  const parsed = reportSchema.safeParse(Object.fromEntries(form));
+  if (!parsed.success) return { error: firstIssue(parsed.error) };
+  let params: Record<string, unknown>;
+  try {
+    params = JSON.parse(parsed.data.params);
+  } catch {
+    return { error: 'Невірні параметри звіту' };
+  }
+  const supabase = await createClient();
+  const { count } = await supabase.from('budget_reports').select('id', { count: 'exact', head: true }).eq('title', parsed.data.title);
+  const version = (count ?? 0) + 1;
+  const { error } = await supabase.from('budget_reports').insert({ title: parsed.data.title, kind: parsed.data.kind || 'custom', params, version });
+  if (error) return { error: dbError(error) };
+  refresh();
+  return { ok: `Збережено в архів · версія ${version}` };
+}
+
+export async function deleteReport(id: string): Promise<FormState> {
+  if (!(await guard())) return DENIED;
+  if (!uuidSchema.safeParse(id).success) return { error: 'Невірні дані' };
+  const supabase = await createClient();
+  const { data, error } = await supabase.from('budget_reports').delete().eq('id', id).select('id');
+  if (error) return { error: dbError(error) };
+  if (!data?.length) return DENIED;
+  refresh();
+  return { ok: 'Звіт прибрано з архіву' };
 }

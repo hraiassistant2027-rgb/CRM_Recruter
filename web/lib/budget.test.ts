@@ -6,7 +6,9 @@ import {
   byMonth,
   documentCoverage,
   estimateRows,
+  fundingByItem,
   fundingTotals,
+  uah,
   nextDate,
   occurrences,
   yearlyCost,
@@ -18,7 +20,7 @@ import {
 const cat = (id: string, code: string | null = null): BudgetCategory => ({ id, name: id, code, color: '#000000', sort_order: 1, is_active: true });
 const exp = (id: string, category_id: string, amount: number, expense_date: string, status: BudgetExpense['status'], extra: Partial<BudgetExpense> = {}): BudgetExpense => ({
   id, category_id, title: id, amount, expense_date, status, vendor: null, number: null, legal_entity_id: null, vacancy_id: null, project_id: null,
-  estimate_item_id: null, recurring_id: null, comment: null, approval_note: null, approved_by: null, approved_at: null, file_name: null, created_by: null, ...extra,
+  estimate_item_id: null, recurring_id: null, comment: null, approval_note: null, approved_by: null, approved_at: null, file_name: null, created_by: null, funding_source: 'direct', approved_amount: null, ...extra,
 });
 
 describe('дати регулярних платежів', () => {
@@ -102,8 +104,46 @@ describe('кошторис заходу', () => {
 
   it('надходження мінус повернення', () => {
     expect(fundingTotals([
-      { id: '1', project_id: 'p', kind: 'income', amount: 19266, received_on: '2026-11-01', source: null, comment: null },
-      { id: '2', project_id: 'p', kind: 'refund', amount: 5416, received_on: '2026-11-20', source: null, comment: null },
+      { kind: 'income', amount: 19266 },
+      { kind: 'refund', amount: 5416 },
     ])).toEqual({ income: 19266, refund: 5416, net: 13850 });
+  });
+
+  it('перерозподіл не змінює загальну суму, компенсація додає', () => {
+    expect(fundingTotals([
+      { kind: 'income', amount: 1000 },
+      { kind: 'transfer', amount: -300 },
+      { kind: 'transfer', amount: 300 },
+      { kind: 'compensation', amount: 200 },
+    ]).net).toBe(1200);
+  });
+
+  it('цільове фінансування за статтями кошторису (як у «Кандидат мрії»)', () => {
+    const items = [
+      { id: 'print', parent_id: null, title: 'Поліграфія', sort_order: 2 },
+      { id: 'comics', parent_id: 'print', title: 'Комікси', sort_order: 1 },
+      { id: 'brand', parent_id: null, title: 'Брендування', sort_order: 5 },
+    ];
+    const res = fundingByItem(
+      items,
+      [
+        { kind: 'income', amount: 15655, estimate_item_id: 'print' },
+        { kind: 'income', amount: 3611, estimate_item_id: 'brand' },
+      ],
+      [
+        { status: 'paid', estimate_item_id: 'comics', amount: 10720, funding_source: 'received' },
+        { status: 'paid', estimate_item_id: 'print', amount: 3130, funding_source: 'received' },
+        { status: 'paid', estimate_item_id: 'print', amount: 999, funding_source: 'direct' },
+      ],
+    );
+    expect(res.rows.map((r) => [r.title, r.received, r.spent, r.left])).toEqual([
+      ['Поліграфія', 15655, 13850, 1805],
+      ['Брендування', 3611, 0, 3611],
+    ]);
+    expect(res.left).toBe(5416);
+  });
+
+  it('гроші у форматі макета', () => {
+    expect(uah(152107).replace(/\s/g, ' ')).toBe('152 107 ₴');
   });
 });

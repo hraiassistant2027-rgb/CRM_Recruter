@@ -46,9 +46,14 @@ export async function ProjectBudget({ projectId, today }: { projectId: string; t
     <section id="budget" className="scroll-mt-20 space-y-4 rounded-3xl bg-white p-5 shadow-card md:p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="inline-flex items-center gap-2 text-lg font-bold"><PiggyBank className="h-5 w-5 text-accent-strong" aria-hidden /> Бюджет заходу</h2>
-        <Link href={`/budget/expenses?project=${projectId}&from=2000-01-01&to=2100-12-31`} className="text-sm font-semibold text-accent-strong underline print:hidden">
-          Додати витрату на захід
-        </Link>
+        <span className="flex flex-wrap gap-3 print:hidden">
+          <Link href={`/budget/events/${projectId}`} className="text-sm font-semibold text-accent-strong underline">
+            Фінансовий кабінет заходу
+          </Link>
+          <Link href={`/budget/expenses?project=${projectId}&from=2000-01-01&to=2100-12-31`} className="text-sm font-semibold text-accent-strong underline">
+            Витрати заходу
+          </Link>
+        </span>
       </div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <Stat label="Кошторис" value={money(est.plan)} />

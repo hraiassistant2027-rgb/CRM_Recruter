@@ -62,6 +62,8 @@ export const SYSTEM_ROUTES: Record<string, string> = {
   budget_recurring: '/budget/recurring',
   budget_calendar: '/budget/calendar',
   budget_reports: '/budget/reports',
+  budget_events: '/budget/events',
+  budget_documents: '/budget/documents',
   templates: '/templates',
   settings: '/settings',
   builder: '/builder',

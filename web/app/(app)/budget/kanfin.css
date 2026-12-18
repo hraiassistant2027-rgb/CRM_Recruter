@@ -1,0 +1,106 @@
+/* «Бюджет на підбір» у вигляді макета KAN Finance (Анна, 2026-12-17: «максимально ідентично як у файлі»).
+   Усі правила — лише всередині .kf, щоб не зачіпати решту CRM і теми оформлення. */
+.kf{--kf-blue:#174b95;--kf-ink:#172b48;--kf-muted:#71829a;--kf-line:#e7edf5;display:flex;min-height:calc(100vh - 140px);background:#eef3fa;color:var(--kf-ink);font:14px 'Segoe UI',Inter,Arial,sans-serif;border-radius:18px;overflow:hidden;box-shadow:0 7px 22px #23477512}
+.kf *{box-sizing:border-box}
+.kf-aside{flex:none;width:236px;background:linear-gradient(150deg,#111e35,#183c70);color:#fff;padding:24px 15px;display:flex;flex-direction:column}
+.kf-brand{font-size:22px;font-weight:750;letter-spacing:.5px;color:#fff}
+.kf-brand small{display:block;font-size:11px;color:#9eb7da;letter-spacing:2px;margin:8px 0 32px;font-weight:600}
+.kf-nav a{display:flex;align-items:center;gap:10px;width:100%;color:#c8d8ed;margin:3px 0;padding:13px 10px;font-weight:500;border-radius:8px;text-decoration:none}
+.kf-nav a:hover{background:#ffffff14;color:#fff}
+.kf-nav a.active{background:#2c528b;box-shadow:inset 3px 0 #8cbaff;color:#fff}
+.kf-nav i{font-style:normal;width:16px;text-align:center;font-size:13px}
+.kf-foot{margin-top:auto;color:#a8bedb;font-size:11px;line-height:1.7}
+.kf-foot a{color:#d6e5fb;text-decoration:underline}
+.kf-main{flex:1;min-width:0;padding:0 25px 28px}
+.kf-header{min-height:68px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #dce5f1;gap:10px;flex-wrap:wrap}
+.kf-header .kf-btn{background:#fff;color:#31517d;padding:9px}
+.kf h1{font-size:28px;margin:0;letter-spacing:-.7px;font-weight:700;color:var(--kf-ink)}
+.kf h2{font-size:17px;margin:0 0 15px;font-weight:700;color:var(--kf-ink)}
+.kf h3{font-size:15px;margin:0 0 8px;font-weight:700;color:var(--kf-ink)}
+.kf p{line-height:1.5;margin:12px 0}
+.kf small,.kf .muted{color:var(--kf-muted);font-size:12px}
+.kf .top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:25px 0 18px;flex-wrap:wrap}
+.kf .row{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.kf .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:15px;margin-bottom:16px}
+.kf .grid-wide{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:15px;margin-bottom:16px}
+.kf .two{display:grid;grid-template-columns:1.35fr 1fr;gap:16px;margin-bottom:16px}
+.kf .card{background:linear-gradient(145deg,#fff,#f9fbff);border:1px solid #fff;border-radius:15px;padding:19px;box-shadow:0 7px 22px #23477512,0 2px 5px #2347750a;min-width:0}
+.kf .metric{font-size:26px;font-weight:750;color:var(--kf-blue);margin:9px 0;letter-spacing:-.8px;font-variant-numeric:tabular-nums}
+.kf .green{color:#18805b}.kf .amber{color:#a66b21}.kf .red{color:#c62828}
+.kf .tag{display:inline-block;background:#e8effa;color:#24528e;border-radius:20px;padding:5px 9px;font-size:11px;white-space:nowrap}
+.kf .tag.green{background:#e2f4e9;color:#18805b}.kf .tag.amber{background:#fff0da;color:#a66b21}.kf .tag.red{background:#fdecec;color:#c62828}.kf .tag.dark{background:#174b95;color:#fff}
+.kf .kf-btn,.kf button.kf-btn{display:inline-flex;align-items:center;gap:6px;border:0;border-radius:8px;padding:10px 14px;background:var(--kf-blue);color:#fff;cursor:pointer;font:inherit;font-weight:600;text-decoration:none;white-space:nowrap}
+.kf .kf-btn:hover{filter:brightness(1.1)}
+.kf .kf-btn:disabled{opacity:.6;cursor:not-allowed}
+.kf .kf-btn.secondary{background:#eaf0fa;color:var(--kf-blue)}
+.kf .kf-btn.danger{background:#fdecec;color:#c62828}
+.kf .kf-btn.small{padding:6px 10px;font-size:12px}
+.kf input:not([type=checkbox]):not([type=radio]),.kf select,.kf textarea{border:1px solid #d7e1ee;background:#fff;color:#203a5e;border-radius:8px;padding:10px;font:inherit;max-width:100%}
+.kf input[type=checkbox]{accent-color:var(--kf-blue);width:auto}
+.kf table{width:100%;border-collapse:collapse;font-size:13px}
+.kf th{text-align:left;background:#edf3fb;color:#607895;font-size:11px;font-weight:700}
+.kf td,.kf th{padding:12px 9px;border-bottom:1px solid var(--kf-line);vertical-align:middle}
+.kf td.num,.kf th.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.kf tr.sub td:first-child{padding-left:22px}
+.kf .scroll{overflow:auto}
+.kf .bar{height:8px;background:#e7edf6;border-radius:9px;overflow:hidden}
+.kf .bar b{display:block;background:#3479cb;height:100%}
+.kf .bar b.over{background:#c62828}
+.kf .tile{min-height:220px;display:flex;flex-direction:column}
+.kf .mark{width:48px;height:48px;flex:none;border-radius:12px;display:grid;place-items:center;background:#e5eefc;color:var(--kf-blue);font-size:23px;font-weight:bold}
+.kf .spread{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.kf .tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:15px}
+.kf .tabs a{border-radius:8px;padding:10px 14px;background:#e7eef9;color:#214e89;font-weight:600;text-decoration:none}
+.kf .tabs a.active{background:var(--kf-blue);color:#fff}
+.kf .calendar{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+.kf .day{min-height:92px;background:#fff;border:1px solid #e0e8f3;border-radius:8px;padding:8px;cursor:pointer;color:#203a5e;text-align:left;font:inherit;font-weight:400;display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;width:100%}
+.kf .day:hover{background:#edf4ff}
+.kf .day.today{border-color:var(--kf-blue);box-shadow:inset 0 0 0 1px var(--kf-blue)}
+.kf .day span{display:block;background:#e6efff;color:var(--kf-blue);padding:5px;border-radius:5px;margin-top:6px;font-size:11px;overflow:hidden;text-overflow:ellipsis}
+.kf .day span.paid{background:#e2f4e9;color:#18805b}
+.kf .day span.late{background:#fdecec;color:#c62828}
+.kf .paper{background:#fff;border:1px solid #dce5f0;padding:25px;max-width:850px;margin:auto}
+.kf .paper h2{color:var(--kf-blue)}
+.kf .paper-head{background:var(--kf-blue);color:#fff;padding:20px}
+.kf .paper-head h2{color:#fff;margin:12px 0}
+.kf .preview{height:145px;background:#e9eff7;border-radius:9px;display:grid;place-items:center;overflow:hidden}
+.kf .preview img{width:100%;height:100%;object-fit:cover}
+.kf .receipt{width:100px;background:#fff;box-shadow:0 3px 9px #23477522;padding:10px;font-size:9px;color:#43556e;transform:rotate(-3deg);line-height:1.35}
+.kf .receipt hr{border:0;border-top:1px solid #ccd6e4;margin:5px 0}
+.kf .notice{background:#fff3db;color:#896020;padding:9px 13px;border-radius:8px;font-size:12px}
+.kf .ok-note{background:#e2f4e9;color:#18805b;padding:9px 13px;border-radius:8px;font-size:12px}
+.kf .err-note{background:#fdecec;color:#c62828;padding:9px 13px;border-radius:8px;font-size:12px}
+.kf .cover{height:130px;border-radius:10px;background:linear-gradient(115deg,#123b76,#5d98d9);color:#fff;padding:22px;display:flex;align-items:end;font-size:23px;font-weight:700;letter-spacing:.3px}
+.kf .legend{display:flex;align-items:center;gap:8px;margin:10px 0}
+.kf .dot{width:10px;height:10px;border-radius:50%;flex:none;display:inline-block}
+.kf .donut{width:140px;height:140px;border-radius:50%;display:grid;place-items:center;flex:none}
+.kf .donut>div{width:99px;height:99px;background:#fff;border-radius:50%;display:grid;place-content:center;text-align:center;font-weight:bold}
+.kf label.f{display:block;margin:12px 0;color:#526781}
+.kf label.f input:not([type=checkbox]),.kf label.f select,.kf label.f textarea{display:block;width:100%;margin-top:6px}
+.kf label.chk{display:inline-flex;align-items:center;gap:6px;margin:8px;color:#203a5e}
+.kf .form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0 14px}
+.kf a.link{color:var(--kf-blue);text-decoration:underline}
+/* Діалог (як <dialog> макета) */
+.kf-dialog{border:0;border-radius:16px;width:min(850px,95vw);max-height:90vh;padding:25px;color:#172b48;box-shadow:0 20px 70px #10213e55;font:14px 'Segoe UI',Inter,Arial,sans-serif}
+.kf-dialog::backdrop{background:#10213e88}
+@media (max-width:900px){
+  .kf{flex-direction:column}
+  .kf-aside{width:auto;padding:12px}
+  .kf-nav{display:flex;overflow:auto}
+  .kf-nav a{white-space:nowrap}
+  .kf-brand small{margin:5px}
+  .kf-foot{display:none}
+  .kf-main{padding:12px}
+  .kf .two{grid-template-columns:1fr}
+  .kf .day{min-height:65px;padding:4px}
+}
+@media print{
+  .kf-aside,.kf-header,.kf .top,.kf .no-print,.kf .notice{display:none!important}
+  .kf{background:#fff;box-shadow:none}
+  .kf .card{box-shadow:none}
+}
+.kf .budget-only{display:none}
+html[data-kf-budget='1'] .kf .budget-only{display:block}
+.kf-dialog h2{font-size:17px;margin:0 0 15px;font-weight:700}
+.kf .kf-head-actions .kf-btn{padding:8px 10px;font-weight:600}
+.kf .event-card h2{margin-top:16px}

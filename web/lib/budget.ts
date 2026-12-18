@@ -1,7 +1,9 @@
 // Бюджет на підбір: розрахунки план/факт, регулярні платежі, кошторис заходу.
 // Реклама вакансій береться з рахунків «Витрат на пошук» (ad_invoices) як оплачені витрати.
 
-export type BudgetStatus = 'planned' | 'pending' | 'approved' | 'paid' | 'rejected';
+export type BudgetStatus = 'planned' | 'pending' | 'approved' | 'rework' | 'paid' | 'rejected';
+export type FundingSource = 'direct' | 'received';
+export type FundingKind = 'income' | 'refund' | 'transfer' | 'compensation';
 export type RecurringPeriod = 'month' | 'quarter' | 'half_year' | 'year';
 
 export type BudgetCategory = { id: string; name: string; code: string | null; color: string; sort_order: number; is_active: boolean };
@@ -26,6 +28,10 @@ export type BudgetExpense = {
   approved_at: string | null;
   file_name: string | null;
   created_by: string | null;
+  funding_source: FundingSource;
+  approved_amount: number | null;
+  mime_type?: string | null;
+  created_at?: string;
   // true — рядок з «Витрат на пошук» (рахунок за рекламу), лише для перегляду
   fromAds?: boolean;
 };
@@ -58,13 +64,14 @@ export type EstimateItem = {
   sort_order: number;
 };
 
-export type Funding = { id: string; project_id: string; kind: 'income' | 'refund'; amount: number; received_on: string; source: string | null; comment: string | null };
+export type Funding = { id: string; project_id: string | null; estimate_item_id?: string | null; kind: FundingKind; amount: number; received_on: string; source: string | null; comment: string | null };
 
-export const BUDGET_STATUSES: BudgetStatus[] = ['planned', 'pending', 'approved', 'paid', 'rejected'];
+export const BUDGET_STATUSES: BudgetStatus[] = ['planned', 'pending', 'approved', 'rework', 'paid', 'rejected'];
 export const STATUS_LABELS: Record<BudgetStatus, string> = {
   planned: 'Заплановано',
   pending: 'Очікує погодження',
   approved: 'Погоджено',
+  rework: 'Потребує доопрацювання',
   paid: 'Оплачено',
   rejected: 'Відхилено',
 };
@@ -72,9 +79,12 @@ export const STATUS_TONES: Record<BudgetStatus, 'neutral' | 'ok' | 'warn' | 'dan
   planned: 'neutral',
   pending: 'warn',
   approved: 'dark',
+  rework: 'warn',
   paid: 'ok',
   rejected: 'danger',
 };
+export const SOURCE_LABELS: Record<FundingSource, string> = { direct: 'Пряма оплата', received: 'Отримані кошти' };
+export const FUNDING_LABELS: Record<FundingKind, string> = { income: 'Надходження', refund: 'Повернення', transfer: 'Перерозподіл', compensation: 'Компенсація' };
 export const PERIOD_LABELS: Record<RecurringPeriod, string> = { month: 'Щомісяця', quarter: 'Щокварталу', half_year: 'Раз на пів року', year: 'Щороку' };
 export const PERIOD_MONTHS: Record<RecurringPeriod, number> = { month: 1, quarter: 3, half_year: 6, year: 12 };
 export const MONTHS = ['Січень', 'Лютий', 'Березень', 'Квітень', 'Травень', 'Червень', 'Липень', 'Серпень', 'Вересень', 'Жовтень', 'Листопад', 'Грудень'];
@@ -147,6 +157,8 @@ export function adExpenses(
     approved_at: null,
     file_name: null,
     created_by: null,
+    funding_source: 'direct',
+    approved_amount: null,
     fromAds: true,
   }));
 }
@@ -207,10 +219,37 @@ export function estimateRows(items: EstimateItem[], expenses: Pick<BudgetExpense
   return { rows, plan, fact: fact + unassigned, unassigned };
 }
 
-export function fundingTotals(funding: Funding[]) {
-  const income = funding.filter((f) => f.kind === 'income').reduce((a, f) => a + f.amount, 0);
+// Отримані кошти: надходження, компенсації і перерозподіл (± за напрямом) мінус повернення
+export const fundingSign = (f: Pick<Funding, 'kind' | 'amount'>) => (f.kind === 'refund' ? -Math.abs(f.amount) : f.amount);
+export function fundingTotals(funding: Pick<Funding, 'kind' | 'amount'>[]) {
+  const income = funding.filter((f) => f.kind !== 'refund').reduce((a, f) => a + f.amount, 0);
   const refund = funding.filter((f) => f.kind === 'refund').reduce((a, f) => a + f.amount, 0);
   return { income, refund, net: income - refund };
+}
+
+// Цільове фінансування заходу за статтями кошторису: отримано / використано (оплачено з отриманих коштів) / залишок.
+// Стаття першого рівня збирає і свої підстатті; кошти без статті — окремим рядком «Без статті».
+export function fundingByItem(
+  items: Pick<EstimateItem, 'id' | 'parent_id' | 'title' | 'sort_order'>[],
+  funding: Pick<Funding, 'kind' | 'amount' | 'estimate_item_id'>[],
+  expenses: Pick<BudgetExpense, 'status' | 'estimate_item_id' | 'amount' | 'funding_source'>[],
+) {
+  const topOf = (id: string | null | undefined) => {
+    if (!id) return null;
+    const it = items.find((i) => i.id === id);
+    return it ? (it.parent_id ?? it.id) : null;
+  };
+  const used = expenses.filter((e) => e.status === 'paid' && e.funding_source === 'received');
+  const keys = new Set<string | null>([...funding.map((f) => topOf(f.estimate_item_id)), ...used.map((e) => topOf(e.estimate_item_id))]);
+  const tops = items.filter((i) => !i.parent_id).sort((a, b) => a.sort_order - b.sort_order);
+  const rows = [...tops.filter((t) => keys.has(t.id)).map((t) => ({ id: t.id as string | null, title: t.title })), ...(keys.has(null) ? [{ id: null, title: 'Без статті' }] : [])].map((r) => {
+    const received = funding.filter((f) => topOf(f.estimate_item_id) === r.id).reduce((a, f) => a + fundingSign(f), 0);
+    const spent = used.filter((e) => topOf(e.estimate_item_id) === r.id).reduce((a, e) => a + e.amount, 0);
+    return { ...r, received, spent, left: received - spent };
+  });
+  const received = rows.reduce((a, r) => a + r.received, 0);
+  const spent = rows.reduce((a, r) => a + r.spent, 0);
+  return { rows, received, spent, left: received - spent };
 }
 
 // Частка оплачених витрат, підтверджених документом (чек, рахунок, акт)
@@ -223,3 +262,23 @@ export function documentCoverage(expenses: BudgetExpense[]): { total: number; wi
 
 export const pct = (n: number) => `${Math.round(n * 100)}%`;
 export const shortDate = (d: string | null) => (d ? `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}` : '');
+
+// Гроші у форматі макета: «152 107 ₴»
+export const uah = (n: number) => `${Math.round(n).toLocaleString('uk-UA')}\u00a0₴`;
+
+// Фінансовий підсумок заходу: план (кошторис), факт, отримані кошти, документи, статус і фінансове закриття
+export function eventSummary(
+  ev: { starts_on: string | null; ends_on: string | null; items: EstimateItem[]; funding: Funding[]; expenses: BudgetExpense[] },
+  today: string,
+) {
+  const est = estimateRows(ev.items, ev.expenses);
+  const fund = fundingByItem(ev.items, ev.funding, ev.expenses);
+  const docs = documentCoverage(ev.expenses);
+  const pending = ev.expenses.filter((e) => e.status === 'pending' || e.status === 'rework').length;
+  const open = ev.expenses.filter(isOpen).reduce((a, e) => a + e.amount, 0);
+  const end = ev.ends_on ?? ev.starts_on;
+  const status: 'done' | 'planned' | 'pending' = pending ? 'pending' : end && end < today ? 'done' : 'planned';
+  const closed = status === 'done' && !open && docs.missing === 0 && Math.abs(fund.left) < 0.01;
+  return { plan: est.plan, fact: est.fact, rows: est.rows, unassigned: est.unassigned, fund, docs, open, status, closed };
+}
+export const EVENT_STATUS_LABELS = { done: 'Завершено', planned: 'Заплановано', pending: 'Очікує погодження' } as const;

@@ -3,15 +3,13 @@ import Link from 'next/link';
 import { requirePermission } from '@/lib/auth';
 import { can } from '@/lib/permissions';
 import { createClient } from '@/lib/supabase/server';
-import { translateError } from '@/lib/errors';
-import { Alert, Card, PageHeader } from '@/components/ui';
-import { money } from '@/lib/ad-costs';
 import { addDays, kyivToday } from '@/lib/vacancy-report';
-import { byCategory, byMonth, estimateRows, fundingTotals, isOpen, occurrences, pct, shortDate, type BudgetStatus, type EstimateItem, type Funding } from '@/lib/budget';
-import { loadBudget } from './load';
-import { BudgetNav, Donut, Dot, PlanFactChart, Progress, StatusBadge, Tile, td, th } from './ui';
+import { byCategory, byMonth, eventSummary, fundingTotals, isOpen, MONTHS, MONTHS_SHORT, occurrences, uah, type Funding } from '@/lib/budget';
+import { loadEvents, loadHub } from './load';
+import { Donut, Metric, MonthChart, Table, Top } from './kfui';
+import { AddExpense, BudgetModeToggle, Dlg, ExpenseHub, FundingForm, OpenExpense } from './kf';
 
-export const metadata: Metadata = { title: 'Бюджет на підбір' };
+export const metadata: Metadata = { title: 'Огляд фінансів' };
 
 type SP = Record<string, string | string[] | undefined>;
 
@@ -23,229 +21,138 @@ export default async function BudgetOverviewPage({ searchParams }: { searchParam
   const year = Number.isInteger(yRaw) && yRaw >= 2020 && yRaw <= 2100 ? yRaw : Number(today.slice(0, 4));
   const from = `${year}-01-01`;
   const to = `${year}-12-31`;
-  const data = await loadBudget(from, to);
+  const supabase = await createClient();
+  const [{ data, options, names, projects }, events, fundRes] = await Promise.all([
+    loadHub(from, to),
+    loadEvents(),
+    supabase.from('budget_funding').select('kind, amount, received_on').gte('received_on', from).lte('received_on', to).limit(10000),
+  ]);
   const canApprove = can(session.permissions, 'budget.approve');
 
   const cats = byCategory(data.categories, data.plans, data.expenses, from, to);
-  const months = byMonth(year, data.plans, data.expenses);
-  const plan = cats.reduce((a, r) => a + r.plan, 0);
   const fact = cats.reduce((a, r) => a + r.fact, 0);
-  const open = cats.reduce((a, r) => a + r.open, 0);
-  const recurringYear = data.recurring.reduce((a, r) => a + occurrences(r, today > from ? today : from, to).length * r.amount, 0);
-  const curMonth = today.slice(0, 7);
-  const monthRow = months.find((m) => m.month.startsWith(curMonth));
-  const catById = new Map(data.categories.map((c) => [c.id, c]));
+  const openSum = cats.reduce((a, r) => a + r.open, 0);
+  const budget = cats.reduce((a, r) => a + r.plan, 0);
+  const recurringLeft = data.recurring.reduce((a, r) => a + occurrences(r, today > from ? today : from, to).length * r.amount, 0);
+  const funding = fundingTotals(((fundRes.data ?? []) as Pick<Funding, 'kind' | 'amount'>[]).map((f) => ({ ...f, amount: Number(f.amount) })));
+  const usedReceived = data.expenses.filter((e) => e.status === 'paid' && e.funding_source === 'received').reduce((a, e) => a + e.amount, 0);
 
-  // Найближчі 30 днів: неоплачені витрати і регулярні платежі
-  const horizon = addDays(today, 30);
+  const months = byMonth(year, data.plans, data.expenses)
+    .map((m, i) => ({ ...m, label: MONTHS[i], short: MONTHS_SHORT[i] }))
+    .filter((m) => m.plan || m.fact || m.open || m.month.startsWith(today.slice(0, 7)));
+  const chartRows = months.map((m) => ({ ...m, label: months.length > 4 ? m.short : m.label }));
+
+  const parts = cats.filter((r) => r.fact > 0).sort((a, b) => b.fact - a.fact).map((r) => ({ label: r.category.name, value: r.fact, color: r.category.color }));
+
+  const ev = events
+    .map((e) => ({ e, s: eventSummary(e, today) }))
+    .filter(({ e, s }) => (e.starts_on ?? '').startsWith(String(year)) || s.plan || s.fact);
+
+  const horizon = addDays(today, 45);
   const upcoming = [
-    ...data.expenses
-      .filter((e) => isOpen(e) && e.expense_date <= horizon)
-      .map((e) => ({ key: e.id, date: e.expense_date, title: e.title, amount: e.amount, cat: e.category_id, kind: 'expense' as const, status: e.status })),
-    ...data.recurring.flatMap((r) =>
-      occurrences(r, '2000-01-01', horizon, 3).map((d) => ({ key: `${r.id}-${d}`, date: d, title: r.name, amount: r.amount, cat: r.category_id, kind: 'recurring' as const, status: null })),
-    ),
-  ].sort((a, b) => a.date.localeCompare(b.date));
-  const pending = data.expenses.filter((e) => e.status === 'pending');
-
-  // Кошториси заходів цього року
-  const supabase = await createClient();
-  const { data: projData } = await supabase
-    .from('growth_projects')
-    .select('id, title, starts_on')
-    .gte('starts_on', from)
-    .lte('starts_on', to)
-    .order('starts_on');
-  const projects = (projData ?? []) as { id: string; title: string; starts_on: string }[];
-  const ids = projects.map((p) => p.id);
-  const [{ data: items }, { data: funds }, { data: projExp }] = ids.length
-    ? await Promise.all([
-        supabase.from('budget_estimate_items').select('id, project_id, parent_id, title, quantity, unit_price, planned, sort_order').in('project_id', ids),
-        supabase.from('budget_funding').select('id, project_id, kind, amount, received_on, source, comment').in('project_id', ids),
-        supabase.from('budget_expenses').select('id, project_id, estimate_item_id, amount, status').in('project_id', ids),
-      ])
-    : [{ data: [] }, { data: [] }, { data: [] }];
-  const events = projects
-    .map((p) => {
-      const est = estimateRows(
-        ((items ?? []) as EstimateItem[]).filter((i) => i.project_id === p.id).map((i) => ({ ...i, planned: Number(i.planned) })),
-        ((projExp ?? []) as { project_id: string; estimate_item_id: string | null; amount: number; status: BudgetStatus }[])
-          .filter((e) => e.project_id === p.id)
-          .map((e) => ({ ...e, amount: Number(e.amount) })),
-      );
-      const f = fundingTotals(((funds ?? []) as Funding[]).filter((x) => x.project_id === p.id).map((x) => ({ ...x, amount: Number(x.amount) })));
-      return { ...p, plan: est.plan, fact: est.fact, funding: f.net };
-    })
-    .filter((e) => e.plan || e.fact || e.funding);
+    ...data.expenses.filter((e) => isOpen(e) && e.expense_date <= horizon).map((e) => ({ key: e.id, date: e.expense_date, title: e.title, amount: e.amount })),
+    ...data.recurring.flatMap((r) => occurrences(r, '2000-01-01', horizon, 3).map((d) => ({ key: `${r.id}-${d}`, date: d, title: r.name, amount: r.amount }))),
+  ]
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .slice(0, 8);
+  const pending = data.expenses.filter((e) => e.status === 'pending' || e.status === 'rework');
+  const projOpts = projects.map((p) => ({ id: p.id, name: p.name }));
 
   return (
-    <>
-      <PageHeader
-        title="Бюджет на підбір"
-        description="План і факт витрат на пошук людей: реклама вакансій, сайти і бази резюме, сервіси, заходи, навчання, агенції"
-        actions={
-          <div className="flex items-center gap-1 rounded-2xl bg-white p-1 shadow-card">
-            <Link href={`/budget?year=${year - 1}`} className="rounded-xl px-3 py-1.5 text-sm font-semibold text-ink-soft hover:bg-panel" aria-label="Попередній рік">‹</Link>
-            <span className="px-2 text-sm font-bold tabular-nums">{year}</span>
-            <Link href={`/budget?year=${year + 1}`} className="rounded-xl px-3 py-1.5 text-sm font-semibold text-ink-soft hover:bg-panel" aria-label="Наступний рік">›</Link>
-          </div>
+    <ExpenseHub expenses={pending} options={options} names={names} canApprove={canApprove} today={today}>
+      <Top
+        title="Огляд фінансів"
+        sub={
+          <>
+            Фінансовий стан HR-департаменту · {year} рік ·{' '}
+            <Link href={`/budget?year=${year - 1}`} className="link">‹ {year - 1}</Link>{' '}
+            <Link href={`/budget?year=${year + 1}`} className="link">{year + 1} ›</Link>
+          </>
         }
-      />
-      <BudgetNav active="/budget" />
-      {data.error && <Alert>{translateError(data.error)}</Alert>}
-
-      <div className="space-y-5">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          <Tile label={`План на ${year}`} value={money(plan)} note={plan ? undefined : 'план ще не задано'} />
-          <Tile label="Оплачено" value={money(fact)} note={plan ? `${pct(fact / plan)} плану` : 'з усіх статей'} />
-          <Tile label="Заплановано до оплати" value={money(open)} note="заплановані, на погодженні, погоджені" tone={open ? 'text-warn' : ''} />
-          <Tile label="Залишок бюджету" value={money(plan - fact - open)} note="план − оплачено − заплановано" tone={plan - fact - open < 0 ? 'text-danger' : 'text-ok'} />
-          <Tile label="Регулярні платежі до кінця року" value={money(recurringYear)} note={`${data.recurring.filter((r) => r.is_active).length} активних сервісів`} />
+      >
+        <BudgetModeToggle />
+        <AddExpense />
+      </Top>
+      {data.error && <p className="err-note">Не вдалося завантажити частину даних. Оновіть сторінку.</p>}
+      <div className="grid">
+        <Metric label="Фактичні витрати" value={uah(fact)} note="Підтверджені оплати" />
+        <Metric label="План витрат" value={uah(fact + openSum + recurringLeft)} note="Факт + майбутні платежі" />
+        <Metric label="Отримане фінансування" value={uah(funding.net)} note="Надходження мінус повернення" />
+        <Metric label="Залишок отриманих коштів" value={uah(funding.net - usedReceived)} note="Невикористані кошти" tone="green" />
+        <div className="budget-only">
+          <Metric label={`Бюджет на ${year}`} value={uah(budget)} note={<Link className="link" href={`/budget/plan?year=${year}`}>План бюджету</Link>} />
         </div>
-        {monthRow && (
-          <p className="text-sm text-ink-soft">
-            Цей місяць: план <b className="text-ink">{money(monthRow.plan)}</b>, оплачено <b className="text-ink">{money(monthRow.fact)}</b>
-            {monthRow.open ? <>, ще до оплати <b className="text-ink">{money(monthRow.open)}</b></> : null}.
-          </p>
-        )}
-
-        <div className="grid gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-          <Card>
-            <div className="mb-3 flex items-center justify-between gap-2">
-              <h2 className="text-lg font-bold">План / факт по місяцях</h2>
-              <Link href={`/budget/plan?year=${year}`} className="text-sm text-accent-strong underline print:hidden">Змінити план</Link>
-            </div>
-            <PlanFactChart rows={months} />
-          </Card>
-          <Card>
-            <h2 className="mb-3 text-lg font-bold">Структура витрат</h2>
-            <div className="flex flex-wrap items-center gap-4">
-              <Donut total={fact} parts={cats.map((r) => ({ label: r.category.name, value: r.fact, color: r.category.color }))} />
-              <ul className="min-w-0 flex-1 space-y-1.5 text-sm">
-                {cats.filter((r) => r.fact > 0).map((r) => (
-                  <li key={r.category.id} className="flex items-center gap-2">
-                    <Dot color={r.category.color} />
-                    <span className="min-w-0 flex-1 leading-tight">{r.category.name}</span>
-                    <b className="tabular-nums">{money(r.fact)}</b>
-                    <span className="w-9 text-right text-xs text-ink-soft">{pct(r.share)}</span>
-                  </li>
-                ))}
-                {fact === 0 && <li className="text-ink-soft">Оплачених витрат цього року ще немає</li>}
-              </ul>
-            </div>
-          </Card>
+        <div className="budget-only">
+          <Metric label="Залишок бюджету" value={uah(budget - fact)} note={budget ? `${Math.round((fact / budget) * 100)}% використано` : 'План не задано'} tone={budget - fact < 0 ? 'red' : undefined} />
         </div>
-
-        <Card className="overflow-x-auto p-0">
-          <h2 className="px-5 pt-5 text-lg font-bold">Статті бюджету</h2>
-          <table className="mt-3 w-full min-w-[720px] text-sm">
-            <thead className="bg-panel text-left text-xs text-ink-soft">
-              <tr>
-                <th className={th}>Стаття</th>
-                <th className={`${th} text-right`}>План</th>
-                <th className={`${th} text-right`}>Оплачено</th>
-                <th className={`${th} text-right`}>Заплановано</th>
-                <th className={`${th} text-right`}>Залишок</th>
-                <th className={`${th} w-40`}>Виконання</th>
-              </tr>
-            </thead>
-            <tbody>
-              {cats.map((r) => (
-                <tr key={r.category.id} className="border-t border-line">
-                  <td className="px-3 py-2.5">
-                    <Link href={`/budget/expenses?category=${r.category.id}&from=${from}&to=${to}`} className="inline-flex items-center gap-2 hover:underline">
-                      <Dot color={r.category.color} /> {r.category.name}
-                    </Link>
-                    {r.category.code === 'ads' && <span className="ml-2 text-xs text-ink-soft">з «Витрат на пошук»</span>}
-                  </td>
-                  <td className={`${td} text-right`}>{money(r.plan)}</td>
-                  <td className={`${td} text-right font-semibold`}>{money(r.fact)}</td>
-                  <td className={`${td} text-right`}>{r.open ? money(r.open) : '—'}</td>
-                  <td className={`${td} text-right ${r.plan && r.left < 0 ? 'font-semibold text-danger' : ''}`}>{r.plan ? money(r.left) : '—'}</td>
-                  <td className="px-3 py-2.5"><Progress fact={r.fact + r.open} plan={r.plan} /></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Card>
-
-        <div className="grid gap-5 lg:grid-cols-2">
-          <Card>
-            <div className="mb-3 flex items-center justify-between gap-2">
-              <h2 className="text-lg font-bold">Найближчі платежі (30 днів)</h2>
-              <Link href="/budget/calendar" className="text-sm text-accent-strong underline">Календар</Link>
-            </div>
-            <ul className="divide-y divide-line text-sm">
-              {upcoming.slice(0, 12).map((u) => (
-                <li key={u.key} className="flex items-center gap-3 py-2">
-                  <span className={`w-20 shrink-0 tabular-nums ${u.date < today ? 'font-semibold text-danger' : 'text-ink-soft'}`}>{shortDate(u.date).slice(0, 5)}</span>
-                  <Dot color={catById.get(u.cat)?.color ?? '#999'} />
-                  <span className="min-w-0 flex-1 truncate">{u.title}</span>
-                  {u.status ? <StatusBadge status={u.status} /> : <span className="text-xs text-ink-soft">регулярний</span>}
-                  <b className="tabular-nums">{money(u.amount)}</b>
-                </li>
-              ))}
-              {upcoming.length === 0 && <li className="py-2 text-ink-soft">Платежів на найближчий місяць немає</li>}
-            </ul>
-          </Card>
-          <Card>
-            <div className="mb-3 flex items-center justify-between gap-2">
-              <h2 className="text-lg font-bold">Очікують погодження</h2>
-              <Link href="/budget/expenses?status=pending" className="text-sm text-accent-strong underline">Усі</Link>
-            </div>
-            <ul className="divide-y divide-line text-sm">
-              {pending.slice(0, 10).map((e) => (
-                <li key={e.id} className="flex items-center gap-3 py-2">
-                  <span className="w-20 shrink-0 tabular-nums text-ink-soft">{shortDate(e.expense_date)}</span>
-                  <span className="min-w-0 flex-1 truncate">{e.title}</span>
-                  <b className="tabular-nums">{money(e.amount)}</b>
-                </li>
-              ))}
-              {pending.length === 0 && <li className="py-2 text-ink-soft">Нічого не чекає погодження</li>}
-            </ul>
-            {pending.length > 0 && (
-              <p className="mt-2 text-xs text-ink-soft">{canApprove ? 'Відкрийте витрату в реєстрі, щоб погодити чи відхилити.' : 'Погоджує керівник з правом погодження.'}</p>
-            )}
-          </Card>
-        </div>
-
-        <Card className="overflow-x-auto p-0">
-          <div className="flex items-center justify-between gap-2 px-5 pt-5">
-            <h2 className="text-lg font-bold">Заходи: кошторис і факт</h2>
-            <Link href="/growth-projects" className="text-sm text-accent-strong underline">Проєкти участі</Link>
-          </div>
-          {events.length ? (
-            <table className="mt-3 w-full min-w-[640px] text-sm">
-              <thead className="bg-panel text-left text-xs text-ink-soft">
-                <tr>
-                  <th className={th}>Захід</th>
-                  <th className={th}>Дата</th>
-                  <th className={`${th} text-right`}>Кошторис</th>
-                  <th className={`${th} text-right`}>Оплачено</th>
-                  <th className={`${th} text-right`}>Отримано коштів</th>
-                  <th className={`${th} text-right`}>Відхилення</th>
-                </tr>
-              </thead>
-              <tbody>
-                {events.map((e) => (
-                  <tr key={e.id} className="border-t border-line">
-                    <td className="px-3 py-2.5"><Link href={`/growth-projects/${e.id}#budget`} className="hover:underline">{e.title}</Link></td>
-                    <td className={`${td} text-ink-soft`}>{shortDate(e.starts_on)}</td>
-                    <td className={`${td} text-right`}>{money(e.plan)}</td>
-                    <td className={`${td} text-right font-semibold`}>{money(e.fact)}</td>
-                    <td className={`${td} text-right`}>{e.funding ? money(e.funding) : '—'}</td>
-                    <td className={`${td} text-right ${e.fact > e.plan && e.plan ? 'text-danger' : ''}`}>{e.plan ? money(e.fact - e.plan) : '—'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          ) : (
-            <p className="px-5 pb-5 pt-2 text-sm text-ink-soft">
-              Кошторисів цього року ще немає. Відкрийте захід у «Проєктах участі» — там є блок «Бюджет заходу».
-            </p>
-          )}
-        </Card>
       </div>
-    </>
+      <div className="row" style={{ marginBottom: 16 }}>
+        <Dlg label="＋ Надходження" title="Надходження">
+          <FundingForm kind="income" projects={projOpts} today={today} />
+        </Dlg>
+        <Dlg label="Повернення" title="Повернення">
+          <FundingForm kind="refund" projects={projOpts} today={today} />
+        </Dlg>
+        <Dlg label="Перерозподіл" title="Перерозподіл">
+          <FundingForm kind="transfer" projects={projOpts} today={today} />
+        </Dlg>
+        <Dlg label="Компенсація" title="Компенсація">
+          <FundingForm kind="compensation" projects={projOpts} today={today} />
+        </Dlg>
+        <Link className="kf-btn secondary" href="/budget/reports">Звіт</Link>
+      </div>
+      <div className="two">
+        <div className="card">
+          <h2>План / факт за місяцями</h2>
+          <MonthChart rows={chartRows} />
+        </div>
+        <div className="card">
+          <h2>Структура фактичних витрат</h2>
+          <Donut parts={parts} total={fact} />
+        </div>
+      </div>
+      <div className="two">
+        <div className="card">
+          <h2>Фінансування за напрямами</h2>
+          <Table head={['Напрям', 'План', 'Факт', 'Залишок плану']} empty="Заходів з кошторисом цього року немає">
+            {ev.map(({ e, s }) => (
+              <tr key={e.id}>
+                <td><Link href={`/budget/events/${e.id}`}>{e.title}</Link></td>
+                <td className="num">{uah(s.plan)}</td>
+                <td className="num">{uah(s.fact)}</td>
+                <td className={`num ${s.plan - s.fact < 0 ? 'red' : ''}`}>{uah(s.plan - s.fact)}</td>
+              </tr>
+            ))}
+          </Table>
+        </div>
+        <div className="card">
+          <div className="spread">
+            <h2>Найближчі платежі</h2>
+            <Link className="kf-btn secondary" href="/budget/calendar">Календар</Link>
+          </div>
+          <Table head={['Дата', 'Платіж', 'Сума']} empty="Найближчим часом платежів немає">
+            {upcoming.map((u) => (
+              <tr key={u.key}>
+                <td className={`num ${u.date < today ? 'red' : ''}`}>{u.date.slice(5)}</td>
+                <td>{u.title}</td>
+                <td className="num">{uah(u.amount)}</td>
+              </tr>
+            ))}
+          </Table>
+        </div>
+      </div>
+      <div className="card">
+        <h2>Очікують погодження</h2>
+        <Table head={['Витрата', 'Сума', '']} empty="Немає витрат, що чекають рішення">
+          {pending.map((e) => (
+            <tr key={e.id}>
+              <td>{e.title}{e.status === 'rework' && <small className="amber"> · на доопрацюванні</small>}</td>
+              <td className="num">{uah(e.amount)}</td>
+              <td><OpenExpense id={e.id} label="Переглянути" /></td>
+            </tr>
+          ))}
+        </Table>
+      </div>
+    </ExpenseHub>
   );
 }
