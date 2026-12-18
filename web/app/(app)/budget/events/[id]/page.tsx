@@ -130,7 +130,7 @@ export default async function EventCabinet({ params, searchParams }: { params: P
                   <tr key={r.item.id} className={r.level ? 'sub' : ''}>
                     <td>{r.level ? <>{number.get(r.item.id)} {r.item.title}</> : <b>{number.get(r.item.id)} {r.item.title}</b>}{r.item.quantity != null && r.item.unit_price != null && <small> · {r.item.quantity} × {uah(r.item.unit_price)}</small>}</td>
                     <td className="num">{r.level ? <small>{uah(r.plan)}</small> : uah(r.plan)}</td>
-                    <td className="center">{leaf ? <ApprovalButtons id={r.item.id} value={r.item.approval ?? 'pending'} canApprove /> : <ApprovalSummary a={r.approval} />}</td>
+                    <td className="center">{leaf ? <ApprovalButtons id={r.item.id} value={r.item.approval ?? 'pending'} canApprove={can(session.permissions, 'budget.approve')} /> : <ApprovalSummary a={r.approval} />}</td>
                     <td className="num">{leaf ? <FactCell itemId={r.item.id} fact={r.fact} today={today} over={over} /> : <span className={over ? 'red' : ''} title="Сума підпунктів">{uah(r.fact)}</span>}</td>
                     <td className="row" style={{ justifyContent: 'flex-end' }}>
                       <Dlg label="✎" title={`Стаття · ${r.item.title}`} hint="Змінити статтю">

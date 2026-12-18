@@ -117,7 +117,7 @@ export function ApprovalButtons({ id, value, canApprove }: { id: string; value: 
   const toggle = async (v: 'approved' | 'rejected') => {
     if (saving) return;
     if (!canApprove) {
-      setErr('Погоджувати статті може лише користувач з правом погодження бюджету');
+      setErr('Погоджувати статті кошторису може лише суперадміністратор');
       return;
     }
     const before = state;
@@ -139,8 +139,8 @@ export function ApprovalButtons({ id, value, canApprove }: { id: string; value: 
   };
   return (
     <span className={`appr${saving ? ' saving' : ''}`} title={APPROVAL_TEXT[state]} aria-busy={saving}>
-      <button type="button" className={state === 'approved' ? 'on-yes' : ''} title="Погодити" aria-label="Погодити" aria-pressed={state === 'approved'} onClick={() => toggle('approved')}>✓</button>
-      <button type="button" className={state === 'rejected' ? 'on-no' : ''} title="Не погодити" aria-label="Не погодити" aria-pressed={state === 'rejected'} onClick={() => toggle('rejected')}>✕</button>
+      <button type="button" className={state === 'approved' ? 'on-yes' : ''} title={canApprove ? 'Погодити' : 'Погодити (лише суперадміністратор)'} aria-label="Погодити" aria-pressed={state === 'approved'} onClick={() => toggle('approved')}>✓</button>
+      <button type="button" className={state === 'rejected' ? 'on-no' : ''} title={canApprove ? 'Не погодити' : 'Не погодити (лише суперадміністратор)'} aria-label="Не погодити" aria-pressed={state === 'rejected'} onClick={() => toggle('rejected')}>✕</button>
       {err && <small className="red" role="alert" style={{ display: 'block' }}>{err}</small>}
     </span>
   );
