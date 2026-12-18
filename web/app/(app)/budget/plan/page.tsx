@@ -40,7 +40,7 @@ export default async function BudgetPlanPage({ searchParams }: { searchParams: P
         <Link href={`/budget/plan?year=${year + 1}`} className="kf-btn secondary" aria-label="Наступний рік">{year + 1} ›</Link>
       </Top>
       {data.error && <p className="err-note">{translateError(data.error)}</p>}
-      <div className="card">
+      <div className="card rounded-3xl bg-white shadow-card">
       <PlanGrid key={year} year={year} rows={rows} />
       </div>
       <p className="muted">

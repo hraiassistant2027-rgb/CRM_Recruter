@@ -16,7 +16,7 @@ export function Top({ title, sub, children }: { title: ReactNode; sub?: ReactNod
 
 export function Metric({ label, value, note, tone }: { label: string; value: ReactNode; note?: ReactNode; tone?: 'green' | 'amber' | 'red' }) {
   return (
-    <div className="card">
+    <div className="card rounded-3xl bg-white shadow-card">
       <small>{label}</small>
       <div className={`metric ${tone ?? ''}`}>{value}</div>
       <small>{note}</small>
@@ -76,7 +76,7 @@ export function MonthChart({ rows }: { rows: (MonthRow & { label: string })[] })
   return (
     <>
       <svg viewBox="0 0 540 210" width="100%" role="img" aria-label="План та факт">
-        <g stroke="#e1e8f2">
+        <g stroke="var(--color-line)">
           {[30, 70, 110, 150, 190].map((y) => (
             <line key={y} x1="65" y1={y} x2="530" y2={y} />
           ))}
@@ -88,14 +88,14 @@ export function MonthChart({ rows }: { rows: (MonthRow & { label: string })[] })
           return (
             <g key={r.month}>
               <title>{`${r.label}: план ${uah(r.plan)}, факт ${uah(r.fact)}`}</title>
-              <rect x={x} y={190 - p} width={bw} height={p} rx="4" fill="#a9c9ef" />
-              <rect x={x + bw + 7} y={190 - f} width={bw} height={f} rx="4" fill="#174b95" />
-              <text x={x + bw + 3} y="207" textAnchor="middle" fontSize={rows.length > 6 ? 10 : 12} fill="#71829a">{r.label}</text>
+              <rect x={x} y={190 - p} width={bw} height={p} rx="4" fill="var(--color-accent-soft)" />
+              <rect x={x + bw + 7} y={190 - f} width={bw} height={f} rx="4" fill="var(--color-accent)" />
+              <text x={x + bw + 3} y="207" textAnchor="middle" fontSize={rows.length > 6 ? 10 : 12} fill="var(--color-ink-soft)">{r.label}</text>
             </g>
           );
         })}
       </svg>
-      <small>■ План &nbsp; <b style={{ color: '#174b95' }}>■ Факт</b></small>
+      <small><span style={{ color: 'var(--color-accent-soft)' }}>■</span> План &nbsp; <b style={{ color: 'var(--color-accent)' }}>■ Факт</b></small>
     </>
   );
 }
@@ -111,7 +111,7 @@ export function Donut({ parts, total }: { parts: { label: string; value: number;
       acc += n;
       return s;
     });
-  const bg = stops.length ? `conic-gradient(${stops.join(',')})` : '#e7edf6';
+  const bg = stops.length ? `conic-gradient(${stops.join(',')})` : 'var(--color-panel)';
   return (
     <div className="row">
       <div className="donut" style={{ background: bg }}>
@@ -133,12 +133,14 @@ export function Donut({ parts, total }: { parts: { label: string; value: number;
 }
 
 // Мініатюра документа: фото чека або «паперовий» рахунок з реальними даними
-export function DocPreview({ id, mime, title, date, amount, kind }: { id: string; mime: string | null | undefined; title: string; date: string; amount: number; kind: string }) {
+export function DocPreview({ id, mime, title, date, amount, kind, src }: { id: string; mime: string | null | undefined; title: string; date: string; amount?: number; kind: string; src?: string }) {
   return (
     <div className="preview">
       {mime?.startsWith('image/') ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={`/api/budget-file/${id}?inline=1`} alt={title} loading="lazy" />
+        <img src={src ?? `/api/budget-file/${id}?inline=1`} alt={title} loading="lazy" />
+      ) : mime === 'application/pdf' ? (
+        <div className="file-icon">PDF</div>
       ) : (
         <div className="receipt">
           <b>{kind.toUpperCase()}</b>
@@ -146,8 +148,12 @@ export function DocPreview({ id, mime, title, date, amount, kind }: { id: string
           {title}
           <hr />
           {date}
-          <hr />
-          <b>{uah(amount)}</b>
+          {amount != null && (
+            <>
+              <hr />
+              <b>{uah(amount)}</b>
+            </>
+          )}
         </div>
       )}
     </div>
@@ -156,10 +162,14 @@ export function DocPreview({ id, mime, title, date, amount, kind }: { id: string
 
 // Обкладинка фінансового кабінету заходу
 const COVERS = ['#174b95,#6ca9e0', '#24385e,#7165b1', '#176c70,#6db9aa', '#7a3b2e,#d9895d', '#3d2f6b,#8f7cd1'];
-export function Cover({ label, index }: { label: string; index: number }) {
+// photo — фото-обкладинка (object-fit: cover через background-size), текст поверх легкого темного градієнта.
+// Без фото — кольоровий градієнт, як раніше. children — кнопка «Змінити обкладинку».
+export function Cover({ label, index, photo, children }: { label: string; index: number; photo?: string | null; children?: ReactNode }) {
+  const gradient = `linear-gradient(120deg,${COVERS[index % COVERS.length]})`;
   return (
-    <div className="cover" style={{ background: `linear-gradient(120deg,${COVERS[index % COVERS.length]})` }}>
-      {label}
+    <div className={`cover${photo ? ' photo' : ''}`} style={{ background: photo ? `center / cover no-repeat url("${photo}"), ${gradient}` : gradient }}>
+      <span>{label}</span>
+      {children}
     </div>
   );
 }

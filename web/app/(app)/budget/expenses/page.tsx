@@ -61,7 +61,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
         <Metric label="Заплановано" value={uah(planned)} />
         <Metric label="Записів" value={expenses.length} />
       </div>
-      <div className="card">
+      <div className="card rounded-3xl bg-white shadow-card">
         <Register initialQuery={one(sp, 'q')} initialCategory={one(sp, 'category')} initialStatus={isStatus(status) ? status : ''} />
       </div>
     </ExpenseHub>

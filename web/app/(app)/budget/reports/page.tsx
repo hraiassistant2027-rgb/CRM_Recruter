@@ -44,7 +44,7 @@ export default async function BudgetReportsPage() {
   type Arch = { id: string; title: string; kind: string; params: Record<string, unknown>; version: number; created_at: string };
   const archHref = (a: Arch) => {
     const p = a.params as { from?: string; to?: string; s?: string[]; project?: string };
-    return viewHref(a.title, p.from ?? from, p.to ?? to, p.s ?? [], p.project ? { project: p.project } : undefined);
+    return viewHref(a.title, p.from ?? from, p.to ?? to, p.s ?? [], { ...(p.project ? { project: p.project } : {}), archive: a.id });
   };
 
   return (
@@ -60,11 +60,11 @@ export default async function BudgetReportsPage() {
         <Metric label="Документи" value={`${(docs.share * 100).toFixed(1).replace('.', ',')}%`} note={`${uah(docs.withDoc)} з ${uah(docs.total)}`} />
       </div>
       <div className="two">
-        <div className="card">
+        <div className="card rounded-3xl bg-white shadow-card">
           <h2>Аналітичний огляд</h2>
           <MonthChart rows={rows} />
         </div>
-        <div className="card">
+        <div className="card rounded-3xl bg-white shadow-card">
           <h2>Бібліотека шаблонів</h2>
           {templates.map(([n, href]) => (
             <p key={n}><Link className="kf-btn secondary" href={href}>{n}</Link></p>
@@ -74,7 +74,7 @@ export default async function BudgetReportsPage() {
       <h2>Готові звіти</h2>
       <div className="grid">
         {READY.map(([n, s]) => (
-          <div key={n} className="card">
+          <div key={n} className="card rounded-3xl bg-white shadow-card">
             <div className="mark">▤</div>
             <h3 style={{ marginTop: 14 }}>{n}</h3>
             <p>
@@ -89,7 +89,7 @@ export default async function BudgetReportsPage() {
           </div>
         ))}
       </div>
-      <div className="card">
+      <div className="card rounded-3xl bg-white shadow-card">
         <h2>Архів звітів</h2>
         <Table head={['Назва', 'Версія', 'Дата', '']} empty="Архів порожній. Відкрийте звіт і натисніть «Зберегти в архів».">
           {((archive.data ?? []) as Arch[]).map((a) => (

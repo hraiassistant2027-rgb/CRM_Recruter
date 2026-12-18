@@ -14,7 +14,7 @@ import { kyivToDate } from '@/lib/time';
 import { addDays, kyivToday } from '@/lib/vacancy-report';
 import { MATERIAL_MAX_BYTES, materialMime, storageName } from '@/lib/learning';
 import { money } from '@/lib/ad-costs';
-import { BUDGET_STATUSES, nextDate, PERIOD_LABELS, type RecurringPeriod } from '@/lib/budget';
+import { BUDGET_STATUSES, DOC_TYPES, nextDate, parseAmount, PERIOD_LABELS, type RecurringPeriod } from '@/lib/budget';
 import type { FormState } from '@/lib/form-state';
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Вкажіть дату');
@@ -61,7 +61,7 @@ const expenseSchema = z.object({
   vacancy_id: optId,
   project_id: optId,
   estimate_item_id: optId,
-  funding_source: z.preprocess((v) => v || 'direct', z.enum(['direct', 'received'])),
+  funding_source: z.preprocess((v) => v || 'direct', z.enum(['direct', 'received', 'personal'])),
   comment: optText(1000),
 });
 
@@ -478,6 +478,7 @@ const reportSchema = z.object({
   title: z.string().trim().min(2, 'Вкажіть назву звіту').max(200),
   kind: z.string().trim().max(40),
   params: z.string().max(4000),
+  snapshot: z.preprocess(blank, z.string().max(2_000_000)).transform((v) => v || null),
 });
 
 export async function archiveReport(_prev: FormState, form: FormData): Promise<FormState> {
@@ -485,6 +486,7 @@ export async function archiveReport(_prev: FormState, form: FormData): Promise<F
   const parsed = reportSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: firstIssue(parsed.error) };
   let params: Record<string, unknown>;
+  const snapshot = parsed.data.snapshot ? sanitizeSnapshot(parsed.data.snapshot) : null;
   try {
     params = JSON.parse(parsed.data.params);
   } catch {
@@ -493,10 +495,34 @@ export async function archiveReport(_prev: FormState, form: FormData): Promise<F
   const supabase = await createClient();
   const { count } = await supabase.from('budget_reports').select('id', { count: 'exact', head: true }).eq('title', parsed.data.title);
   const version = (count ?? 0) + 1;
-  const { error } = await supabase.from('budget_reports').insert({ title: parsed.data.title, kind: parsed.data.kind || 'custom', params, version });
+  const { error } = await supabase.from('budget_reports').insert({ title: parsed.data.title, kind: parsed.data.kind || 'custom', params, version, snapshot });
   if (error) return { error: dbError(error) };
   refresh();
   return { ok: `Збережено в архів · версія ${version}` };
+}
+
+// Знімок звіту: лише дозволені теги й атрибути (таблиці, текст, діаграми), без скриптів і подій
+const SNAP_TAGS = new Set(['div', 'span', 'section', 'header', 'footer', 'h1', 'h2', 'h3', 'h4', 'p', 'b', 'i', 'strong', 'em', 'small', 'br', 'hr', 'ul', 'ol', 'li', 'table', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td', 'img', 'svg', 'g', 'rect', 'text', 'line', 'path', 'circle']);
+const SNAP_ATTRS = new Set(['class', 'id', 'style', 'colspan', 'rowspan', 'alt', 'src', 'x', 'y', 'x1', 'x2', 'y1', 'y2', 'cx', 'cy', 'r', 'rx', 'd', 'width', 'height', 'fill', 'stroke', 'stroke-width', 'viewbox', 'text-anchor', 'font-size', 'font-weight', 'preserveaspectratio']);
+function sanitizeSnapshot(html: string): string {
+  return html
+    .replace(/<(script|style|iframe|object|embed|template|noscript|textarea)\b[\s\S]*?<\/\1\s*>/gi, '')
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<\/?([a-zA-Z][a-zA-Z0-9]*)\b([^>]*)>/g, (all, tag: string, rest: string) => {
+      const t = tag.toLowerCase();
+      if (!SNAP_TAGS.has(t)) return '';
+      if (all.startsWith('</')) return `</${t}>`;
+      const attrs: string[] = [];
+      for (const m of rest.matchAll(/([a-zA-Z][a-zA-Z0-9:-]*)\s*=\s*("[^"]*"|'[^']*')/g)) {
+        const name = m[1].toLowerCase();
+        const value = m[2].slice(1, -1);
+        if (!SNAP_ATTRS.has(name)) continue;
+        if (name === 'style' && /url\s*\(|expression|javascript:|@import/i.test(value)) continue;
+        if (name === 'src' && !/^\/api\/budget-(file|doc)\/[0-9a-f-]{36}(\?inline=1)?$/i.test(value)) continue;
+        attrs.push(`${name}="${value.replace(/"/g, '&quot;')}"`);
+      }
+      return `<${t}${attrs.length ? ' ' + attrs.join(' ') : ''}${/\/\s*$/.test(rest) ? ' /' : ''}>`;
+    });
 }
 
 export async function deleteReport(id: string): Promise<FormState> {
@@ -508,4 +534,224 @@ export async function deleteReport(id: string): Promise<FormState> {
   if (!data?.length) return DENIED;
   refresh();
   return { ok: 'Звіт прибрано з архіву' };
+}
+
+
+// ---------------------------------------------------------------------
+// Обкладинка картки івенту (фото в шапці). Не документ заходу.
+// ---------------------------------------------------------------------
+const COVER_MIME: Record<string, string> = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
+
+export async function uploadCover(form: FormData): Promise<FormState> {
+  if (!(await guard())) return DENIED;
+  const id = uuidSchema.safeParse(form.get('id'));
+  const file = form.get('file');
+  if (!id.success || !(file instanceof File) || !file.size) return { error: 'Оберіть фото' };
+  const mime = COVER_MIME[file.name.toLowerCase().split('.').pop() ?? ''];
+  if (!mime || (file.type && file.type !== mime && !(mime === 'image/jpeg' && file.type === 'image/jpg'))) return { error: 'Обкладинка — фото JPG, JPEG, PNG або WEBP' };
+  if (file.size > 10 * 1024 * 1024) return { error: 'Фото більше за 10 МБ' };
+  const supabase = await createClient();
+  const { data: cur } = await supabase.from('growth_projects').select('cover_path').eq('id', id.data).maybeSingle<{ cover_path: string | null }>();
+  if (!cur) return { error: 'Захід не знайдено' };
+  const path = `covers/${id.data}/${crypto.randomUUID()}-${storageName(file.name)}`;
+  const admin = createAdminClient();
+  const { error: upErr } = await admin.storage.from('budget').upload(path, Buffer.from(await file.arrayBuffer()), { contentType: mime, upsert: false });
+  if (upErr) {
+    console.error('budget cover upload', upErr.message);
+    return { error: 'Не вдалося зберегти фото. Спробуйте ще раз.' };
+  }
+  const { data, error } = await supabase.from('growth_projects').update({ cover_path: path, cover_mime: mime }).eq('id', id.data).select('id');
+  if (error || !data?.length) {
+    await admin.storage.from('budget').remove([path]);
+    return { error: error ? dbError(error) : DENIED.error };
+  }
+  if (cur.cover_path) await admin.storage.from('budget').remove([cur.cover_path]);
+  refresh();
+  return { ok: 'Обкладинку збережено' };
+}
+
+export async function removeCover(id: string): Promise<FormState> {
+  if (!(await guard())) return DENIED;
+  if (!uuidSchema.safeParse(id).success) return { error: 'Невірні дані' };
+  const supabase = await createClient();
+  const { data: cur } = await supabase.from('growth_projects').select('cover_path').eq('id', id).maybeSingle<{ cover_path: string | null }>();
+  if (!cur) return { error: 'Захід не знайдено' };
+  const { error } = await supabase.from('growth_projects').update({ cover_path: null, cover_mime: null }).eq('id', id);
+  if (error) return { error: dbError(error) };
+  if (cur.cover_path) await createAdminClient().storage.from('budget').remove([cur.cover_path]);
+  refresh();
+  return { ok: 'Обкладинку видалено' };
+}
+
+// ---------------------------------------------------------------------
+// Кошторис: погодження кінцевої статті (✓ / ✕; повторне натискання — назад в «Очікує»)
+// ---------------------------------------------------------------------
+export async function setItemApproval(id: string, value: 'approved' | 'rejected'): Promise<FormState> {
+  const session = await guard();
+  if (!session) return DENIED;
+  if (!can(session.permissions, 'budget.approve')) return { error: 'Погоджувати статті може лише керівник з правом погодження' };
+  if (!uuidSchema.safeParse(id).success || (value !== 'approved' && value !== 'rejected')) return { error: 'Невірні дані' };
+  const supabase = await createClient();
+  const { data: cur } = await supabase.from('budget_estimate_items').select('approval').eq('id', id).maybeSingle<{ approval: string }>();
+  if (!cur) return { error: 'Статтю не знайдено' };
+  const next = cur.approval === value ? 'pending' : value;
+  const { error } = await supabase.from('budget_estimate_items').update({ approval: next }).eq('id', id);
+  if (error) return { error: dbError(error) };
+  refresh();
+  return { ok: next === 'approved' ? 'Погоджено' : next === 'rejected' ? 'Не погоджено' : 'Очікує погодження' };
+}
+
+// ---------------------------------------------------------------------
+// Кошторис: «Факт» прямо в таблиці. Факт = сума оплачених витрат статті, тож змінюємо витрату:
+//  немає витрати — створюємо (запитавши дату, джерело, статтю бюджету); одна — виправляємо її;
+//  кілька — питаємо, яку виправити або додати нову. 0 витрат не видаляє — лише підказує, що скасувати.
+// ---------------------------------------------------------------------
+export type FactExpense = { id: string; title: string; amount: number; date: string };
+export type FactResult =
+  | { ok: string }
+  | { error: string }
+  | { need: 'fields'; amount: number }
+  | { need: 'choose'; amount: number; fact: number; expenses: FactExpense[] }
+  | { need: 'zero'; expenses: FactExpense[] };
+
+const factFields = z.object({
+  expense_date: date,
+  funding_source: z.enum(['direct', 'received', 'personal']),
+  category_id: uuidSchema,
+  title: z.preprocess(blank, z.string().trim().max(300)),
+});
+
+export async function setItemFact(input: {
+  itemId: string;
+  value: string;
+  target?: string; // id витрати, яку виправити, або 'new'
+  fields?: { expense_date: string; funding_source: string; category_id: string; title?: string };
+}): Promise<FactResult> {
+  if (!(await guard())) return DENIED;
+  if (!uuidSchema.safeParse(input.itemId).success) return { error: 'Невірні дані' };
+  const total = parseAmount(String(input.value ?? ''));
+  if (total == null) return { error: 'Сума — лише цифри, до двох знаків після коми, не менше 0' };
+  const supabase = await createClient();
+  const { data: item } = await supabase.from('budget_estimate_items').select('id, project_id, title').eq('id', input.itemId).maybeSingle<{ id: string; project_id: string; title: string }>();
+  if (!item) return { error: 'Статтю не знайдено' };
+  const { count: kids } = await supabase.from('budget_estimate_items').select('id', { count: 'exact', head: true }).eq('parent_id', item.id);
+  if (kids) return { error: 'Факт статті з підпунктами рахується з підпунктів' };
+  const { data: rows } = await supabase
+    .from('budget_expenses')
+    .select('id, title, amount, expense_date')
+    .eq('estimate_item_id', item.id)
+    .eq('status', 'paid')
+    .order('expense_date');
+  const paid = ((rows ?? []) as { id: string; title: string; amount: number; expense_date: string }[]).map((e) => ({ id: e.id, title: e.title, amount: Number(e.amount), date: e.expense_date }));
+  const fact = round(paid.reduce((a, e) => a + e.amount, 0));
+  if (round(total) === fact) return { ok: 'Без змін' };
+  if (total === 0) return paid.length ? { need: 'zero', expenses: paid } : { ok: 'Без змін' };
+
+  const target = input.target ?? (paid.length === 0 ? 'new' : paid.length === 1 ? paid[0].id : '');
+  if (!target) return { need: 'choose', amount: total, fact, expenses: paid };
+
+  if (target === 'new') {
+    const add = round(total - fact);
+    if (add <= 0) return { error: `Нова витрата має бути більшою за нуль: факт уже ${money(fact)} грн` };
+    if (!input.fields) return { need: 'fields', amount: add };
+    const f = factFields.safeParse(input.fields);
+    if (!f.success) return { error: firstIssue(f.error) };
+    const title = f.data.title.length >= 2 ? f.data.title : item.title.length >= 2 ? item.title : `Стаття ${item.title}`;
+    const { error } = await supabase.from('budget_expenses').insert({
+      category_id: f.data.category_id,
+      title,
+      amount: add,
+      expense_date: f.data.expense_date,
+      status: 'paid',
+      funding_source: f.data.funding_source,
+      estimate_item_id: item.id,
+    });
+    if (error) return { error: dbError(error) };
+    refresh(`/growth-projects/${item.project_id}`);
+    return { ok: `Додано витрату ${money(add)} грн` };
+  }
+
+  const exp = paid.find((e) => e.id === target);
+  if (!exp) return { error: 'Витрату не знайдено' };
+  const others = round(fact - exp.amount);
+  const next = round(total - others);
+  if (next <= 0) return { error: `Інші витрати статті вже ${money(others)} грн — сума цієї витрати має бути більшою за нуль` };
+  const { data, error } = await supabase.from('budget_expenses').update({ amount: next }).eq('id', exp.id).select('id');
+  if (error) return { error: dbError(error) };
+  if (!data?.length) return DENIED;
+  refresh(`/growth-projects/${item.project_id}`);
+  return { ok: `Витрату «${exp.title}» виправлено: ${money(next)} грн` };
+}
+
+// Особисті кошти співробітника: позначка «Компенсовано з отриманих коштів» (дата) або зняти її
+export async function setCompensated(id: string, on: boolean): Promise<FormState> {
+  if (!(await guard())) return DENIED;
+  if (!uuidSchema.safeParse(id).success) return { error: 'Невірні дані' };
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('budget_expenses')
+    .update({ compensated_at: on ? kyivToday() : null })
+    .eq('id', id)
+    .eq('funding_source', 'personal')
+    .select('id');
+  if (error) return { error: dbError(error) };
+  if (!data?.length) return { error: 'Витрату з особистих коштів не знайдено' };
+  refresh();
+  return { ok: on ? 'Позначено: компенсовано співробітнику' : 'Компенсацію знято' };
+}
+
+// ---------------------------------------------------------------------
+// Документи бюджету: завантажити (з прив'язкою до заходу, статті, витрати), змінити дані, видалити
+// ---------------------------------------------------------------------
+const documentSchema = z.object({
+  id: z.union([uuidSchema, z.literal('')]).optional(),
+  title: z.string().trim().min(1, 'Вкажіть назву документа').max(300),
+  doc_type: z.enum(DOC_TYPES as [string, ...string[]]),
+  doc_date: z.preprocess(blank, z.union([date, z.literal('')])).transform((v) => v || null),
+  project_id: optId,
+  estimate_item_id: optId,
+  expense_id: optId,
+  comment: optText(1000),
+});
+
+export async function saveDocument(_prev: FormState, form: FormData): Promise<FormState> {
+  if (!(await guard())) return DENIED;
+  const parsed = documentSchema.safeParse(Object.fromEntries([...form.entries()].filter(([, v]) => typeof v === 'string')));
+  if (!parsed.success) return { error: firstIssue(parsed.error) };
+  const { id, ...v } = parsed.data;
+  const supabase = await createClient();
+  const projectPath = v.project_id ? `/growth-projects/${v.project_id}` : undefined;
+  if (id) {
+    const { data, error } = await supabase.from('budget_documents').update(v).eq('id', id).select('id');
+    if (error) return { error: dbError(error) };
+    if (!data?.length) return DENIED;
+    refresh(projectPath);
+    return { ok: 'Документ збережено' };
+  }
+  const file = form.get('file');
+  if (!(file instanceof File) || !file.size) return { error: 'Оберіть файл документа' };
+  const up = await uploadFile(file, `docs/${v.project_id ?? 'general'}`);
+  if ('error' in up) return { error: up.error };
+  const { error } = await supabase.from('budget_documents').insert({ ...v, ...up.file });
+  if (error) {
+    await createAdminClient().storage.from('budget').remove([up.file.file_path]);
+    return { error: dbError(error) };
+  }
+  refresh(projectPath);
+  return { ok: 'Документ додано' };
+}
+
+export async function deleteDocument(id: string): Promise<FormState> {
+  if (!(await guard())) return DENIED;
+  if (!uuidSchema.safeParse(id).success) return { error: 'Невірні дані' };
+  const supabase = await createClient();
+  const { data, error } = await supabase.from('budget_documents').delete().eq('id', id).select('file_path');
+  if (error) return { error: dbError(error) };
+  if (!data?.length) return DENIED;
+  const path = (data[0] as { file_path: string }).file_path;
+  // Той самий файл може ще лишатися в картці витрати лише якщо його не прибрав тригер — перевіряємо
+  const { count } = await supabase.from('budget_expenses').select('id', { count: 'exact', head: true }).eq('file_path', path);
+  if (!count) await createAdminClient().storage.from('budget').remove([path]);
+  refresh();
+  return { ok: 'Документ видалено' };
 }

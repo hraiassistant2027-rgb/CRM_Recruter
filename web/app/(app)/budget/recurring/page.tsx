@@ -49,7 +49,7 @@ export default async function RecurringPage() {
         <Metric label="Річний прогноз" value={uah(monthly * 12)} />
         <Metric label="Оплатити за 7 днів" value={soon.length} tone={soon.some((r) => r.next_date < today) ? 'red' : soon.length ? 'amber' : undefined} note={soon.map((r) => r.name).join(', ')} />
       </div>
-      {!items.length && <div className="card">Регулярних платежів ще немає. Додайте першу підписку кнопкою «+ Сервіс».</div>}
+      {!items.length && <div className="card rounded-3xl bg-white shadow-card">Регулярних платежів ще немає. Додайте першу підписку кнопкою «+ Сервіс».</div>}
       {groups.map(({ c, list }) => (
         <section key={c.id}>
           <h2>{c.name}</h2>
@@ -58,7 +58,7 @@ export default async function RecurringPage() {
               const late = r.is_active && r.next_date < today;
               const hist = history.filter((h) => h.recurring_id === r.id);
               return (
-                <div key={r.id} className="card tile">
+                <div key={r.id} className="card rounded-3xl bg-white shadow-card tile">
                   <div className="row">
                     <div className="mark">{mark(r.name)}</div>
                     <div>

@@ -1,7 +1,7 @@
 'use client';
 // Інтерактив сторінок бюджету у вигляді макета «KAN Finance»: діалоги, форми, фільтри реєстру
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import {
   createContext,
   useActionState,
@@ -15,6 +15,7 @@ import {
 } from 'react';
 import { useFormStatus } from 'react-dom';
 import {
+  parseAmount,
   PERIOD_LABELS,
   SOURCE_LABELS,
   STATUS_LABELS,
@@ -41,6 +42,7 @@ import {
   saveExpense,
   saveFunding,
   saveRecurring,
+  setCompensated,
 } from './actions';
 import { REPORT_SECTIONS } from './reports/shared';
 
@@ -70,11 +72,18 @@ const NAV: [string, string, string][] = [
 export function KfNav() {
   const path = usePathname();
   const active = (href: string) => (href === '/budget' ? path === href : path === href || path.startsWith(`${href}/`)) || (href === '/budget/settings' && path === '/budget/plan');
+  const nav = useRef<HTMLElement>(null);
+  // На вузькому екрані меню гортається вбік — показуємо активну вкладку
+  useEffect(() => {
+    const a = nav.current?.querySelector<HTMLElement>('[aria-current="page"]');
+    const n = nav.current;
+    if (a && n && n.scrollWidth > n.clientWidth) n.scrollLeft = a.offsetLeft - (n.clientWidth - a.offsetWidth) / 2;
+  }, [path]);
   return (
-    <nav className="kf-nav" aria-label="Розділи бюджету">
-      {NAV.map(([href, icon, label]) => (
-        <Link key={href} href={href} className={active(href) ? 'active' : ''} aria-current={active(href) ? 'page' : undefined}>
-          <i aria-hidden>{icon}</i> {label}
+    <nav ref={nav} className="kf-tabs rounded-2xl bg-white shadow-card" aria-label="Розділи бюджету">
+      {NAV.map(([href, , label]) => (
+        <Link key={href} href={href} className={active(href) ? 'bg-accent text-on-accent' : ''} aria-current={active(href) ? 'page' : undefined}>
+          {label}
         </Link>
       ))}
     </nav>
@@ -84,10 +93,13 @@ export function KfNav() {
 // ---------------------------------------------------------------------
 // Діалог (як <dialog id="modal"> макета). Вміст створюється лише при відкритті.
 // ---------------------------------------------------------------------
+// Класи кнопки: основна кнопка бере акцент теми CRM (bg-accent — його підхоплюють і теми «Неоморфізм» / «Графіт»)
+export const btn = (cls: string) => `kf-btn ${cls}${/\bprimary\b/.test(cls) ? ' bg-accent text-on-accent' : ''}`;
+
 const DlgCtx = createContext<{ close: () => void }>({ close: () => {} });
 export const useDlg = () => useContext(DlgCtx);
 
-function Modal({ title, onClose, children }: { title: ReactNode; onClose: () => void; children: ReactNode }) {
+export function Modal({ title, onClose, children }: { title: ReactNode; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const d = ref.current;
@@ -95,7 +107,7 @@ function Modal({ title, onClose, children }: { title: ReactNode; onClose: () => 
   }, []);
   const close = () => ref.current?.close();
   return (
-    <dialog ref={ref} className="kf-dialog" onClose={onClose} onClick={(e) => e.target === ref.current && close()}>
+    <dialog ref={ref} className="kf-dialog bg-white" onClose={onClose} onClick={(e) => e.target === ref.current && close()}>
       <div className="spread">
         <h2>{title}</h2>
         <button type="button" className="kf-btn secondary" onClick={close} aria-label="Закрити">✕</button>
@@ -109,29 +121,29 @@ export function Dlg({ label, title, cls = 'secondary', children, hint }: { label
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" className={`kf-btn ${cls}`} onClick={() => setOpen(true)} title={hint}>{label}</button>
+      <button type="button" className={btn(cls)} onClick={() => setOpen(true)} title={hint}>{label}</button>
       {open && <Modal title={title} onClose={() => setOpen(false)}>{children}</Modal>}
     </>
   );
 }
 
-function Submit({ children, cls = 'primary', onClick }: { children: ReactNode; cls?: string; onClick?: () => void }) {
+export function Submit({ children, cls = 'primary', onClick }: { children: ReactNode; cls?: string; onClick?: () => void }) {
   const { pending } = useFormStatus();
   return (
-    <button type="submit" className={`kf-btn ${cls}`} disabled={pending} onClick={onClick}>
+    <button type="submit" className={btn(cls)} disabled={pending} onClick={onClick}>
       {pending ? 'Зачекайте…' : children}
     </button>
   );
 }
 
-function Msg({ state }: { state: FormState }) {
+export function Msg({ state }: { state: FormState }) {
   if (state.error) return <p className="err-note" role="alert">{state.error}</p>;
   if (state.ok) return <p className="ok-note" role="status">{state.ok}</p>;
   return null;
 }
 
 // Закрити діалог після успішного збереження
-function useCloseOnOk(state: FormState, keepOpen = false) {
+export function useCloseOnOk(state: FormState, keepOpen = false) {
   const { close } = useDlg();
   useEffect(() => {
     if (state.ok && !keepOpen) {
@@ -215,6 +227,7 @@ export function ExpenseForm({ expense, options, today, canApprove, preset }: { e
           <select name="funding_source" defaultValue={expense?.funding_source ?? 'direct'}>
             <option value="direct">Пряма оплата</option>
             <option value="received">Отримані кошти</option>
+            <option value="personal">Особисті кошти співробітника</option>
           </select>
         </label>
         <label className="f">
@@ -289,6 +302,7 @@ type Hub = {
   open: (id: string) => void;
 };
 const HubCtx = createContext<Hub | null>(null);
+export const useHub = () => useContext(HubCtx);
 
 export function ExpenseHub({ expenses, options, names, canApprove, today, initial, children }: Omit<Hub, 'open'> & { initial?: string; children: ReactNode }) {
   const [id, setId] = useState<string | null>(initial && expenses.some((e) => e.id === initial) ? initial : null);
@@ -306,11 +320,12 @@ export function ExpenseHub({ expenses, options, names, canApprove, today, initia
   );
 }
 
-export function OpenExpense({ id, label = 'Відкрити' }: { id: string; label?: string }) {
+export function OpenExpense({ id, label = 'Відкрити', small }: { id: string; label?: string; small?: boolean }) {
   const hub = useContext(HubCtx);
-  if (!hub) return <Link className="kf-btn secondary" href={`/budget/expenses?open=${id}`}>{label}</Link>;
+  const cls = `kf-btn secondary${small ? ' small' : ''}`;
+  if (!hub) return <Link className={cls} href={`/budget/expenses?open=${id}`}>{label}</Link>;
   return (
-    <button type="button" className="kf-btn secondary" onClick={() => hub.open(id)}>{label}</button>
+    <button type="button" className={cls} onClick={() => hub.open(id)}>{label}</button>
   );
 }
 
@@ -341,8 +356,8 @@ function ExpenseCard({ expense: e, hub }: { expense: BudgetExpense; hub: Hub }) 
     return (
       <>
         <div className="grid">
-          <div className="card"><small>Сума</small><div className="metric">{uah(e.amount)}</div></div>
-          <div className="card"><small>Статус</small><div className="metric">Оплачено</div></div>
+          <div className="card rounded-3xl bg-white shadow-card"><small>Сума</small><div className="metric">{uah(e.amount)}</div></div>
+          <div className="card rounded-3xl bg-white shadow-card"><small>Статус</small><div className="metric">Оплачено</div></div>
         </div>
         <p>Дата: {e.expense_date} · {where}</p>
         <p className="notice">Рахунок за рекламу вакансій з розділу «Витрати на пошук». Змінюється там.</p>
@@ -370,7 +385,7 @@ function ExpenseCard({ expense: e, hub }: { expense: BudgetExpense; hub: Hub }) 
       <>
         <p><button type="button" className="kf-btn secondary small" onClick={() => setMode('view')}>← Назад</button></p>
         {rows.map(([d, t], i) => (
-          <div key={i} className="card" style={{ marginBottom: 8 }}>◷ {d ? `${d} · ` : ''}{t}</div>
+          <div key={i} className="card rounded-3xl bg-white shadow-card" style={{ marginBottom: 8 }}>◷ {d ? `${d} · ` : ''}{t}</div>
         ))}
       </>
     );
@@ -417,12 +432,22 @@ function ExpenseCard({ expense: e, hub }: { expense: BudgetExpense; hub: Hub }) 
   return (
     <>
       <div className="grid">
-        <div className="card"><small>Сума</small><div className="metric">{uah(e.amount)}</div>{e.approved_amount != null && e.approved_amount !== e.amount && <small>погоджено {uah(e.approved_amount)}</small>}</div>
-        <div className="card"><small>Статус</small><div className="metric" style={{ fontSize: 20 }}>{STATUS_LABELS[e.status]}</div></div>
+        <div className="card rounded-3xl bg-white shadow-card"><small>Сума</small><div className="metric">{uah(e.amount)}</div>{e.approved_amount != null && e.approved_amount !== e.amount && <small>погоджено {uah(e.approved_amount)}</small>}</div>
+        <div className="card rounded-3xl bg-white shadow-card"><small>Статус</small><div className="metric" style={{ fontSize: 20 }}>{STATUS_LABELS[e.status]}</div></div>
       </div>
       <p>Дата: {e.expense_date} · {where}{e.number ? ` · № ${e.number}` : ''}</p>
       {e.comment && <p className="muted">{e.comment}</p>}
-      <div className="card">
+      {e.funding_source === 'personal' && (
+        <div className="info-box" style={{ marginBottom: 12 }}>
+          <b>Особисті кошти співробітника</b> · {e.compensated_at ? `компенсовано з отриманих коштів ${e.compensated_at}` : 'очікує компенсації'}
+          <p className="row" style={{ margin: '8px 0 0' }}>
+            <button type="button" disabled={busy} className="kf-btn secondary small" onClick={() => start(async () => setMsg(await setCompensated(e.id, !e.compensated_at)))}>
+              {e.compensated_at ? 'Зняти позначку компенсації' : 'Компенсовано з отриманих коштів'}
+            </button>
+          </p>
+        </div>
+      )}
+      <div className="card rounded-3xl bg-white shadow-card">
         <h3>Погодження</h3>
         {decisionTag}
         <p>{e.approval_note ? `Коментар керівника: ${e.approval_note}` : 'Підтвердження та коментар керівника'}{e.approved_by ? ` · ${n(e.approved_by)}` : ''}</p>
@@ -554,9 +579,21 @@ function StatusTagC({ status }: { status: BudgetStatus }) {
 // ---------------------------------------------------------------------
 // Фінансування: надходження, повернення, перерозподіл, компенсація, транш
 // ---------------------------------------------------------------------
-export function FundingForm({ kind, projects, items, projectId, today }: { kind: FundingKind; projects: Opt[]; items?: Opt[]; projectId?: string; today: string }) {
+export type ItemMoney = { plan: number; received: number; spent: number; balance: number };
+export function FundingForm({ kind, projects, items, projectId, today, info }: { kind: FundingKind; projects: Opt[]; items?: Opt[]; projectId?: string; today: string; info?: Record<string, ItemMoney> }) {
   const [state, action] = useActionState<FormState, FormData>(saveFunding, {});
   useCloseOnOk(state);
+  const router = useRouter();
+  const [item, setItem] = useState('');
+  const [sum, setSum] = useState('');
+  const sent = useRef('');
+  // Після траншу — розгорнути його напрям у таблиці фінансування
+  useEffect(() => {
+    if (state.ok && projectId && sent.current) router.replace(`/budget/events/${projectId}?tab=funding&open=${sent.current}`, { scroll: false });
+  }, [state, projectId, router]);
+  const cur = info?.[item || 'none'];
+  const amount = parseAmount(sum) ?? 0;
+  const sign = kind === 'refund' ? -1 : 1;
   const dirs = (
     <>
       {projects.map((p) => (
@@ -566,7 +603,7 @@ export function FundingForm({ kind, projects, items, projectId, today }: { kind:
     </>
   );
   return (
-    <form action={action}>
+    <form action={action} onSubmit={() => (sent.current = item || 'none')}>
       <input type="hidden" name="kind" value={kind} />
       {projectId ? (
         <input type="hidden" name="project_id" value={projectId} />
@@ -585,7 +622,7 @@ export function FundingForm({ kind, projects, items, projectId, today }: { kind:
       {items && items.length > 0 && kind !== 'transfer' && (
         <label className="f">
           Стаття кошторису (цільове фінансування)
-          <select name="estimate_item_id" defaultValue="">
+          <select name="estimate_item_id" value={item} onChange={(e) => setItem(e.target.value)}>
             <option value="">— без статті —</option>
             {items.map((i) => (
               <option key={i.id} value={i.id}>{i.name}</option>
@@ -596,7 +633,7 @@ export function FundingForm({ kind, projects, items, projectId, today }: { kind:
       <div className="form-grid">
         <label className="f">
           Сума
-          <input name="amount" inputMode="decimal" required placeholder="0" />
+          <input name="amount" inputMode="decimal" required placeholder="0" value={sum} onChange={(e) => setSum(e.target.value)} />
         </label>
         <label className="f">
           Дата
@@ -611,8 +648,24 @@ export function FundingForm({ kind, projects, items, projectId, today }: { kind:
         Коментар
         <input name="comment" maxLength={1000} />
       </label>
+      {info && kind !== 'transfer' && (
+        <div className="info-box" style={{ marginBottom: 12 }}>
+          <b>Поточний стан напряму</b>
+          <br />План: {uah(cur?.plan ?? 0)} · Отримано: {uah(cur?.received ?? 0)} · Використано: {uah(cur?.spent ?? 0)}
+          <br />{(cur?.balance ?? 0) < 0 ? <span className="red">Нестача: {uah(-(cur?.balance ?? 0))}</span> : <>Залишок: {uah(cur?.balance ?? 0)}</>}
+          {amount > 0 && (() => {
+            const after = (cur?.balance ?? 0) + sign * amount;
+            return (
+              <>
+                <br />
+                <b>Після запису:</b> отримано {uah((cur?.received ?? 0) + sign * amount)} · {after < 0 ? <span className="red">нестача {uah(-after)}</span> : <>залишок {uah(after)}</>}
+              </>
+            );
+          })()}
+        </div>
+      )}
       <Msg state={state} />
-      <p><Submit>Записати</Submit></p>
+      {!state.ok && <p><Submit>Записати</Submit></p>}
     </form>
   );
 }
@@ -823,7 +876,7 @@ export function EstimateForm({ projectId, parents, item }: { projectId: string; 
           <input name="unit_price" inputMode="decimal" value={price} onChange={(e) => setPrice(num(e.target.value))} />
         </label>
         <label className="f">
-          План / погоджено
+          План
           {auto != null ? <input value={uah(auto)} readOnly /> : <input name="planned" inputMode="decimal" defaultValue={item ? String(item.planned) : ''} placeholder="0" />}
         </label>
       </div>
@@ -955,7 +1008,7 @@ export function Constructor({ from, to, title = 'Фінансовий звіт H
           <input type="checkbox" name="s" value={k} defaultChecked={!picked || picked.includes(k)} /> {l}
         </label>
       ))}
-      <p><button type="submit" className="kf-btn primary">Попередній перегляд</button></p>
+      <p><button type="submit" className="kf-btn primary bg-accent text-on-accent">Попередній перегляд</button></p>
     </form>
   );
 }
@@ -964,6 +1017,7 @@ export function Constructor({ from, to, title = 'Фінансовий звіт H
 export function PaperActions({ word, archive }: { word?: boolean; archive?: { title: string; kind: string; params: string } }) {
   const [state, action] = useActionState<FormState, FormData>(archiveReport, {});
   const paper = () => document.getElementById('printpaper')?.outerHTML ?? '';
+  const snap = useRef<HTMLInputElement>(null);
   const css = '<style>body{font:14px Arial;padding:30px;color:#172b48}table{width:100%;border-collapse:collapse}td,th{padding:8px;border-bottom:1px solid #ddd;text-align:left}th{background:#edf3fb}.paper-head{background:#174b95;color:#fff;padding:20px}.paper-head h2{color:#fff}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}</style>';
   useEffect(() => {
     if (word) {
@@ -975,7 +1029,7 @@ export function PaperActions({ word, archive }: { word?: boolean; archive?: { ti
     <div className="row no-print" style={{ margin: '0 0 16px' }}>
       <button
         type="button"
-        className="kf-btn primary"
+        className="kf-btn primary bg-accent text-on-accent"
         onClick={() => {
           const w = window.open('', '_blank');
           if (!w) return window.print();
@@ -1007,7 +1061,8 @@ export function PaperActions({ word, archive }: { word?: boolean; archive?: { ti
           <input type="hidden" name="title" value={archive.title} />
           <input type="hidden" name="kind" value={archive.kind} />
           <input type="hidden" name="params" value={archive.params} />
-          <Submit cls="secondary">Зберегти в архів</Submit>
+          <input type="hidden" name="snapshot" ref={snap} />
+          <Submit cls="secondary" onClick={() => snap.current && (snap.current.value = paper())}>Зберегти в архів</Submit>
           {state.ok && <span className="ok-note">{state.ok}</span>}
           {state.error && <span className="err-note">{state.error}</span>}
         </form>

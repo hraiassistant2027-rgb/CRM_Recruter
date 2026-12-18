@@ -102,12 +102,59 @@ select tst.ok((select finance_label from public.growth_projects where id = '5700
 insert into public.budget_reports (title, kind, params) values ('Звіт · День кар''єри', 'event', '{"project":"57000000-0000-0000-0000-000000000001"}');
 select tst.ok((select count(*) from public.budget_reports) = 1, 'звіт збережено в архів');
 
+-- Точкові правки: погодження статей, особисті кошти, документи, обкладинка, історія, знімок звіту
+select tst.ok(tst.rows($$update public.budget_estimate_items set approval = 'approved' where title = 'Powerbank'$$) = 1,
+              'керівник погоджує кінцеву статтю кошторису');
+select tst.ok((select planned from public.budget_estimate_items where title = 'Powerbank') = 2998.50, 'погодження не змінює план');
+select tst.blocked($$update public.budget_estimate_items set approval = 'rejected' where id = '57100000-0000-0000-0000-000000000001'$$,
+                   'статус статті з підпунктами вручну не ставиться');
+insert into public.budget_expenses (id, category_id, title, amount, expense_date, status, funding_source, estimate_item_id)
+select '57200000-0000-0000-0000-000000000002', id, 'Призи власним коштом', 400, current_date, 'paid', 'personal',
+       (select id from public.budget_estimate_items where title = 'Powerbank')
+from public.budget_categories where code = 'events';
+select tst.ok(tst.rows($$update public.budget_expenses set compensated_at = current_date where id = '57200000-0000-0000-0000-000000000002'$$) = 1,
+              'особисті кошти позначено компенсованими');
+select tst.ok((select compensated_by = '00000000-0000-0000-0000-0000000000a1' from public.budget_expenses where id = '57200000-0000-0000-0000-000000000002'),
+              'записано, хто позначив компенсацію');
+update public.budget_expenses set funding_source = 'direct' where id = '57200000-0000-0000-0000-000000000002';
+select tst.ok((select compensated_at is null from public.budget_expenses where id = '57200000-0000-0000-0000-000000000002'),
+              'компенсація лише для особистих коштів');
+update public.budget_expenses set file_path = 'x/receipt.pdf', file_name = 'receipt.pdf', mime_type = 'application/pdf'
+ where id = '57200000-0000-0000-0000-000000000002';
+select tst.ok((select count(*) from public.budget_documents where expense_id = '57200000-0000-0000-0000-000000000002' and project_id = '57000000-0000-0000-0000-000000000001') = 1,
+              'чек витрати — той самий документ у заході');
+insert into public.budget_documents (id, project_id, title, doc_type, file_path, file_name)
+values ('57300000-0000-0000-0000-000000000001', '57000000-0000-0000-0000-000000000001', 'Договір з друкарнею', 'contract', 'docs/d.pdf', 'd.pdf');
+select tst.ok((select workspace_id from public.budget_documents where id = '57300000-0000-0000-0000-000000000001') = 'a1000000-0000-0000-0000-000000000001',
+              'документ заходу без витрати — у поточному просторі');
+select tst.blocked($$insert into public.growth_projects (id, title, created_by) values ('57000000-0000-0000-0000-000000000002', 'Інший захід', '00000000-0000-0000-0000-0000000000a1');
+                     insert into public.budget_documents (project_id, expense_id, title, file_path, file_name)
+                     values ('57000000-0000-0000-0000-000000000002', '57200000-0000-0000-0000-000000000002', 'Чужий', 'a', 'a')$$,
+                   'документ не прив''язати до витрати іншого заходу');
+delete from public.budget_documents where expense_id = '57200000-0000-0000-0000-000000000002';
+select tst.ok((select file_path is null from public.budget_expenses where id = '57200000-0000-0000-0000-000000000002'),
+              'видалений документ зникає і з картки витрати');
+select tst.ok(tst.rows($$update public.growth_projects set cover_path = 'covers/x.jpg', cover_mime = 'image/jpeg' where id = '57000000-0000-0000-0000-000000000001'$$) = 1,
+              'обкладинка івенту зберігається за заходом');
+select tst.blocked($$update public.growth_projects set cover_mime = 'application/pdf' where id = '57000000-0000-0000-0000-000000000001'$$,
+                   'обкладинка — лише фото');
+select tst.ok((select count(*) from public.budget_documents where file_path like 'covers/%') = 0, 'обкладинка не потрапляє в документи');
+select tst.ok((select count(*) from public.budget_project_history('57000000-0000-0000-0000-000000000001') where entity = 'budget_estimate_items' and after ->> 'approval' = 'approved') >= 1,
+              'історія заходу бачить погодження статті');
+insert into public.budget_reports (title, kind, params, snapshot) values ('Знімок', 'event', '{}', '<div id="printpaper">Звіт</div>');
+select tst.ok((select snapshot from public.budget_reports where title = 'Знімок') like '%printpaper%', 'архів зберігає знімок звіту');
+delete from public.budget_reports where title = 'Знімок';
+
 select tst.login('00000000-0000-0000-0000-0000000000a3', 'aal2');
 select tst.blocked($$update public.budget_expenses set approved_amount = 2900 where id = '57200000-0000-0000-0000-000000000001'$$,
                    'адміністратор без права погодження не змінює погоджену суму');
 select tst.blocked($$update public.budget_expenses set status = 'rework' where id = '57200000-0000-0000-0000-000000000001'$$,
                    'адміністратор без права погодження не повертає на доопрацювання');
 select tst.ok((select count(*) from public.budget_reports) = 1, 'адміністратор бачить архів звітів');
+select tst.blocked($$update public.budget_estimate_items set approval = 'rejected' where title = 'Powerbank'$$,
+                   'адміністратор без права погодження статті не погоджує');
+select tst.ok((select count(*) from public.budget_project_history('57000000-0000-0000-0000-000000000001')) > 0,
+              'адміністратор бачить історію заходу');
 select tst.login('00000000-0000-0000-0000-0000000000a1', 'aal2');
 
 select set_config('request.headers', '', false);

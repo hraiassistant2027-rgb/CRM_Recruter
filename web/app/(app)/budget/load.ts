@@ -1,12 +1,38 @@
 import 'server-only';
 import { createClient } from '@/lib/supabase/server';
-import { adExpenses, type BudgetCategory, type BudgetExpense, type BudgetPlan, type BudgetRecurring, type EstimateItem, type Funding } from '@/lib/budget';
+import { adExpenses, type BudgetCategory, type BudgetDocument, type BudgetExpense, type BudgetPlan, type BudgetRecurring, type EstimateItem, type Funding } from '@/lib/budget';
 
 export const EXPENSE_COLUMNS =
-  'id, category_id, title, amount, expense_date, status, vendor, number, legal_entity_id, vacancy_id, project_id, estimate_item_id, recurring_id, comment, approval_note, approved_by, approved_at, file_name, mime_type, created_by, created_at, funding_source, approved_amount';
+  'id, category_id, title, amount, expense_date, status, vendor, number, legal_entity_id, vacancy_id, project_id, estimate_item_id, recurring_id, comment, approval_note, approved_by, approved_at, file_name, mime_type, created_by, created_at, funding_source, approved_amount, compensated_at';
+export const DOCUMENT_COLUMNS = 'id, project_id, estimate_item_id, expense_id, title, doc_type, doc_date, comment, file_name, file_size, mime_type, created_by, created_at';
 export const RECURRING_COLUMNS = 'id, category_id, name, vendor, amount, period, next_date, remind_days, legal_entity_id, is_active, comment, task_id';
 
 type Opt = { id: string; name: string };
+
+// Скільки документів прив'язано до кожної витрати (для покриття документами)
+async function docCounts(expenseIds: string[]): Promise<Map<string, number>> {
+  const counts = new Map<string, number>();
+  if (!expenseIds.length) return counts;
+  const supabase = await createClient();
+  const q = supabase.from('budget_documents').select('expense_id');
+  const { data } = await (expenseIds.length <= 200 ? q.in('expense_id', expenseIds) : q.not('expense_id', 'is', null)).limit(50000);
+  for (const d of (data ?? []) as { expense_id: string }[]) counts.set(d.expense_id, (counts.get(d.expense_id) ?? 0) + 1);
+  return counts;
+}
+
+// Документи бюджету: заходу (projectIds) або всі за період створення / дати документа
+export async function loadDocuments(filter: { projectIds?: string[]; from?: string; to?: string } = {}): Promise<BudgetDocument[]> {
+  const supabase = await createClient();
+  let q = supabase.from('budget_documents').select(DOCUMENT_COLUMNS).order('created_at', { ascending: false }).limit(5000);
+  if (filter.projectIds) q = q.in('project_id', filter.projectIds.length ? filter.projectIds : ['00000000-0000-4000-8000-000000000000']);
+  const { data } = await q;
+  const list = (data ?? []) as BudgetDocument[];
+  if (!filter.from || !filter.to) return list;
+  return list.filter((d) => {
+    const day = d.doc_date ?? d.created_at.slice(0, 10);
+    return day >= filter.from! && day <= filter.to!;
+  });
+}
 
 // Усе для сторінок бюджету: статті, витрати (разом із рахунками за рекламу), план, регулярні платежі.
 // from / to — межі дат витрат і плану (ISO).
@@ -24,7 +50,9 @@ export async function loadBudget(from: string, to: string) {
   const categories = (cats.data ?? []) as BudgetCategory[];
   const adsCat = categories.find((c) => c.code === 'ads');
   const srcName = new Map(((sources.data ?? []) as Opt[]).map((s) => [s.id, s.name]));
-  const own = ((exp.data ?? []) as BudgetExpense[]).map((e) => ({ ...e, amount: Number(e.amount), approved_amount: e.approved_amount == null ? null : Number(e.approved_amount) }));
+  const rawOwn = (exp.data ?? []) as BudgetExpense[];
+  const counts = await docCounts(rawOwn.map((e) => e.id));
+  const own = rawOwn.map((e) => ({ ...e, amount: Number(e.amount), approved_amount: e.approved_amount == null ? null : Number(e.approved_amount), doc_count: counts.get(e.id) ?? 0 }));
   const adRows = adsCat
     ? adExpenses(
         ((ads.data ?? []) as Parameters<typeof adExpenses>[0]).map((i) => ({ ...i, amount: Number(i.amount) })),
@@ -91,6 +119,7 @@ export type EventFinance = {
   starts_on: string | null;
   ends_on: string | null;
   finance_label: string | null;
+  cover_path: string | null;
   items: EstimateItem[];
   funding: Funding[];
   expenses: BudgetExpense[];
@@ -99,20 +128,22 @@ export type EventFinance = {
 // Заходи (проєкти участі) з кошторисом, фінансуванням і витратами. ids — лише ці заходи.
 export async function loadEvents(ids?: string[]): Promise<EventFinance[]> {
   const supabase = await createClient();
-  let q = supabase.from('growth_projects').select('id, title, starts_on, ends_on, finance_label').order('starts_on', { ascending: false, nullsFirst: false }).limit(300);
+  let q = supabase.from('growth_projects').select('id, title, starts_on, ends_on, finance_label, cover_path').order('starts_on', { ascending: false, nullsFirst: false }).limit(300);
   if (ids) q = q.in('id', ids.length ? ids : ['00000000-0000-4000-8000-000000000000']);
   const { data: projects } = await q;
   const list = (projects ?? []) as Omit<EventFinance, 'items' | 'funding' | 'expenses'>[];
   const pid = list.map((p) => p.id);
   if (!pid.length) return [];
   const [items, funds, exps] = await Promise.all([
-    supabase.from('budget_estimate_items').select('id, project_id, parent_id, title, quantity, unit_price, planned, sort_order').in('project_id', pid).limit(5000),
-    supabase.from('budget_funding').select('id, project_id, estimate_item_id, kind, amount, received_on, source, comment').in('project_id', pid).limit(5000),
+    supabase.from('budget_estimate_items').select('id, project_id, parent_id, title, quantity, unit_price, planned, sort_order, approval').in('project_id', pid).limit(5000),
+    supabase.from('budget_funding').select('id, project_id, estimate_item_id, kind, amount, received_on, source, comment, created_at').in('project_id', pid).limit(5000),
     supabase.from('budget_expenses').select(EXPENSE_COLUMNS).in('project_id', pid).order('expense_date').limit(5000),
   ]);
   const it = ((items.data ?? []) as EstimateItem[]).map((i) => ({ ...i, planned: Number(i.planned), quantity: i.quantity == null ? null : Number(i.quantity), unit_price: i.unit_price == null ? null : Number(i.unit_price) }));
   const fu = ((funds.data ?? []) as Funding[]).map((f) => ({ ...f, amount: Number(f.amount) }));
-  const ex = ((exps.data ?? []) as BudgetExpense[]).map((e) => ({ ...e, amount: Number(e.amount), approved_amount: e.approved_amount == null ? null : Number(e.approved_amount) }));
+  const rawEx = (exps.data ?? []) as BudgetExpense[];
+  const counts = await docCounts(rawEx.map((e) => e.id));
+  const ex = rawEx.map((e) => ({ ...e, amount: Number(e.amount), approved_amount: e.approved_amount == null ? null : Number(e.approved_amount), doc_count: counts.get(e.id) ?? 0 }));
   return list.map((p) => ({
     ...p,
     items: it.filter((i) => i.project_id === p.id),

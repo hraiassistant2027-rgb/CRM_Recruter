@@ -7,6 +7,7 @@ import {
   documentCoverage,
   estimateRows,
   fundingByItem,
+  parseAmount,
   fundingTotals,
   uah,
   nextDate,
@@ -136,11 +137,59 @@ describe('кошторис заходу', () => {
         { status: 'paid', estimate_item_id: 'print', amount: 999, funding_source: 'direct' },
       ],
     );
-    expect(res.rows.map((r) => [r.title, r.received, r.spent, r.left])).toEqual([
-      ['Поліграфія', 15655, 13850, 1805],
-      ['Брендування', 3611, 0, 3611],
+    expect(res.rows.map((r) => [r.title, r.received, r.spent, r.left, r.short])).toEqual([
+      ['Поліграфія', 15655, 3130, 12525, 0],
+      ['Поліграфія → Комікси', 0, 10720, 0, -10720],
+      ['Брендування', 3611, 0, 3611, 0],
     ]);
-    expect(res.left).toBe(5416);
+    // «Разом» не гасить нестачу одного напряму залишком іншого
+    expect(res.left).toBe(16136);
+    expect(res.short).toBe(-10720);
+  });
+
+  it('транші статті: початковий і додаткові, особисті кошти — лише після компенсації', () => {
+    const items = [{ id: 'a', parent_id: null, title: 'Друк', sort_order: 1 }];
+    const res = fundingByItem(
+      items,
+      [
+        { id: 'f2', kind: 'income', amount: 2000, estimate_item_id: 'a', received_on: '2026-03-10' },
+        { id: 'f1', kind: 'income', amount: 5000, estimate_item_id: 'a', received_on: '2026-03-01' },
+        { id: 'f3', kind: 'refund', amount: 500, estimate_item_id: 'a', received_on: '2026-03-20' },
+      ],
+      [
+        { status: 'paid', estimate_item_id: 'a', amount: 4000, funding_source: 'personal', compensated_at: null },
+        { status: 'paid', estimate_item_id: 'a', amount: 3000, funding_source: 'personal', compensated_at: '2026-03-21' },
+      ],
+    );
+    expect(res.rows[0].tranches.map((t) => [t.label, t.amount])).toEqual([
+      ['Початковий транш', 5000],
+      ['Додатковий транш №1', 2000],
+    ]);
+    expect([res.rows[0].received, res.rows[0].spent, res.rows[0].left]).toEqual([6500, 3000, 3500]);
+  });
+
+  it('погодження статей: змішаний статус батьківської і «N з M»', () => {
+    const base = { project_id: 'p', quantity: null, unit_price: null, planned: 100 };
+    const res = estimateRows(
+      [
+        { ...base, id: 't', parent_id: null, title: 'Т', sort_order: 1 },
+        { ...base, id: 'k1', parent_id: 't', title: 'К1', sort_order: 1, approval: 'approved' },
+        { ...base, id: 'k2', parent_id: 't', title: 'К2', sort_order: 2 },
+        { ...base, id: 'o', parent_id: null, title: 'О', sort_order: 2, approval: 'rejected' },
+      ],
+      [],
+    );
+    expect(res.rows[0].approval).toMatchObject({ state: 'mixed', yes: 1, total: 2 });
+    expect(res.rows[3].approval.state).toBe('rejected');
+    expect(res.approval).toMatchObject({ yes: 1, no: 1, total: 3 });
+    expect(res.plan).toBe(300);
+  });
+
+  it('сума факту з клітинки', () => {
+    expect(parseAmount('8 500,5')).toBe(8500.5);
+    expect(parseAmount('0')).toBe(0);
+    expect(parseAmount('-5')).toBeNull();
+    expect(parseAmount('1.234')).toBeNull();
   });
 
   it('гроші у форматі макета', () => {

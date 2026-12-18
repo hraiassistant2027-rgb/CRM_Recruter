@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase/server';
 import { addDays, kyivToday } from '@/lib/vacancy-report';
 import {
   byCategory,
+  DOC_TYPE_LABELS,
   byMonth,
   documentCoverage,
   eventSummary,
@@ -22,7 +23,7 @@ import {
   yearlyCost,
   type Funding,
 } from '@/lib/budget';
-import { loadEvents, loadHub } from '../../load';
+import { loadDocuments, loadEvents, loadHub } from '../../load';
 import { Top } from '../../kfui';
 import { PaperActions } from '../../kf';
 import { REPORT_SECTIONS } from '../shared';
@@ -70,9 +71,27 @@ export default async function ReportView({ searchParams }: { searchParams: Promi
   const params = JSON.stringify(project ? { project } : { from, to, s: [...show] });
   const H = ({ children }: { children: React.ReactNode }) => <h3 style={{ marginTop: 22 }}>{children}</h3>;
 
+  // Архівна версія: показуємо знімок, збережений у момент архівування (без нових даних)
+  const archiveId = /^[0-9a-f-]{36}$/i.test(one(sp, 'archive')) ? one(sp, 'archive') : '';
+  if (archiveId) {
+    const supabase = await createClient();
+    const { data: arch } = await supabase.from('budget_reports').select('title, version, created_at, snapshot').eq('id', archiveId).maybeSingle<{ title: string; version: number; created_at: string; snapshot: string | null }>();
+    if (arch?.snapshot) {
+      return (
+        <>
+          <Top title="Архів звітів" sub={`${arch.title} · версія ${arch.version} · збережено ${shortDate(arch.created_at.slice(0, 10))}`}>
+            <Link className="kf-btn secondary" href="/budget/reports">← До звітів</Link>
+          </Top>
+          <PaperActions word={format === 'doc'} />
+          <div dangerouslySetInnerHTML={{ __html: arch.snapshot }} />
+        </>
+      );
+    }
+  }
+
   // Звіт заходу: кошторис, фінансування, витрати, документи
   if (project) {
-    const [ev] = await loadEvents([project]);
+    const [[ev], evDocs] = await Promise.all([loadEvents([project]), loadDocuments({ projectIds: [project] })]);
     if (!ev) return <p className="err-note" style={{ marginTop: 20 }}>Захід не знайдено.</p>;
     const s = eventSummary(ev, today);
     return (
@@ -91,7 +110,7 @@ export default async function ReportView({ searchParams }: { searchParams: Promi
           <T
             head={['Показник', 'Сума']}
             rows={[
-              ['План / погоджено', uah(s.plan)],
+              ['План', uah(s.plan)],
               ['Факт', uah(s.fact)],
               ['Відхилення', uah(s.fact - s.plan)],
               ['Отримано', uah(s.fund.received)],
@@ -102,7 +121,7 @@ export default async function ReportView({ searchParams }: { searchParams: Promi
           />
           <H>Кошторис</H>
           <T
-            head={['№ / Стаття', 'План / погоджено', 'Факт']}
+            head={['№ / Стаття', 'План', 'Факт']}
             rows={[
               ...s.rows.map((r) => [r.level ? `　${r.item.title}` : r.item.title, r.level ? '' : uah(r.plan), uah(r.fact)]),
               ...(s.unassigned ? [['Без статті', '', uah(s.unassigned)]] : []),
@@ -112,13 +131,13 @@ export default async function ReportView({ searchParams }: { searchParams: Promi
           {s.fund.rows.length > 0 && (
             <>
               <H>Цільове фінансування</H>
-              <T head={['Напрям', 'Отримано', 'Використано', 'Залишок']} rows={[...s.fund.rows.map((r) => [r.title, uah(r.received), uah(r.spent), uah(r.left)]), ['Разом', uah(s.fund.received), uah(s.fund.spent), uah(s.fund.left)]]} />
+              <T head={['Напрям', 'Отримано', 'Використано', 'Залишок', 'Нестача фінансування']} rows={[...s.fund.rows.map((r) => [r.title, uah(r.received), uah(r.spent), uah(r.left), uah(-r.short)]), ['Разом', uah(s.fund.received), uah(s.fund.spent), uah(s.fund.left), uah(-s.fund.short)]]} />
             </>
           )}
           <H>Витрати</H>
           <T head={['Дата', 'Витрата', 'Статус', 'Джерело', 'Сума']} rows={ev.expenses.map((e) => [shortDate(e.expense_date), e.title, STATUS_LABELS[e.status], SOURCE_LABELS[e.funding_source], uah(e.amount)])} />
           <H>Документи</H>
-          <T head={['Витрата', 'Документ', 'Сума']} rows={ev.expenses.filter((e) => e.file_name).map((e) => [e.title, e.file_name ?? '', uah(e.amount)])} empty="Документів немає" />
+          <T head={['Документ', 'Тип', 'Дата', 'Витрата']} rows={evDocs.map((d) => [d.title, DOC_TYPE_LABELS[d.doc_type], shortDate(d.doc_date), d.expense_id ? (ev.expenses.find((e) => e.id === d.expense_id)?.title ?? '') : '—'])} empty="Документів немає" />
           <p className="muted">Підготовлено в CRM KAN Talent з кошторису, фінансування й реєстру витрат заходу.</p>
         </div>
       </>

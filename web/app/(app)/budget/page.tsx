@@ -102,17 +102,17 @@ export default async function BudgetOverviewPage({ searchParams }: { searchParam
         <Link className="kf-btn secondary" href="/budget/reports">Звіт</Link>
       </div>
       <div className="two">
-        <div className="card">
+        <div className="card rounded-3xl bg-white shadow-card">
           <h2>План / факт за місяцями</h2>
           <MonthChart rows={chartRows} />
         </div>
-        <div className="card">
+        <div className="card rounded-3xl bg-white shadow-card">
           <h2>Структура фактичних витрат</h2>
           <Donut parts={parts} total={fact} />
         </div>
       </div>
       <div className="two">
-        <div className="card">
+        <div className="card rounded-3xl bg-white shadow-card">
           <h2>Фінансування за напрямами</h2>
           <Table head={['Напрям', 'План', 'Факт', 'Залишок плану']} empty="Заходів з кошторисом цього року немає">
             {ev.map(({ e, s }) => (
@@ -125,7 +125,7 @@ export default async function BudgetOverviewPage({ searchParams }: { searchParam
             ))}
           </Table>
         </div>
-        <div className="card">
+        <div className="card rounded-3xl bg-white shadow-card">
           <div className="spread">
             <h2>Найближчі платежі</h2>
             <Link className="kf-btn secondary" href="/budget/calendar">Календар</Link>
@@ -141,7 +141,7 @@ export default async function BudgetOverviewPage({ searchParams }: { searchParam
           </Table>
         </div>
       </div>
-      <div className="card">
+      <div className="card rounded-3xl bg-white shadow-card">
         <h2>Очікують погодження</h2>
         <Table head={['Витрата', 'Сума', '']} empty="Немає витрат, що чекають рішення">
           {pending.map((e) => (
