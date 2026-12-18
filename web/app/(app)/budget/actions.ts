@@ -584,12 +584,10 @@ export async function removeCover(id: string): Promise<FormState> {
 }
 
 // ---------------------------------------------------------------------
-// Кошторис: погодження кінцевої статті (✓ / ✕; повторне натискання — назад в «Очікує»)
+// Кошторис: погодження кінцевої статті (✓ / ✕; повторне натискання — назад в «Очікує»). Може кожен, хто веде бюджет.
 // ---------------------------------------------------------------------
 export async function setItemApproval(id: string, value: 'approved' | 'rejected'): Promise<FormState> {
-  const session = await guard();
-  if (!session) return DENIED;
-  if (!can(session.permissions, 'budget.approve')) return { error: 'Погоджувати статті може лише керівник з правом погодження' };
+  if (!(await guard())) return DENIED;
   if (!uuidSchema.safeParse(id).success || (value !== 'approved' && value !== 'rejected')) return { error: 'Невірні дані' };
   const supabase = await createClient();
   const { data: cur } = await supabase.from('budget_estimate_items').select('approval').eq('id', id).maybeSingle<{ approval: string }>();

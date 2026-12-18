@@ -151,8 +151,10 @@ select tst.blocked($$update public.budget_expenses set approved_amount = 2900 wh
 select tst.blocked($$update public.budget_expenses set status = 'rework' where id = '57200000-0000-0000-0000-000000000001'$$,
                    'адміністратор без права погодження не повертає на доопрацювання');
 select tst.ok((select count(*) from public.budget_reports) = 1, 'адміністратор бачить архів звітів');
-select tst.blocked($$update public.budget_estimate_items set approval = 'rejected' where title = 'Powerbank'$$,
-                   'адміністратор без права погодження статті не погоджує');
+select tst.ok(tst.rows($$update public.budget_estimate_items set approval = 'rejected' where title = 'Powerbank'$$) = 1,
+              'адміністратор, який веде бюджет, погоджує статті кошторису');
+select tst.blocked($$update public.budget_estimate_items set approval = 'approved' where id = '57100000-0000-0000-0000-000000000001'$$,
+                   'адміністратор не ставить статус статті з підпунктами');
 select tst.ok((select count(*) from public.budget_project_history('57000000-0000-0000-0000-000000000001')) > 0,
               'адміністратор бачить історію заходу');
 select tst.login('00000000-0000-0000-0000-0000000000a1', 'aal2');

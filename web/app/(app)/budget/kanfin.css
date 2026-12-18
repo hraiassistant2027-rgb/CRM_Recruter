@@ -82,9 +82,11 @@
 .kf .cover-menu button,.kf .cover-menu label{display:block;text-align:left;padding:8px 10px;border-radius:8px;border:0;background:none;font:inherit;font-size:13px;color:var(--color-ink);cursor:pointer}
 .kf .cover-menu :is(button,label):hover{background:var(--color-panel)}
 /* Колонка «Погоджено» кошторису */
-.kf .appr{display:inline-flex;gap:4px;justify-content:center}
+.kf .appr{display:inline-flex;flex-wrap:wrap;gap:4px;justify-content:center;transition:opacity .15s}
+.kf .appr.saving{opacity:.6}
+.kf .appr.saving button{cursor:progress}
 .kf .appr button{width:28px;height:28px;border-radius:8px;border:1px solid var(--color-line);background:var(--color-panel);color:var(--color-ink-soft);cursor:pointer;font-size:14px;line-height:1;opacity:.75}
-.kf .appr button:disabled{cursor:wait}
+.kf .appr button:hover{border-color:var(--color-accent);opacity:1}
 .kf .appr button.on-yes{background:var(--color-ok);border-color:var(--color-ok);color:#fff;opacity:1}
 .kf .appr button.on-no{background:var(--color-danger);border-color:var(--color-danger);color:#fff;opacity:1}
 .kf .appr-dot{display:inline-block;white-space:nowrap;padding:3px 9px;border-radius:20px;font-size:11px;font-weight:600}
