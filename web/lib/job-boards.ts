@@ -1,9 +1,9 @@
 import 'server-only';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { decryptToken, encryptToken } from '@/lib/google';
-import { candidateSchema } from '@/lib/validation';
+import { RESUME_TYPES, candidateSchema, resumeFileIssue, safeFileName } from '@/lib/validation';
 import { insertApplication } from '@/lib/applications';
 import { translateError } from '@/lib/errors';
 import {
@@ -16,6 +16,22 @@ import {
   robotaVacancies,
   type RobotaApply,
 } from '@/lib/robota';
+import {
+  RESPONSES_LIMIT,
+  WorkuaError,
+  responseToCandidate,
+  workuaCheck,
+  workuaJobs,
+  workuaQuota,
+  workuaResponseFile,
+  workuaResponses,
+  workuaTowns,
+  type WorkuaCreds,
+  type WorkuaResponse,
+} from '@/lib/workua';
+
+export type Provider = 'robota_ua' | 'work_ua';
+export const PROVIDER_LABEL: Record<Provider, string> = { robota_ua: 'robota.ua', work_ua: 'Work.ua' };
 
 type Supa = Awaited<ReturnType<typeof createClient>>;
 
@@ -26,6 +42,11 @@ const MAX_APPLY_PAGES = 10;
 type Account = {
   id: string;
   workspace_id: string;
+  provider: Provider;
+  status: string;
+  cursor_id: number | string | null;
+  recheck_at: string | null;
+  quota_at: string | null;
   label: string;
   login: string;
   password_encrypted: string;
@@ -66,22 +87,36 @@ export async function checkRobotaLogin(login: string, password: string): Promise
   }
 }
 
-let robotaSourceId: string | null | undefined;
-async function sourceId(supabase: Supa): Promise<string | null> {
-  if (robotaSourceId !== undefined) return robotaSourceId;
-  const { data } = await supabase.from('sources').select('id, name');
-  robotaSourceId = ((data ?? []) as { id: string; name: string }[]).find((s) => /robota/i.test(s.name))?.id ?? null;
-  return robotaSourceId;
+// Перевірка входу на Work.ua під час додавання кабінету або зміни пароля
+export async function checkWorkuaLogin(login: string, password: string): Promise<string | null> {
+  try {
+    await workuaCheck({ login, password });
+    return null;
+  } catch (e) {
+    return e instanceof WorkuaError ? e.message : 'Не вдалося перевірити вхід на Work.ua';
+  }
 }
 
-// Один відгук → картка кандидата (або наявна за телефоном/email) + участь у вакансії
-async function importApply(
+const sourceIds = new Map<Provider, string | null>();
+async function sourceId(supabase: Supa, provider: Provider): Promise<string | null> {
+  if (sourceIds.has(provider)) return sourceIds.get(provider)!;
+  const { data } = await supabase.from('sources').select('id, name');
+  const re = provider === 'work_ua' ? /work\.?ua/i : /robota/i;
+  const id = ((data ?? []) as { id: string; name: string }[]).find((s) => re.test(s.name))?.id ?? null;
+  sourceIds.set(provider, id);
+  return id;
+}
+
+type Experience = { position: string | null; company: string | null; start: string | null; end: string | null; description: string | null }[];
+
+// Дані відгуку → картка кандидата (або наявна: та сама людина з цього кабінету, або точний збіг телефону/email)
+async function saveCandidate(
   supabase: Supa,
-  apply: RobotaApply,
-  vacancyId: string | null,
-): Promise<{ candidateId: string; applicationId: string | null } | { error: string }> {
-  const { raw, experience, months } = applyToCandidate(apply);
-  raw.source_id = (await sourceId(supabase)) ?? '';
+  provider: Provider,
+  raw: Record<string, string>,
+  opts: { experience?: Experience; months?: number | null; knownCandidateId?: string | null },
+): Promise<{ candidateId: string; created: boolean } | { error: string }> {
+  raw.source_id = (await sourceId(supabase, provider)) ?? '';
   let parsed = candidateSchema.safeParse(raw);
   if (!parsed.success) {
     for (const i of parsed.error.issues) if (i.path[0] && i.path[0] !== 'full_name') raw[String(i.path[0])] = '';
@@ -89,7 +124,13 @@ async function importApply(
     if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? 'Невірні дані відгуку' };
   }
   const c = parsed.data;
+  const experience = opts.experience ?? [];
+  const months = opts.months ?? null;
 
+  if (opts.knownCandidateId) {
+    const { data: known } = await supabase.from('candidates').select('id').eq('id', opts.knownCandidateId).is('deleted_at', null).maybeSingle();
+    if (known) return { candidateId: known.id as string, created: false };
+  }
   let candidateId: string | null = null;
   if (c.phone || c.email) {
     const { data: dups } = await supabase.rpc('describe_duplicates', {
@@ -103,8 +144,9 @@ async function importApply(
     const exact = ((dups ?? []) as { candidate_id: string; match_type: string; accessible: boolean }[]).find((d) => d.match_type === 'exact' && d.accessible);
     candidateId = exact?.candidate_id ?? null;
   }
+  if (candidateId) return { candidateId, created: false };
 
-  if (!candidateId) {
+  {
     candidateId = randomUUID();
     const { error } = await supabase.from('candidates').insert({
       id: candidateId,
@@ -125,7 +167,7 @@ async function importApply(
     await supabase.from('consents').insert({
       candidate_id: candidateId,
       legal_basis: 'pre_contract',
-      source: 'Відгук на вакансію на robota.ua',
+      source: `Відгук на вакансію на ${PROVIDER_LABEL[provider]}`,
     });
     if (experience.length) {
       await supabase.from('candidate_experience').insert(
@@ -141,8 +183,19 @@ async function importApply(
       );
     }
   }
+  return { candidateId, created: true };
+}
 
-  return { candidateId, applicationId: vacancyId ? await attach(supabase, vacancyId, candidateId) : null };
+// robota.ua: один відгук → кандидат + участь у вакансії
+async function importApply(
+  supabase: Supa,
+  apply: RobotaApply,
+  vacancyId: string | null,
+): Promise<{ candidateId: string; applicationId: string | null } | { error: string }> {
+  const { raw, experience, months } = applyToCandidate(apply);
+  const r = await saveCandidate(supabase, 'robota_ua', raw, { experience, months });
+  if ('error' in r) return r;
+  return { candidateId: r.candidateId, applicationId: vacancyId ? await attach(supabase, vacancyId, r.candidateId) : null };
 }
 
 async function attach(supabase: Supa, vacancyId: string, candidateId: string): Promise<string | null> {
@@ -179,12 +232,12 @@ export async function attachPending(supabase: Supa, accountId: string, externalV
   return n;
 }
 
-async function syncAccount(supabase: Supa, acc: Account, budget: { left: number }): Promise<{ imported: number; attached: number; failed: string[] }> {
-  const admin = createAdminClient();
-  const token = await tokenFor(acc);
-  const remote = await robotaVacancies(token);
+type RemoteVacancy = { id: number; name: string; state: string | null; city: string | null };
 
-  // Вакансії кабінету: оновлюємо список, нові — пробуємо пов'язати з вакансією CRM за назвою
+// Вакансії кабінету: оновлюємо список, нові — пробуємо пов'язати з вакансією CRM за назвою.
+// Повертає зв'язки «вакансія сайту → вакансія CRM».
+async function refreshVacancies(supabase: Supa, acc: Account, remote: RemoteVacancy[]): Promise<Map<number, string | null>> {
+  const admin = createAdminClient();
   const { data: known } = await admin.from('job_board_vacancies').select('external_id, vacancy_id').eq('account_id', acc.id);
   const links = new Map(((known ?? []) as { external_id: number; vacancy_id: string | null }[]).map((r) => [Number(r.external_id), r.vacancy_id]));
   const { data: crm } = await supabase.from('vacancies').select('id, title').in('status', ['open', 'on_hold', 'draft']).is('deleted_at', null);
@@ -210,6 +263,14 @@ async function syncAccount(supabase: Supa, acc: Account, budget: { left: number 
     };
   });
   if (rows.length) await admin.from('job_board_vacancies').upsert(rows, { onConflict: 'account_id,external_id' });
+  return links;
+}
+
+async function syncRobota(supabase: Supa, acc: Account, budget: { left: number }): Promise<{ imported: number; attached: number; failed: string[] }> {
+  const admin = createAdminClient();
+  const token = await tokenFor(acc);
+  const remote = await robotaVacancies(token);
+  const links = await refreshVacancies(supabase, acc, remote);
 
   let imported = 0;
   let attached = 0;
@@ -251,13 +312,211 @@ async function syncAccount(supabase: Supa, acc: Account, budget: { left: number 
   return { imported, attached, failed };
 }
 
+// ---------------------------------------------------------------------
+// Work.ua
+// ---------------------------------------------------------------------
+const WORKUA_FIRST_DAYS = 30; // перша синхронізація: відгуки за останні 30 днів
+const WORKUA_RECHECK_DAYS = 2; // щоденна повторна перевірка: відгуки за 2 дні (частина приходить із запізненням)
+const WORKUA_MAX_PAGES = 10;
+const DAY = 864e5;
+
+const responseTime = (r: WorkuaResponse) => {
+  const t = Date.parse(r.date ?? '');
+  return Number.isFinite(t) ? t : null;
+};
+
+// Від найновіших назад, доки не дійдемо до відгуків, старіших за `sinceMs`
+async function responsesSince(creds: WorkuaCreds, sinceMs: number): Promise<WorkuaResponse[]> {
+  const out: WorkuaResponse[] = [];
+  let before: number | null = null;
+  for (let page = 0; page < WORKUA_MAX_PAGES; page++) {
+    const list = await workuaResponses(creds, { sort: 0, beforeId: before });
+    if (!list.length) break;
+    out.push(...list.filter((r) => (responseTime(r) ?? Date.now()) >= sinceMs));
+    const oldest = Math.min(...list.map((r) => r.id));
+    const oldestTime = Math.min(...list.map((r) => responseTime(r) ?? Date.now()));
+    if (list.length < RESPONSES_LIMIT || oldestTime < sinceMs || oldest === before) break;
+    before = oldest;
+  }
+  return out;
+}
+
+// Нові відгуки після останнього імпортованого (від старих до нових)
+async function responsesAfter(creds: WorkuaCreds, lastId: number): Promise<WorkuaResponse[]> {
+  const out: WorkuaResponse[] = [];
+  let cursor = lastId;
+  for (let page = 0; page < WORKUA_MAX_PAGES; page++) {
+    const list = await workuaResponses(creds, { sort: 1, lastId: cursor });
+    const newer = list.filter((r) => r.id > cursor);
+    if (!newer.length) break;
+    out.push(...newer);
+    cursor = Math.max(...newer.map((r) => r.id));
+    if (list.length < RESPONSES_LIMIT) break;
+  }
+  return out;
+}
+
+// Файл, який кандидат прикріпив до відгуку, — у картку кандидата (текст — для пошуку по базі)
+async function storeResponseFile(supabase: Supa, creds: WorkuaCreds, candidateId: string, r: WorkuaResponse): Promise<void> {
+  if (Number(r.with_file) !== 1 || !r.job_id) return;
+  const file = await workuaResponseFile(creds, Number(r.job_id), r.id);
+  if (!file) return;
+  let name = file.name.replace(/[\\/]/g, '_').slice(0, 200);
+  let ext = name.includes('.') ? name.split('.').pop()!.toLowerCase() : '';
+  if (!(ext in RESUME_TYPES)) {
+    const byMime = Object.entries(RESUME_TYPES).find(([, m]) => m === (file.mime ?? '').split(';')[0].trim())?.[0];
+    if (!byMime) return; // формат, який CRM не зберігає
+    ext = byMime;
+    name = `${name}.${ext}`;
+  }
+  if (resumeFileIssue(name, file.bytes.length)) return;
+  const sha256 = createHash('sha256').update(file.bytes).digest('hex');
+  const admin = createAdminClient();
+  const { data: same } = await admin.from('documents').select('id').eq('sha256', sha256).is('deleted_at', null).maybeSingle();
+  if (same) return; // такий самий файл уже є в базі
+  const path = `candidates/${candidateId}/${randomUUID()}-${safeFileName(name)}`;
+  const text = (r.text ?? '').trim() || null;
+  const docId = randomUUID();
+  const { error } = await supabase.from('documents').insert({
+    id: docId,
+    candidate_id: candidateId,
+    storage_path: path,
+    original_name: name,
+    mime_type: RESUME_TYPES[ext],
+    size_bytes: file.bytes.length,
+    sha256,
+    extracted_text: text,
+    source_ref: `work.ua:${r.job_id}:${r.id}`,
+    parse_status: text ? 'indexed_only' : 'failed',
+  });
+  if (error) return;
+  const { error: uploadError } = await admin.storage.from('resumes').upload(path, file.bytes, { contentType: RESUME_TYPES[ext], upsert: false });
+  if (uploadError) await admin.from('documents').delete().eq('id', docId);
+}
+
+async function syncWorkua(supabase: Supa, acc: Account, budget: { left: number }): Promise<{ imported: number; attached: number; failed: string[] }> {
+  const admin = createAdminClient();
+  const creds: WorkuaCreds = { login: acc.login, password: decryptToken(acc.password_encrypted) };
+  const now = Date.now();
+
+  // 1. Вакансії компанії і назви міст
+  const jobs = await workuaJobs(creds);
+  const towns = await workuaTowns(creds).catch(() => new Map<number, string>());
+  const links = await refreshVacancies(
+    supabase,
+    acc,
+    jobs.map((j) => ({
+      id: j.id,
+      name: j.name,
+      state: j.blocked ? 'blocked' : j.active ? 'active' : 'closed',
+      city: j.region ? (towns.get(j.region) ?? null) : null,
+    })),
+  );
+
+  // 2. Залишки публікацій і контактів — не частіше ніж раз на годину
+  if (!acc.quota_at || now - Date.parse(acc.quota_at) > 3600_000) {
+    try {
+      const quota = await workuaQuota(creds);
+      await admin.from('job_board_accounts').update({ quota, quota_at: new Date().toISOString() }).eq('id', acc.id);
+    } catch (e) {
+      if (e instanceof WorkuaError && (e.kind === 'auth' || e.kind === 'blocked')) throw e;
+    }
+  }
+
+  // 3. Відгуки: нові після останнього + раз на добу повторно за останні 2 дні
+  const cursor = Number(acc.cursor_id) || 0;
+  const fetched = cursor ? await responsesAfter(creds, cursor) : await responsesSince(creds, now - WORKUA_FIRST_DAYS * DAY);
+  const recheck = !!cursor && (!acc.recheck_at || now - Date.parse(acc.recheck_at) > DAY);
+  if (recheck) fetched.push(...(await responsesSince(creds, now - WORKUA_RECHECK_DAYS * DAY)));
+
+  const byId = new Map(fetched.map((r) => [r.id, r]));
+  const ids = [...byId.keys()];
+  const seen = new Set<number>();
+  for (let i = 0; i < ids.length; i += 200) {
+    const { data } = await admin.from('job_board_applies').select('external_id').eq('account_id', acc.id).in('external_id', ids.slice(i, i + 200));
+    for (const row of (data ?? []) as { external_id: number }[]) seen.add(Number(row.external_id));
+  }
+  const fresh = [...byId.values()].filter((r) => !seen.has(r.id)).sort((x, y) => x.id - y.id);
+
+  // Вакансії, яких немає у списку кабінету (наприклад, іншого менеджера), — теж показуємо для зв'язування
+  const unknownJobs = [...new Set(fresh.map((r) => Number(r.job_id)).filter((id) => id > 0 && !links.has(id)))];
+  if (unknownJobs.length) {
+    await admin.from('job_board_vacancies').upsert(
+      unknownJobs.map((id) => ({ account_id: acc.id, external_id: id, workspace_id: acc.workspace_id, name: `Вакансія Work.ua №${id}`, vacancy_id: null })),
+      { onConflict: 'account_id,external_id', ignoreDuplicates: true },
+    );
+    for (const id of unknownJobs) links.set(id, null);
+  }
+
+  let imported = 0;
+  let attached = 0;
+  const failed: string[] = [];
+  let stoppedAt: number | null = null;
+  for (const r of fresh) {
+    if (budget.left <= 0) {
+      stoppedAt = r.id;
+      break;
+    }
+    const jobId = Number(r.job_id) || 0;
+    const vacancyId = jobId ? (links.get(jobId) ?? null) : null;
+    const extCandidate = Number(r.candidate_id) || null;
+    let knownCandidateId: string | null = null;
+    if (extCandidate) {
+      const { data: prev } = await admin
+        .from('job_board_applies')
+        .select('candidate_id')
+        .eq('account_id', acc.id)
+        .eq('external_candidate_id', extCandidate)
+        .not('candidate_id', 'is', null)
+        .limit(1)
+        .maybeSingle();
+      knownCandidateId = (prev?.candidate_id as string | undefined) ?? null;
+    }
+    const { raw } = responseToCandidate(r);
+    const saved = await saveCandidate(supabase, 'work_ua', raw, { knownCandidateId });
+    if ('error' in saved) {
+      failed.push(`відгук «${r.fio || r.id}» не імпортовано: ${saved.error}`);
+      continue; // повторимо під час щоденної перевірки
+    }
+    await storeResponseFile(supabase, creds, saved.candidateId, r).catch((e) => {
+      if (e instanceof WorkuaError && (e.kind === 'auth' || e.kind === 'blocked')) throw e;
+      console.error('work.ua response file', acc.id, r.id, e instanceof Error ? e.message : e);
+    });
+    const applicationId = vacancyId ? await attach(supabase, vacancyId, saved.candidateId) : null;
+    await admin.from('job_board_applies').insert({
+      account_id: acc.id,
+      external_id: r.id,
+      external_vacancy_id: jobId,
+      external_candidate_id: extCandidate,
+      kind: r.from_type === 'phonecall' || r.from_type === 'messenger' ? r.from_type : 'send',
+      workspace_id: acc.workspace_id,
+      candidate_id: saved.candidateId,
+      application_id: applicationId,
+    });
+    imported++;
+    if (applicationId) attached++;
+    budget.left--;
+  }
+
+  // Курсор: до останнього обробленого (якщо не встигли все — продовжимо з цього місця)
+  const maxFetched = ids.length ? Math.max(...ids) : 0;
+  const nextCursor = stoppedAt ? Math.max(cursor, stoppedAt - 1) : Math.max(cursor, maxFetched);
+  await admin
+    .from('job_board_accounts')
+    .update({ cursor_id: nextCursor || null, ...(recheck || !cursor ? { recheck_at: new Date().toISOString() } : {}) })
+    .eq('id', acc.id);
+  return { imported, attached, failed };
+}
+
 // Синхронізація всіх кабінетів поточного простору.
 // force=false — лише якщо з минулого разу минуло SYNC_EVERY_MIN хвилин (і не запущено паралельно).
 export async function syncJobBoards(supabase: Supa, workspaceId: string, opts: { force?: boolean; accountId?: string } = {}): Promise<SyncResult> {
   const admin = createAdminClient();
   let q = admin
     .from('job_board_accounts')
-    .select('id, workspace_id, label, login, password_encrypted, token_encrypted, token_expires_at, last_sync_at, imported_total')
+    .select(
+      'id, workspace_id, provider, status, label, login, password_encrypted, token_encrypted, token_expires_at, last_sync_at, imported_total, cursor_id, recheck_at, quota_at',
+    )
     .eq('workspace_id', workspaceId);
   if (opts.accountId) q = q.eq('id', opts.accountId);
   const { data } = await q;
@@ -266,6 +525,8 @@ export async function syncJobBoards(supabase: Supa, workspaceId: string, opts: {
   const threshold = new Date(Date.now() - SYNC_EVERY_MIN * 60_000).toISOString();
 
   for (const acc of (data ?? []) as Account[]) {
+    // Work.ua: невірний пароль або блокування — не пробуємо, доки адміністратор не оновить пароль
+    if (acc.provider === 'work_ua' && (acc.status === 'auth_error' || acc.status === 'blocked')) continue;
     // «Займаємо» кабінет: одночасно його синхронізує лише один запит
     let claim = admin.from('job_board_accounts').update({ last_sync_at: new Date().toISOString() }).eq('id', acc.id);
     if (!opts.force) claim = claim.or(`last_sync_at.is.null,last_sync_at.lt.${threshold}`);
@@ -273,7 +534,7 @@ export async function syncJobBoards(supabase: Supa, workspaceId: string, opts: {
     if (!claimed?.length) continue;
     result.skipped = false;
     try {
-      const r = await syncAccount(supabase, acc, budget);
+      const r = acc.provider === 'work_ua' ? await syncWorkua(supabase, acc, budget) : await syncRobota(supabase, acc, budget);
       result.imported += r.imported;
       result.attached += r.attached;
       result.errors.push(...r.failed.slice(0, 3).map((f) => `${acc.label}: ${f}`));
@@ -282,12 +543,14 @@ export async function syncJobBoards(supabase: Supa, workspaceId: string, opts: {
         .update({ status: 'active', last_error: r.failed[0]?.slice(0, 500) ?? null, imported_total: acc.imported_total + r.imported })
         .eq('id', acc.id);
     } catch (e) {
-      const message = e instanceof RobotaError ? e.message : 'Неочікувана помилка синхронізації';
-      if (!(e instanceof RobotaError)) console.error('job board sync', acc.id, e);
+      const known = e instanceof RobotaError || e instanceof WorkuaError;
+      const message = known ? (e as Error).message : 'Неочікувана помилка синхронізації';
+      if (!known) console.error('job board sync', acc.id, e);
       result.errors.push(`${acc.label}: ${message}`);
+      const status = e instanceof WorkuaError && e.kind === 'auth' ? 'auth_error' : e instanceof WorkuaError && e.kind === 'blocked' ? 'blocked' : 'error';
       await admin
         .from('job_board_accounts')
-        .update({ status: 'error', last_error: message.slice(0, 500), ...(e instanceof RobotaError && e.authFailed ? { token_encrypted: null } : {}) })
+        .update({ status, last_error: message.slice(0, 500), ...(e instanceof RobotaError && e.authFailed ? { token_encrypted: null } : {}) })
         .eq('id', acc.id);
     }
   }

@@ -16,7 +16,7 @@ export default async function SettingsPage() {
   const sections = [
     { title: 'Користувачі та ролі', text: 'Запрошення, призначення ролей, блокування, скидання двофакторної перевірки', href: '/settings/users', allowed: can(p, 'users.manage'), stage: null },
     { title: 'Довідники', text: 'Кадровики, об\'єкти, підрозділи, джерела кандидатів, причини відмов', href: '/settings/dictionaries', allowed: true, stage: null },
-    { title: 'Сайти вакансій', text: 'Кабінети роботодавця на robota.ua: автоматичне отримання відгуків', href: '/settings/job-boards', allowed: true, stage: null },
+    { title: 'Сайти вакансій', text: 'Кабінети роботодавця на Work.ua і robota.ua: автоматичне отримання відгуків', href: '/settings/job-boards', allowed: true, stage: null },
     { title: 'Банк резюме', text: 'Папка архіву резюме на Google Диску для пошуку', href: '/settings/resume-bank', allowed: true, stage: null },
     { title: 'Назви карток кандидатів', text: 'Перевірка ПІБ (Прізвище Ім\'я По батькові) у всіх картках і виправлення після вашого підтвердження', href: '/settings/candidate-names', allowed: true, stage: null },
     { title: 'Етапи воронки', text: 'Назви, кольори, норма днів на етапі, вимкнення етапів', href: '/settings/pipeline', allowed: true, stage: null },
