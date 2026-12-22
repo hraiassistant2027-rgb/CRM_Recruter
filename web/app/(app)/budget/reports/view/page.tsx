@@ -113,7 +113,7 @@ export default async function ReportView({ searchParams }: { searchParams: Promi
             rows={[
               ['План', uah(s.plan)],
               ['Факт', uah(s.fact)],
-              ['Відхилення (не погоджено)', uah(s.rejected)],
+              ['Відхилення (план − факт)', `${s.plan - s.fact > 0 ? '+' : ''}${uah(s.plan - s.fact)}`],
               ['Отримано', uah(s.fund.received)],
               ['Використано з отриманих коштів', uah(s.fund.spent)],
               ['Невикористано', uah(s.fund.left)],

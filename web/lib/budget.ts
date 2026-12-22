@@ -490,3 +490,21 @@ export function directionBalances(
   }
   return map;
 }
+
+// Правка «Синхронізація» (22.12): зелена галочка ✓ у кошторисі = розрахунки за статтею завершено.
+// Лише тоді невикористані отримані кошти статті доступні для перерозподілу. Стаття з підпунктами — коли ✓ у всіх підпунктах.
+export function doneItems(items: Pick<EstimateItem, 'id' | 'parent_id' | 'approval'>[]): Set<string> {
+  const done = new Set<string>();
+  for (const i of items) {
+    const kids = items.filter((k) => k.parent_id === i.id);
+    if (kids.length ? kids.every((k) => k.approval === 'approved') : i.approval === 'approved') done.add(i.id);
+  }
+  return done;
+}
+export const NOT_DONE = 'Стаття ще без зеленої галочки ✓ — її кошти стануть доступні для перерозподілу після позначки в кошторисі';
+// Доступно для перерозподілу з напряму: реальний невикористаний залишок отриманих коштів; для статті кошторису — лише з ✓
+export function availableFor(key: string, balance: number, done: Set<string>): { available: number; lock?: string } {
+  const d = parseDir(key);
+  if (d?.kind === 'item' && d.id && !done.has(d.id)) return { available: 0, lock: NOT_DONE };
+  return { available: Math.max(0, Math.round(balance * 100) / 100) };
+}

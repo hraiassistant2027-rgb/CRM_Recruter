@@ -16,7 +16,7 @@ import { MATERIAL_MAX_BYTES, materialMime, storageName } from '@/lib/learning';
 import { money } from '@/lib/ad-costs';
 import { BUDGET_STATUSES, dirColumns, DOC_TYPES, nextDate, parseAmount, PERIOD_LABELS, type RecurringPeriod } from '@/lib/budget';
 import type { FormState } from '@/lib/form-state';
-import { loadBalances } from './load';
+import { loadAvailable, loadBalances } from './load';
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Вкажіть дату');
 const blank = (v: unknown) => (v == null ? '' : v);
@@ -419,8 +419,9 @@ export async function saveFunding(_prev: FormState, form: FormData): Promise<For
     if (!to) return { error: 'Оберіть напрям, на який перерозподілити' };
     if (dir === to_dir) return { error: 'Не можна перерозподілити кошти на той самий напрям' };
     // Перевірка залишку безпосередньо перед збереженням
-    const available = (await loadBalances()).get(dir)?.balance ?? 0;
-    if (base.amount > available) return { error: available > 0 ? `Сума більша за доступний залишок напряму (${hrn(available)})` : 'На цьому напрямі немає доступного залишку' };
+    const { available, lock } = await loadAvailable(dir);
+    if (lock) return { error: lock };
+    if (base.amount > available) return { error: available > 0 ? `Сума більша за доступний для перерозподілу залишок (${hrn(available)})` : 'На цьому напрямі немає невикористаних отриманих коштів' };
     const transfer_id = crypto.randomUUID();
     rows = [
       { ...base, ...from, amount: -base.amount, transfer_id },

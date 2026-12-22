@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  availableFor,
+  doneItems,
   debtOf,
   compStatus,
   directionBalances,
@@ -245,5 +247,21 @@ describe('кошторис заходу', () => {
     expect(b.get(`item:${it1}`)).toMatchObject({ income: 10000, tout: 2000, tin: 0 });
     expect(dirColumns(`recurring:${rec}`)).toMatchObject({ recurring_id: rec, project_id: null });
     expect(parseDir('bad')).toBeNull();
+  });
+
+  it('перерозподіл зі статті кошторису — лише з ✓ і в межах невикористаних отриманих коштів', () => {
+    const P = '11111111-1111-4111-8111-1111111111a0', K1 = '11111111-1111-4111-8111-1111111111a1', K2 = '11111111-1111-4111-8111-1111111111a2', L = '11111111-1111-4111-8111-1111111111b0';
+    const done = doneItems([
+      { id: P, parent_id: null, approval: undefined },
+      { id: K1, parent_id: P, approval: 'approved' },
+      { id: K2, parent_id: P, approval: 'pending' },
+      { id: L, parent_id: null, approval: 'approved' },
+    ]);
+    expect([...done].sort()).toEqual([K1, L].sort());
+    expect(availableFor(`item:${L}`, 3611, done)).toEqual({ available: 3611 });
+    expect(availableFor(`item:${K2}`, 500, done).available).toBe(0);
+    expect(availableFor(`item:${P}`, 500, done).lock).toBeTruthy();
+    expect(availableFor(`item:${L}`, -200, done).available).toBe(0);
+    expect(availableFor('general', 1000, done).available).toBe(1000);
   });
 });

@@ -22,7 +22,9 @@ export function DirectionPicker({
   action,
   placeholder = 'Оберіть напрям',
   disabled,
+  showAvailable,
 }: {
+  showAvailable?: boolean;
   options: DirOption[];
   name: string;
   value: string;
@@ -136,7 +138,11 @@ export function DirectionPicker({
                       {o.label}
                       {o.hint && <small> · {o.hint}</small>}
                     </span>
-                    <small className={o.balance.balance < 0 ? 'red' : ''}>{o.balance.received || o.balance.spent ? uah(o.balance.balance) : ''}</small>
+                    {showAvailable ? (
+                      <small className={o.available > 0 ? 'green' : ''}>{o.available > 0 ? `доступно ${uah(o.available)}` : o.lock && o.balance.balance > 0 ? 'без ✓' : ''}</small>
+                    ) : (
+                      <small className={o.balance.balance < 0 ? 'red' : ''}>{o.balance.received || o.balance.spent ? uah(o.balance.balance) : ''}</small>
+                    )}
                   </div>
                 </li>
               );
@@ -155,7 +161,7 @@ export function BalanceBox({ title, b, children }: { title: ReactNode; b: DirBal
       <b>{title}</b>
       <br />Отримано: {uah(b.income)} · Повернення: {uah(b.refund)} · Перерозподіл: +{uah(b.tin)} / −{uah(b.tout)}
       <br />Використано: {uah(b.spent)} ·{' '}
-      {b.balance < 0 ? <b className="red">Нестача: {uah(-b.balance)}</b> : <b>Доступний залишок: {uah(b.balance)}</b>}
+      {b.balance < 0 ? <b className="red">Нестача: {uah(-b.balance)}</b> : <b>Залишок отриманих коштів: {uah(b.balance)}</b>}
       {children}
     </div>
   );
@@ -262,7 +268,7 @@ export function TransferForm({ dirs, categories, today }: { dirs: DirOption[]; c
   }, [state]);
   const src = all.find((o) => o.key === from);
   const dst = all.find((o) => o.key === to);
-  const avail = src?.balance.balance ?? 0;
+  const avail = src?.available ?? 0;
   const amount = parseAmount(sum) ?? 0;
   const problem = !from
     ? 'Оберіть напрям, з якого перерозподілити'
@@ -270,8 +276,10 @@ export function TransferForm({ dirs, categories, today }: { dirs: DirOption[]; c
       ? 'Оберіть напрям, на який перерозподілити'
       : from === to
         ? 'Не можна перерозподілити кошти на той самий напрям'
-        : avail <= 0
-          ? 'На цьому напрямі немає доступного залишку'
+        : src?.lock && src.balance.balance > 0
+          ? src.lock
+          : avail <= 0
+          ? 'На цьому напрямі немає невикористаних отриманих коштів'
           : !sum
             ? ''
             : amount <= 0
@@ -292,8 +300,13 @@ export function TransferForm({ dirs, categories, today }: { dirs: DirOption[]; c
       }}
     >
       <input type="hidden" name="kind" value="transfer" />
-      <DirectionPicker options={all} name="dir" value={from} onChange={setFrom} label="З напряму" />
-      {src && <BalanceBox title={`Залишок напряму «${src.label}»`} b={src.balance} />}
+      <DirectionPicker options={all} name="dir" value={from} onChange={setFrom} label="З напряму" showAvailable />
+      {src && (
+        <BalanceBox title={`Залишок напряму «${src.label}»`} b={src.balance}>
+          <br />
+          {src.lock && src.balance.balance > 0 ? <span className="amber">{src.lock}</span> : <b className="green">Доступно для перерозподілу: {uah(src.available)}</b>}
+        </BalanceBox>
+      )}
       <DirectionPicker
         options={all}
         name="to_dir"
@@ -313,7 +326,7 @@ export function TransferForm({ dirs, categories, today }: { dirs: DirOption[]; c
           onDone={(o) => {
             if (!all.some((d) => d.key === o.key)) {
               const label = o.label;
-              setExtra((x) => [...x, { key: o.key, label, hint: o.hint, group: 'Статті бюджету', level: o.hint ? 1 : 0, search: `${label} ${o.hint ?? ''}`.toLowerCase(), balance: EMPTY_BALANCE }]);
+              setExtra((x) => [...x, { key: o.key, label, hint: o.hint, group: 'Статті бюджету', level: o.hint ? 1 : 0, search: `${label} ${o.hint ?? ''}`.toLowerCase(), balance: EMPTY_BALANCE, available: 0 }]);
             }
             setTo(o.key);
             setAdding(false);
@@ -339,7 +352,7 @@ export function TransferForm({ dirs, categories, today }: { dirs: DirOption[]; c
       </label>
       {src && (
         <div className="info-box" style={{ marginBottom: 12 }}>
-          Доступний залишок: <b>{uah(avail)}</b> · Сума: <b>{uah(amount)}</b> · Залишок після: <b className={avail - amount < 0 ? 'red' : ''}>{uah(r2(avail - amount))}</b>
+          Доступно для перерозподілу: <b>{uah(avail)}</b> · Сума: <b>{uah(amount)}</b> · Залишок після: <b className={avail - amount < 0 ? 'red' : ''}>{uah(r2(avail - amount))}</b>
         </div>
       )}
       {!state.ok && ready && src && dst && (
