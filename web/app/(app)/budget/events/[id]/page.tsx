@@ -55,7 +55,6 @@ export default async function EventCabinet({ params, searchParams }: { params: P
     number.set(t.id, `${i + 1}.`);
     ev.items.filter((k) => k.parent_id === t.id).sort((a, b) => a.sort_order - b.sort_order).forEach((k, j) => number.set(k.id, `${i + 1}.${j + 1}`));
   });
-  const deviation = s.fact - s.plan;
   const missing = [
     s.open ? `відкриті витрати ${uah(s.open)}` : '',
     s.docs.missing ? `без документів: ${s.docs.missing}` : '',
@@ -95,7 +94,12 @@ export default async function EventCabinet({ params, searchParams }: { params: P
           <div className="grid">
             <Metric label="План" value={uah(s.plan)} note={`погоджено статей: ${s.approval.yes} з ${s.approval.total}`} />
             <Metric label="Факт" value={uah(s.fact)} />
-            <Metric label="Відхилення" value={uah(deviation)} tone={deviation > 0 ? 'red' : deviation < 0 ? 'green' : undefined} note={deviation > 0 ? 'перевищено план' : deviation < 0 ? 'економія' : ''} />
+            <Metric
+              label="Відхилення"
+              value={uah(s.rejected)}
+              tone={s.rejected > 0 ? 'red' : 'green'}
+              note={[s.rejected > 0 ? 'не погоджено статей кошторису' : 'усі рішення — «Погоджено»', s.pending > 0 ? `очікує рішення: ${uah(s.pending)}` : ''].filter(Boolean).join(' · ')}
+            />
             <Metric label="Фінансове закриття" value={s.closed ? 'Закрито' : 'Перевірка'} tone={s.closed ? 'green' : 'amber'} note={s.closed ? 'Усе оплачено й підтверджено' : missing.join(' · ') || 'Захід ще не завершено'} />
           </div>
           <div className="card rounded-3xl bg-white shadow-card">
