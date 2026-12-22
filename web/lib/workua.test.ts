@@ -10,6 +10,7 @@ import {
   workuaQuota,
   workuaResponseFile,
   workuaDiagnose,
+  workuaProbe,
   workuaResponses,
 } from './workua';
 
@@ -97,6 +98,26 @@ describe('Work.ua API', () => {
       { id: 6, jobId: null, date: '2026-12-22T10:00:00+02:00', fio: '', kind: 'messenger' },
       { id: 5, jobId: 1, date: '2026-12-20T10:00:00+02:00', fio: 'Гончаров Іван', kind: 'send' },
     ]);
+  });
+
+  it('глибша перевірка: порядок відгуків, свіжі вакансії і кандидати', async () => {
+    const r = (date: string) => ({ id: 1, date });
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(json({ items: [r('2026-11-13T10:00:00+02:00'), r('2026-11-01T10:00:00+02:00')] }))
+        .mockResolvedValueOnce(json({ items: [r('2026-11-13T10:00:00+02:00')] }))
+        .mockResolvedValueOnce(json({ items: [r('2026-10-01T10:00:00+02:00')] }))
+        .mockResolvedValueOnce(json({ items: [{ id: 9, name: 'Бухгалтер', date: '2026-12-20T10:00:00+02:00' }] }))
+        .mockResolvedValueOnce(json({ items: [r('2026-12-22T10:00:00+02:00')] }))
+        .mockResolvedValueOnce(json({ items: [{ candidate_id: 1, updated_datetime: '2026-12-22T11:00:00+02:00' }], pagination: { total: 120 } })),
+    );
+    const p = await workuaProbe(creds);
+    expect(p.firstIsNewest).toBe(true);
+    expect(p.sort1).toBe('2026-10-01T10:00:00+02:00');
+    expect(p.jobs).toEqual([{ id: 9, name: 'Бухгалтер', date: '2026-12-20T10:00:00+02:00', responses: 1, newest: '2026-12-22T10:00:00+02:00' }]);
+    expect(p.candidates).toEqual({ total: 120, newest: '2026-12-22T11:00:00+02:00', withJobs: 1 });
   });
 
   it('залишки публікацій і контактів', async () => {
