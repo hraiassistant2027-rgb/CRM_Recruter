@@ -314,11 +314,14 @@ export function responseToCandidate(r: WorkuaResponse) {
   };
 }
 
+export type WorkuaLatest = { id: number; jobId: number | null; date: string | null; fio: string; kind: string };
+
 export type WorkuaDiagnosis = {
   jobsOwn: number;
   jobsCompany: number;
   responses: Record<string, number>;
   shape: string;
+  latest: WorkuaLatest[];
 };
 
 // Діагностика кабінету без персональних даних: скільки вакансій і відгуків бачить цей вхід
@@ -330,11 +333,25 @@ export async function workuaDiagnose(c: WorkuaCreds): Promise<WorkuaDiagnosis> {
   const own = await getJson(c, '/jobs/my?page=1&limit=100');
   const company = await getJson(c, '/jobs/my?all=1&page=1&limit=100');
   const responses: Record<string, number> = {};
+  const latest: WorkuaLatest[] = [];
   let shape = '';
   for (const t of ['send', 'phonecall', 'messenger']) {
     const d = await getJson(c, `/jobs/responses?limit=50&from_type[]=${t}`);
-    responses[t] = items(d).length;
+    const list = items(d);
+    responses[t] = list.length;
     if (!shape && d !== null) shape = Array.isArray(d) ? 'масив' : `ключі: ${Object.keys(d as object).slice(0, 6).join(', ')}`;
+    for (const r of list.slice(0, 10)) {
+      const id = num(r.id);
+      if (!id) continue;
+      latest.push({
+        id,
+        jobId: num(r.job_id),
+        date: typeof r.date === 'string' ? r.date : null,
+        fio: String(r.fio ?? '').trim(),
+        kind: typeof r.from_type === 'string' && r.from_type ? r.from_type : t,
+      });
+    }
   }
-  return { jobsOwn: count(own), jobsCompany: count(company), responses, shape: shape || 'порожньо (404)' };
+  latest.sort((a, b) => (Date.parse(b.date ?? '') || 0) - (Date.parse(a.date ?? '') || 0));
+  return { jobsOwn: count(own), jobsCompany: count(company), responses, shape: shape || 'порожньо (404)', latest: latest.slice(0, 15) };
 }
