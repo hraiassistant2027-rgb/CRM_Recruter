@@ -14,8 +14,9 @@ import { kyivToDate } from '@/lib/time';
 import { addDays, kyivToday } from '@/lib/vacancy-report';
 import { MATERIAL_MAX_BYTES, materialMime, storageName } from '@/lib/learning';
 import { money } from '@/lib/ad-costs';
-import { BUDGET_STATUSES, DOC_TYPES, nextDate, parseAmount, PERIOD_LABELS, type RecurringPeriod } from '@/lib/budget';
+import { BUDGET_STATUSES, dirColumns, DOC_TYPES, nextDate, parseAmount, PERIOD_LABELS, type RecurringPeriod } from '@/lib/budget';
 import type { FormState } from '@/lib/form-state';
+import { loadBalances } from './load';
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Вкажіть дату');
 const blank = (v: unknown) => (v == null ? '' : v);
@@ -26,6 +27,8 @@ const amount = z.preprocess(
   z.coerce.number({ message: 'Вкажіть суму' }).positive('Сума має бути більше нуля').max(100_000_000, 'Завелика сума'),
 );
 const round = (n: number) => Math.round(n * 100) / 100;
+// Сума з копійками: «1 234,50 грн»
+const hrn = (n: number) => `${round(n).toLocaleString('uk-UA', { maximumFractionDigits: 2 }).replace(/\s/g, '\u00a0')} грн`;
 
 async function guard() {
   const session = await requireSession();
@@ -62,6 +65,7 @@ const expenseSchema = z.object({
   project_id: optId,
   estimate_item_id: optId,
   funding_source: z.preprocess((v) => v || 'direct', z.enum(['direct', 'received', 'personal'])),
+  paid_by: optText(200),
   comment: optText(1000),
 });
 
@@ -96,7 +100,7 @@ export async function saveExpense(_prev: FormState, form: FormData): Promise<For
   if ((v.status === 'approved' || v.status === 'rejected' || v.status === 'rework') && v.status !== old?.status && !can(session.permissions, 'budget.approve')) {
     return { error: 'Погоджувати, відхиляти і повертати на доопрацювання може лише керівник з правом погодження' };
   }
-  const row: Record<string, unknown> = { ...v, amount: round(v.amount), project_id: v.estimate_item_id ? null : v.project_id };
+  const row: Record<string, unknown> = { ...v, amount: round(v.amount), project_id: v.estimate_item_id ? null : v.project_id, paid_by: v.funding_source === 'personal' ? v.paid_by : null };
   const file = form.get('file');
   let newPath: string | null = null;
   if (file instanceof File && file.size > 0) {
@@ -382,50 +386,135 @@ export async function deleteEstimateItem(id: string, projectId: string): Promise
   return { ok: 'Статтю видалено' };
 }
 
+const dirKey = z.preprocess(blank, z.string().max(60)).transform((v) => v || null);
 const fundingSchema = z.object({
-  kind: z.enum(['income', 'refund', 'transfer', 'compensation']),
+  kind: z.enum(['income', 'refund', 'transfer']),
   project_id: optId,
-  to_project_id: optId,
   estimate_item_id: optId,
+  dir: dirKey,
+  to_dir: dirKey,
   amount,
   received_on: date,
   source: optText(200),
   comment: optText(1000),
 });
-const FUNDING_OK = { income: 'Надходження записано', refund: 'Повернення записано', transfer: 'Перерозподіл записано', compensation: 'Компенсацію записано' };
+const FUNDING_OK = { income: 'Надходження записано', refund: 'Повернення записано', transfer: 'Перерозподіл записано' };
 
-// Надходження / повернення / компенсація на напрям (захід або «Загальні витрати»).
-// Перерозподіл — парою записів: мінус з одного напряму, плюс на інший.
+// Надходження / повернення на напрям (захід, стаття кошторису, регулярний платіж, витрата, стаття бюджету або «Загальні витрати»).
+// Перерозподіл — одна операція з одним номером: мінус з одного напряму і плюс на інший одним записом у базу.
+// Загальна сума отриманих коштів не змінюється; витрат, надходжень, факту і оплат перерозподіл не створює.
 export async function saveFunding(_prev: FormState, form: FormData): Promise<FormState> {
   if (!(await guard())) return DENIED;
   const parsed = fundingSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: firstIssue(parsed.error) };
-  const { to_project_id, ...v } = parsed.data;
-  const base = { ...v, amount: round(v.amount) };
+  const { dir, to_dir, ...v } = parsed.data;
+  const base = { kind: v.kind, amount: round(v.amount), received_on: v.received_on, source: v.source, comment: v.comment };
   const supabase = await createClient();
+  const from = dir ? dirColumns(dir) : { project_id: v.project_id, estimate_item_id: v.estimate_item_id, recurring_id: null, expense_id: null, category_id: null };
+  if (!from) return { error: 'Оберіть напрям' };
   let rows: Record<string, unknown>[];
   if (v.kind === 'transfer') {
-    if (v.project_id === to_project_id) return { error: 'Оберіть різні напрями: звідки і куди перерозподілити' };
+    const to = to_dir ? dirColumns(to_dir) : null;
+    if (!dir) return { error: 'Оберіть напрям, з якого перерозподілити' };
+    if (!to) return { error: 'Оберіть напрям, на який перерозподілити' };
+    if (dir === to_dir) return { error: 'Не можна перерозподілити кошти на той самий напрям' };
+    // Перевірка залишку безпосередньо перед збереженням
+    const available = (await loadBalances()).get(dir)?.balance ?? 0;
+    if (base.amount > available) return { error: available > 0 ? `Сума більша за доступний залишок напряму (${hrn(available)})` : 'На цьому напрямі немає доступного залишку' };
+    const transfer_id = crypto.randomUUID();
     rows = [
-      { ...base, estimate_item_id: null, amount: -base.amount },
-      { ...base, project_id: to_project_id, estimate_item_id: null },
+      { ...base, ...from, amount: -base.amount, transfer_id },
+      { ...base, ...to, transfer_id },
     ];
-  } else rows = [base];
+  } else rows = [{ ...base, ...from }];
   const { error } = await supabase.from('budget_funding').insert(rows);
   if (error) return { error: dbError(error) };
-  refresh(v.project_id ? `/growth-projects/${v.project_id}` : undefined);
+  refresh(from.project_id ? `/growth-projects/${from.project_id}` : undefined);
   return { ok: FUNDING_OK[v.kind] };
 }
 
+// Видалення запису руху коштів; перерозподіл видаляється цілою операцією (обидві половини)
 export async function deleteFunding(id: string, projectId: string): Promise<FormState> {
   if (!(await guard())) return DENIED;
   if (!uuidSchema.safeParse(id).success || (projectId && !uuidSchema.safeParse(projectId).success)) return { error: 'Невірні дані' };
   const supabase = await createClient();
-  const { data, error } = await supabase.from('budget_funding').delete().eq('id', id).select('id');
+  const { data: row } = await supabase.from('budget_funding').select('id, transfer_id').eq('id', id).maybeSingle<{ id: string; transfer_id: string | null }>();
+  if (!row) return DENIED;
+  const q = supabase.from('budget_funding').delete();
+  const { data, error } = await (row.transfer_id ? q.eq('transfer_id', row.transfer_id) : q.eq('id', id)).select('id');
   if (error) return { error: dbError(error) };
   if (!data?.length) return DENIED;
   refresh(projectId ? `/growth-projects/${projectId}` : undefined);
-  return { ok: 'Запис видалено' };
+  return { ok: row.transfer_id ? 'Перерозподіл скасовано' : 'Запис видалено' };
+}
+
+// Новий напрям (№07): стаття або підстаття в наявному довіднику «Статті бюджету на підбір».
+// Не створює жодної витрати чи фінансового запису. Якщо такий напрям уже є — пропонуємо обрати його.
+export type DirectionResult = { error?: string; key?: string; label?: string; duplicate?: { key: string; label: string } };
+const directionSchema = z.object({
+  name: z.string().trim().min(2, 'Вкажіть назву напряму').max(100, 'Назва — до 100 символів'),
+  parent_id: optId,
+  comment: optText(500),
+});
+export async function createDirection(input: { name: string; parent_id?: string; comment?: string }): Promise<DirectionResult> {
+  if (!(await guard())) return DENIED;
+  const parsed = directionSchema.safeParse(input);
+  if (!parsed.success) return { error: firstIssue(parsed.error) };
+  const v = parsed.data;
+  const supabase = await createClient();
+  const { data: same } = await supabase.from('budget_categories').select('id, name, is_active').ilike('name', v.name.replace(/[%_\\]/g, (c) => `\\${c}`)).limit(1);
+  const dup = (same ?? [])[0] as { id: string; name: string; is_active: boolean } | undefined;
+  if (dup) {
+    if (!dup.is_active) return { error: `Напрям «${dup.name}» уже є в довіднику, але вимкнений. Увімкніть його в Налаштуваннях → Довідники.` };
+    return { duplicate: { key: `category:${dup.id}`, label: dup.name } };
+  }
+  const { data, error } = await supabase.from('budget_categories').insert({ name: v.name, parent_id: v.parent_id, comment: v.comment }).select('id, name').single<{ id: string; name: string }>();
+  if (error) return { error: dbError(error) };
+  refresh();
+  revalidatePath('/settings/dictionaries');
+  return { key: `category:${data.id}`, label: data.name };
+}
+
+// Компенсація співробітнику особистих витрат (№08): окрема операція, прив'язана до витрати.
+// Факт витрати не змінюється. З отриманих коштів — зменшує залишок напряму; напряму від компанії — лише борг.
+const compensationSchema = z.object({
+  recipient: z.string().trim().min(2, 'Вкажіть, кому компенсовано').max(200),
+  dir: z.string().min(1, 'Оберіть напрям'),
+  expense_id: z.preprocess(blank, uuidSchema.or(z.literal(''))).refine((v) => !!v, 'Оберіть витрату, за яку компенсуєте'),
+  amount,
+  received_on: date,
+  source: optText(200),
+  comp_source: z.enum(['direct', 'received'], { message: 'Оберіть джерело коштів для компенсації' }),
+  comment: optText(1000),
+  set_payer: z.preprocess(blank, z.string()).optional(),
+});
+export async function saveCompensation(_prev: FormState, form: FormData): Promise<FormState> {
+  if (!(await guard())) return DENIED;
+  const parsed = compensationSchema.safeParse(Object.fromEntries(form));
+  if (!parsed.success) return { error: firstIssue(parsed.error) };
+  const { dir, set_payer, ...v } = parsed.data;
+  const cols = dirColumns(dir);
+  if (!cols || cols.expense_id) return { error: 'Оберіть напрям' };
+  const supabase = await createClient();
+  type Exp = { id: string; title: string; amount: number; funding_source: string; status: string; paid_by: string | null };
+  const { data: exp } = await supabase.from('budget_expenses').select('id, title, amount, funding_source, status, paid_by').eq('id', v.expense_id).maybeSingle<Exp>();
+  if (!exp) return { error: 'Витрату не знайдено' };
+  if (exp.funding_source !== 'personal') return { error: 'Компенсувати можна лише витрату, оплачену особистими коштами співробітника' };
+  const { data: done } = await supabase.from('budget_funding').select('amount').eq('kind', 'compensation').eq('expense_id', exp.id);
+  const debt = round(Number(exp.amount) - ((done ?? []) as { amount: number }[]).reduce((a, r) => a + Number(r.amount), 0));
+  if (debt <= 0) return { error: 'Цю витрату вже повністю компенсовано' };
+  if (round(v.amount) > debt) return { error: `Сума більша за залишок заборгованості (${hrn(debt)})` };
+  if (v.comp_source === 'received') {
+    const available = (await loadBalances()).get(dir)?.balance ?? 0;
+    if (round(v.amount) > available) return { error: available > 0 ? `На напрямі лише ${hrn(available)} отриманих коштів. Оберіть інший напрям або джерело «Компанія напряму».` : 'На цьому напрямі немає отриманих коштів. Оберіть інший напрям або джерело «Компанія напряму».' };
+  }
+  const { error } = await supabase.from('budget_funding').insert({ ...cols, ...v, kind: 'compensation', amount: round(v.amount), expense_id: exp.id });
+  if (error) return { error: dbError(error) };
+  // Старі витрати без платника: платника вказано вручну у вікні компенсації
+  if (!exp.paid_by && set_payer === '1') await supabase.from('budget_expenses').update({ paid_by: v.recipient }).eq('id', exp.id).is('paid_by', null);
+  refresh(cols.project_id ? `/growth-projects/${cols.project_id}` : undefined);
+  const left = round(debt - v.amount);
+  return { ok: left > 0 ? `Компенсацію записано. Залишок боргу: ${hrn(left)}` : 'Компенсацію записано. Витрату повністю компенсовано' };
 }
 
 // ---------------------------------------------------------------------
@@ -652,7 +741,7 @@ export async function setItemFact(input: {
 
   if (target === 'new') {
     const add = round(total - fact);
-    if (add <= 0) return { error: `Нова витрата має бути більшою за нуль: факт уже ${money(fact)} грн` };
+    if (add <= 0) return { error: `Нова витрата має бути більшою за нуль: факт уже ${money(fact)}` };
     if (!input.fields) return { need: 'fields', amount: add };
     const f = factFields.safeParse(input.fields);
     if (!f.success) return { error: firstIssue(f.error) };
@@ -668,36 +757,19 @@ export async function setItemFact(input: {
     });
     if (error) return { error: dbError(error) };
     refresh(`/growth-projects/${item.project_id}`);
-    return { ok: `Додано витрату ${money(add)} грн` };
+    return { ok: `Додано витрату ${money(add)}` };
   }
 
   const exp = paid.find((e) => e.id === target);
   if (!exp) return { error: 'Витрату не знайдено' };
   const others = round(fact - exp.amount);
   const next = round(total - others);
-  if (next <= 0) return { error: `Інші витрати статті вже ${money(others)} грн — сума цієї витрати має бути більшою за нуль` };
+  if (next <= 0) return { error: `Інші витрати статті вже ${money(others)} — сума цієї витрати має бути більшою за нуль` };
   const { data, error } = await supabase.from('budget_expenses').update({ amount: next }).eq('id', exp.id).select('id');
   if (error) return { error: dbError(error) };
   if (!data?.length) return DENIED;
   refresh(`/growth-projects/${item.project_id}`);
-  return { ok: `Витрату «${exp.title}» виправлено: ${money(next)} грн` };
-}
-
-// Особисті кошти співробітника: позначка «Компенсовано з отриманих коштів» (дата) або зняти її
-export async function setCompensated(id: string, on: boolean): Promise<FormState> {
-  if (!(await guard())) return DENIED;
-  if (!uuidSchema.safeParse(id).success) return { error: 'Невірні дані' };
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from('budget_expenses')
-    .update({ compensated_at: on ? kyivToday() : null })
-    .eq('id', id)
-    .eq('funding_source', 'personal')
-    .select('id');
-  if (error) return { error: dbError(error) };
-  if (!data?.length) return { error: 'Витрату з особистих коштів не знайдено' };
-  refresh();
-  return { ok: on ? 'Позначено: компенсовано співробітнику' : 'Компенсацію знято' };
+  return { ok: `Витрату «${exp.title}» виправлено: ${money(next)}` };
 }
 
 // ---------------------------------------------------------------------

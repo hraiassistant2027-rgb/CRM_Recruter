@@ -87,9 +87,9 @@ select tst.blocked($$update public.budget_expenses set funding_source = 'cash' w
 insert into public.budget_funding (kind, amount, received_on, source) values ('income', 1000, current_date, 'Фінвідділ');
 select tst.ok((select workspace_id from public.budget_funding where project_id is null) = 'a1000000-0000-0000-0000-000000000001',
               'надходження на «Загальні витрати» — без заходу, у поточному просторі');
-insert into public.budget_funding (project_id, kind, amount, received_on) values
-  (null, 'transfer', -300, current_date),
-  ('57000000-0000-0000-0000-000000000001', 'transfer', 300, current_date);
+insert into public.budget_funding (project_id, kind, amount, received_on, transfer_id) values
+  (null, 'transfer', -300, current_date, '57900000-0000-0000-0000-000000000001'),
+  ('57000000-0000-0000-0000-000000000001', 'transfer', 300, current_date, '57900000-0000-0000-0000-000000000001');
 select tst.ok((select sum(amount) from public.budget_funding where kind = 'transfer') = 0, 'перерозподіл — пара записів мінус / плюс');
 select tst.blocked($$insert into public.budget_funding (kind, amount, received_on) values ('income', -5, current_date)$$,
                    'від’ємна сума — лише для перерозподілу');
@@ -144,6 +144,48 @@ select tst.ok((select count(*) from public.budget_project_history('57000000-0000
 insert into public.budget_reports (title, kind, params, snapshot) values ('Знімок', 'event', '{}', '<div id="printpaper">Звіт</div>');
 select tst.ok((select snapshot from public.budget_reports where title = 'Знімок') like '%printpaper%', 'архів зберігає знімок звіту');
 delete from public.budget_reports where title = 'Знімок';
+
+-- №07: напрями, підстатті, перерозподіл однією операцією
+select tst.blocked($$insert into public.budget_funding (kind, amount, received_on) values ('transfer', 50, current_date)$$,
+                   'перерозподіл без номера операції не записується');
+select tst.blocked($$insert into public.budget_funding (kind, amount, received_on, transfer_id) values ('transfer', 50, current_date, '57900000-0000-0000-0000-000000000002')$$,
+                   'половина перерозподілу без пари не записується');
+insert into public.budget_categories (id, name, parent_id, comment)
+select '57400000-0000-0000-0000-000000000001', '  Work.ua  ', id, 'Пакети вакансій' from public.budget_categories where code = 'software';
+select tst.ok((select name from public.budget_categories where id = '57400000-0000-0000-0000-000000000001') = 'Work.ua', 'новий напрям — підстаття в тому ж довіднику');
+select tst.blocked($$insert into public.budget_categories (name, parent_id) values ('Третій рівень статті', '57400000-0000-0000-0000-000000000001')$$,
+                   'підстатті лише одного рівня');
+select tst.ok((select count(*) from public.budget_expenses where title = 'Work.ua') = 0, 'створення напряму не створює витрату');
+insert into public.budget_funding (kind, amount, received_on, transfer_id, project_id, category_id, recurring_id) values
+  ('transfer', -100, current_date, '57900000-0000-0000-0000-000000000003', '57000000-0000-0000-0000-000000000001', null, null),
+  ('transfer', 100, current_date, '57900000-0000-0000-0000-000000000003', null, '57400000-0000-0000-0000-000000000001', null);
+select tst.ok((select project_id is null from public.budget_funding where category_id = '57400000-0000-0000-0000-000000000001'),
+              'напрям-стаття бюджету без заходу');
+select tst.ok((select sum(amount) from public.budget_funding where kind = 'transfer') = 0, 'перерозподіл не змінює загальну суму');
+insert into public.budget_funding (kind, amount, received_on, transfer_id, recurring_id)
+select 'transfer', v, current_date, '57900000-0000-0000-0000-000000000004', case when v > 0 then id end
+from public.budget_recurring, (values (-40), (40)) t(v);
+select tst.ok((select project_id is null from public.budget_funding where recurring_id is not null), 'напрям — регулярний платіж');
+
+-- №08: компенсація особистих витрат співробітникам
+insert into public.budget_expenses (id, category_id, title, amount, expense_date, status, funding_source, paid_by, estimate_item_id)
+select '57200000-0000-0000-0000-000000000003', id, 'Таксі на захід', 2500, current_date, 'paid', 'personal', 'Олена Тестова',
+       (select id from public.budget_estimate_items where title = 'Powerbank')
+from public.budget_categories where code = 'events';
+select tst.blocked($$insert into public.budget_funding (kind, amount, received_on, expense_id, comp_source) values ('compensation', 100, current_date, '57200000-0000-0000-0000-000000000003', 'direct')$$,
+                   'компенсація без отримувача не записується');
+select tst.blocked($$insert into public.budget_funding (kind, amount, received_on, recipient, comp_source) values ('compensation', 100, current_date, 'Олена Тестова', 'direct')$$,
+                   'компенсація лише з прив''язкою до витрати');
+insert into public.budget_funding (kind, amount, received_on, expense_id, recipient, comp_source, project_id)
+values ('compensation', 1000, current_date, '57200000-0000-0000-0000-000000000003', 'Олена Тестова', 'received', '57000000-0000-0000-0000-000000000001');
+insert into public.budget_funding (kind, amount, received_on, expense_id, recipient, comp_source)
+values ('compensation', 1000, current_date, '57200000-0000-0000-0000-000000000003', 'Олена Тестова', 'direct');
+select tst.ok((select sum(amount) from public.budget_funding where expense_id = '57200000-0000-0000-0000-000000000003') = 2000, 'часткові компенсації додаються');
+select tst.blocked($$insert into public.budget_funding (kind, amount, received_on, expense_id, recipient, comp_source) values ('compensation', 501, current_date, '57200000-0000-0000-0000-000000000003', 'Олена Тестова', 'direct')$$,
+                   'компенсація не більша за залишок боргу');
+select tst.ok((select amount from public.budget_expenses where id = '57200000-0000-0000-0000-000000000003') = 2500, 'компенсація не змінює факт витрати');
+select tst.blocked($$insert into public.budget_funding (kind, amount, received_on, expense_id, recipient, comp_source) values ('compensation', 10, current_date, '57200000-0000-0000-0000-000000000001', 'Олена Тестова', 'direct')$$,
+                   'компенсувати можна лише особисті кошти');
 
 select tst.login('00000000-0000-0000-0000-0000000000a3', 'aal2');
 select tst.blocked($$update public.budget_expenses set approved_amount = 2900 where id = '57200000-0000-0000-0000-000000000001'$$,

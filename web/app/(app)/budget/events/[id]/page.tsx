@@ -6,8 +6,9 @@ import { can } from '@/lib/permissions';
 import { createClient } from '@/lib/supabase/server';
 import { getWorkspaces } from '@/lib/workspace-server';
 import { kyivToday } from '@/lib/vacancy-report';
-import { DOC_TYPE_LABELS, EVENT_STATUS_LABELS, eventSummary, fileExt, FUNDING_LABELS, fundingSign, shortDate, SOURCE_LABELS, uah, type FundingRow } from '@/lib/budget';
-import { loadDocuments, loadEvents, loadHub } from '../../load';
+import { COMP_SOURCE_LABELS, compStatus, debtOf, DOC_TYPE_LABELS, EVENT_STATUS_LABELS, eventSummary, fileExt, FUNDING_LABELS, fundingSign, shortDate, SOURCE_LABELS, uah, type FundingRow } from '@/lib/budget';
+import { loadDebts, loadDirections, loadDocuments, loadEvents, loadHub } from '../../load';
+import { CompensationForm } from '../../dir';
 import { defaultLabel, DocPreview, Metric, StatusTag, Table, Top } from '../../kfui';
 import { AddExpense, DeleteFundingBtn, DeleteItemBtn, Dlg, EstimateForm, ExpenseHub, FundingForm, LabelForm, OpenExpense, type ItemMoney } from '../../kf';
 import { AddDocCard, ApprovalButtons, ApprovalSummary, DocActions, FactCell, FundingTable } from '../../kfx';
@@ -31,7 +32,7 @@ export default async function EventCabinet({ params, searchParams }: { params: P
   const tab = TABS.some(([k]) => k === rawTab) ? rawTab! : 'overview';
   const today = kyivToday();
   const supabase = await createClient();
-  const [[ev], hub, meta, reports, { current }, docs, log] = await Promise.all([
+  const [[ev], hub, meta, reports, { current }, docs, log, dirs, debts] = await Promise.all([
     loadEvents([id]),
     loadHub(today, today),
     supabase.from('growth_projects').select('created_at, created_by').eq('id', id).maybeSingle<{ created_at: string; created_by: string | null }>(),
@@ -39,6 +40,8 @@ export default async function EventCabinet({ params, searchParams }: { params: P
     getWorkspaces(),
     loadDocuments({ projectIds: [id] }),
     supabase.rpc('budget_project_history', { p_project: id, p_limit: 300 }),
+    tab === 'funding' ? loadDirections() : Promise.resolve([]),
+    tab === 'funding' ? loadDebts() : Promise.resolve([]),
   ]);
   if (!ev) notFound();
   const s = eventSummary(ev, today);
@@ -69,7 +72,9 @@ export default async function EventCabinet({ params, searchParams }: { params: P
   for (const r of s.rows) money[r.item.id] = { ...(money[r.item.id] ?? { received: 0, spent: 0, balance: 0 }), plan: r.plan };
   // Ієрархічний список статей для «+ Транш»: 1. Стаття / 1.1 Підстаття
   const trancheItems = s.rows.map((r) => ({ id: r.item.id, name: `${r.level ? '\u00a0\u00a0\u00a0\u00a0' : ''}${number.get(r.item.id)} ${r.item.title}` }));
-  const owed = s.owed.reduce((a, e) => a + e.amount, 0);
+  const owed = s.owed.reduce((a, e) => a + debtOf(e), 0);
+  // Спершу витрати цього заходу
+  const eventDebts = [...debts].sort((a, b) => Number(b.project_id === id) - Number(a.project_id === id));
   const reportHref = `/budget/reports/view?project=${id}&title=${encodeURIComponent(`Фінансовий звіт · ${ev.title}`)}`;
 
   return (
@@ -162,7 +167,7 @@ export default async function EventCabinet({ params, searchParams }: { params: P
                   <td><b>{e.title}</b><br /><small>{e.estimate_item_id ? itemOpts.find((o) => o.id === e.estimate_item_id)?.name : 'без статті'}</small></td>
                   <td className="num">{uah(e.amount)}</td>
                   <td><StatusTag status={e.status} /></td>
-                  <td>{SOURCE_LABELS[e.funding_source]}{e.funding_source === 'personal' && <><br /><small className={e.compensated_at ? '' : 'red'}>{e.compensated_at ? `компенсовано ${shortDate(e.compensated_at)}` : 'чекає компенсації'}</small></>}</td>
+                  <td>{SOURCE_LABELS[e.funding_source]}{e.funding_source === 'personal' && e.status === 'paid' && <><br /><small className={debtOf(e) > 0 ? 'red' : ''}>{compStatus(e)}{debtOf(e) > 0 ? ` · борг ${uah(debtOf(e))}` : ''}</small></>}</td>
                   <td><OpenExpense id={e.id} /></td>
                 </tr>
               ))}
@@ -181,32 +186,47 @@ export default async function EventCabinet({ params, searchParams }: { params: P
           )}
           {s.owed.length > 0 && (
             <div className="info-box" style={{ margin: '12px 0' }}>
-              <b>До компенсації співробітникам: {uah(owed)}</b> · {s.owed.length} витрат з особистих коштів. Позначка «Компенсовано з отриманих коштів» — у картці витрати; після неї сума входить у «Використано».
+              <b>Борг співробітникам: {uah(owed)}</b> · {s.owed.length} витрат з особистих коштів. Компенсація з отриманих коштів входить у «Використано»; компенсація напряму від компанії зменшує лише борг.
             </div>
           )}
           <p className="row">
             <Dlg label="+ Транш" title="Транш">
-              <FundingForm kind="income" projects={[]} projectId={id} items={trancheItems} today={today} info={money} />
+              <FundingForm kind="income" projectId={id} items={trancheItems} today={today} info={money} />
             </Dlg>
             <Dlg label="Повернення" title="Повернення">
-              <FundingForm kind="refund" projects={[]} projectId={id} items={trancheItems} today={today} info={money} />
+              <FundingForm kind="refund" projectId={id} items={trancheItems} today={today} info={money} />
             </Dlg>
-            <Dlg label="Компенсація" title="Компенсація">
-              <FundingForm kind="compensation" projects={[]} projectId={id} items={trancheItems} today={today} info={money} />
+            <Dlg label="Компенсація" title="Компенсація співробітнику">
+              <CompensationForm dirs={dirs} debts={eventDebts} people={hub.options.people ?? []} today={today} presetDir={`event:${id}`} />
             </Dlg>
           </p>
-          <p className="muted">Баланс = отримано − використано − повернено ± перерозподіл. Залишок — додатний баланс, нестача — від’ємний. «Використано» — оплачені витрати з джерелом «Отримані кошти» та компенсовані особисті кошти; рахується по конкретній статті чи підстатті.</p>
+          <p className="muted">Баланс = отримано − використано − повернено ± перерозподіл. Залишок — додатний баланс, нестача — від’ємний. «Використано» — оплачені витрати з джерелом «Отримані кошти» та компенсації співробітникам з отриманих коштів; рахується по конкретній статті чи підстатті.</p>
           {ev.funding.length > 0 && (
             <>
               <h3 style={{ marginTop: 18 }}>Рух коштів</h3>
-              <Table head={['Дата', 'Операція', 'Сума', 'Стаття', 'Від кого / коментар', '']}>
+              <Table head={['Дата', 'Операція', 'Сума', 'Стаття', 'Від кого / кому / коментар', '']}>
                 {[...ev.funding].sort((a, b) => a.received_on.localeCompare(b.received_on)).map((f) => (
                   <tr key={f.id}>
                     <td className="num">{shortDate(f.received_on)}</td>
-                    <td>{FUNDING_LABELS[f.kind]}</td>
-                    <td className={`num ${fundingSign(f) < 0 ? 'red' : ''}`}>{uah(fundingSign(f))}</td>
+                    <td>
+                      {FUNDING_LABELS[f.kind]}
+                      {f.kind === 'transfer' && <><br /><small>внутрішній рух коштів</small></>}
+                      {f.kind === 'compensation' && f.comp_source && <><br /><small>{COMP_SOURCE_LABELS[f.comp_source]}</small></>}
+                    </td>
+                    <td className={`num ${fundingSign(f) < 0 || (f.kind === 'compensation' && f.comp_source === 'received') ? 'red' : ''}`}>
+                      {f.kind === 'compensation' ? (f.comp_source === 'received' ? uah(-f.amount) : <>{uah(f.amount)}<br /><small>не з балансу</small></>) : uah(fundingSign(f))}
+                    </td>
                     <td>{f.estimate_item_id ? itemOpts.find((o) => o.id === f.estimate_item_id)?.name : '—'}</td>
-                    <td>{[f.source, f.comment].filter(Boolean).join(' · ')}</td>
+                    <td>
+                      {f.kind === 'compensation' && (
+                        <>
+                          Кому: <b>{f.recipient || '—'}</b>
+                          {f.expense_id && <> · за «{ev.expenses.find((e) => e.id === f.expense_id)?.title ?? 'витрату'}»</>}
+                          <br />
+                        </>
+                      )}
+                      {[f.source && (f.kind === 'compensation' ? `від: ${f.source}` : f.source), f.comment].filter(Boolean).join(' · ')}
+                    </td>
                     <td><DeleteFundingBtn id={f.id} projectId={id} /></td>
                   </tr>
                 ))}
@@ -274,7 +294,7 @@ type LogRow = { at: string; actor_id: string | null; action: string; entity: str
 const ENTITY: Record<string, string> = { budget_expenses: 'Витрата', budget_funding: 'Фінансування', budget_estimate_items: 'Стаття кошторису', budget_documents: 'Документ', growth_projects: 'Картка заходу' };
 const FIELD: Record<string, string> = {
   title: 'назва', amount: 'сума', planned: 'план', status: 'статус', approval: 'погодження', expense_date: 'дата', funding_source: 'джерело',
-  estimate_item_id: 'стаття', compensated_at: 'компенсація', doc_type: 'тип', doc_date: 'дата документа', expense_id: 'витрата', comment: 'коментар',
+  estimate_item_id: 'стаття', compensated_at: 'компенсація', recipient: 'кому компенсовано', comp_source: 'джерело компенсації', paid_by: 'хто оплатив', transfer_id: 'операція перерозподілу', doc_type: 'тип', doc_date: 'дата документа', expense_id: 'витрата', comment: 'коментар',
   approved_amount: 'погоджена сума', cover_path: 'обкладинка', finance_label: 'підпис обкладинки', received_on: 'дата', quantity: 'кількість', unit_price: 'ціна', kind: 'операція',
 };
 const APPROVAL: Record<string, string> = { pending: 'очікує', approved: 'погоджено', rejected: 'не погоджено' };

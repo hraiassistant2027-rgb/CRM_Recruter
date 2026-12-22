@@ -4,10 +4,11 @@ import { requirePermission } from '@/lib/auth';
 import { can } from '@/lib/permissions';
 import { createClient } from '@/lib/supabase/server';
 import { addDays, kyivToday } from '@/lib/vacancy-report';
-import { byCategory, byMonth, eventSummary, fundingTotals, isOpen, MONTHS, MONTHS_SHORT, occurrences, uah, type Funding } from '@/lib/budget';
-import { loadEvents, loadHub } from './load';
+import { byCategory, byMonth, compUsesReceived, eventSummary, fundingTotals, isOpen, MONTHS, MONTHS_SHORT, occurrences, uah, type Funding } from '@/lib/budget';
+import { loadDebts, loadDirections, loadEvents, loadHub } from './load';
 import { Donut, Metric, MonthChart, Table, Top } from './kfui';
-import { AddExpense, BudgetModeToggle, Dlg, ExpenseHub, FundingForm, OpenExpense } from './kf';
+import { AddExpense, BudgetModeToggle, Dlg, ExpenseHub, OpenExpense } from './kf';
+import { CompensationForm, DirFundingForm, TransferForm } from './dir';
 
 export const metadata: Metadata = { title: 'Огляд фінансів' };
 
@@ -22,11 +23,14 @@ export default async function BudgetOverviewPage({ searchParams }: { searchParam
   const from = `${year}-01-01`;
   const to = `${year}-12-31`;
   const supabase = await createClient();
-  const [{ data, options, names, projects }, events, fundRes] = await Promise.all([
+  const [{ data, options, names }, events, fundRes, dirs, debts] = await Promise.all([
     loadHub(from, to),
     loadEvents(),
-    supabase.from('budget_funding').select('kind, amount, received_on').gte('received_on', from).lte('received_on', to).limit(10000),
+    supabase.from('budget_funding').select('kind, amount, received_on, comp_source').gte('received_on', from).lte('received_on', to).limit(10000),
+    loadDirections(),
+    loadDebts(),
   ]);
+  const compensate = typeof sp.compensate === 'string' && /^[0-9a-f-]{36}$/i.test(sp.compensate) ? sp.compensate : undefined;
   const canApprove = can(session.permissions, 'budget.approve');
 
   const cats = byCategory(data.categories, data.plans, data.expenses, from, to);
@@ -34,8 +38,14 @@ export default async function BudgetOverviewPage({ searchParams }: { searchParam
   const openSum = cats.reduce((a, r) => a + r.open, 0);
   const budget = cats.reduce((a, r) => a + r.plan, 0);
   const recurringLeft = data.recurring.reduce((a, r) => a + occurrences(r, today > from ? today : from, to).length * r.amount, 0);
-  const funding = fundingTotals(((fundRes.data ?? []) as Pick<Funding, 'kind' | 'amount'>[]).map((f) => ({ ...f, amount: Number(f.amount) })));
-  const usedReceived = data.expenses.filter((e) => e.status === 'paid' && e.funding_source === 'received').reduce((a, e) => a + e.amount, 0);
+  const fundRows = ((fundRes.data ?? []) as Pick<Funding, 'kind' | 'amount' | 'comp_source'>[]).map((f) => ({ ...f, amount: Number(f.amount) }));
+  const funding = fundingTotals(fundRows);
+  // Використано з отриманих коштів: оплачені витрати з джерелом «Отримані кошти» + компенсації співробітникам з отриманих коштів
+  const usedReceived =
+    data.expenses.filter((e) => e.status === 'paid' && e.funding_source === 'received').reduce((a, e) => a + e.amount, 0) +
+    fundRows.filter(compUsesReceived).reduce((a, f) => a + f.amount, 0);
+  const owed = debts.reduce((a, d) => a + d.debt, 0);
+  const topCats = data.categories.filter((c) => c.is_active && !c.parent_id && c.code !== 'ads').map((c) => ({ id: c.id, name: c.name }));
 
   const months = byMonth(year, data.plans, data.expenses)
     .map((m, i) => ({ ...m, label: MONTHS[i], short: MONTHS_SHORT[i] }))
@@ -56,7 +66,6 @@ export default async function BudgetOverviewPage({ searchParams }: { searchParam
     .sort((a, b) => a.date.localeCompare(b.date))
     .slice(0, 8);
   const pending = data.expenses.filter((e) => e.status === 'pending' || e.status === 'rework');
-  const projOpts = projects.map((p) => ({ id: p.id, name: p.name }));
 
   return (
     <ExpenseHub expenses={pending} options={options} names={names} canApprove={canApprove} today={today}>
@@ -79,6 +88,7 @@ export default async function BudgetOverviewPage({ searchParams }: { searchParam
         <Metric label="План витрат" value={uah(fact + openSum + recurringLeft)} note="Факт + майбутні платежі" />
         <Metric label="Отримане фінансування" value={uah(funding.net)} note="Надходження мінус повернення" />
         <Metric label="Залишок отриманих коштів" value={uah(funding.net - usedReceived)} note="Невикористані кошти" tone="green" />
+        <Metric label="Борг співробітникам" value={uah(owed)} note={debts.length ? `не компенсовано особистих витрат: ${debts.length}` : 'Усі особисті витрати компенсовано'} tone={owed > 0 ? 'amber' : undefined} />
         <div className="budget-only">
           <Metric label={`Бюджет на ${year}`} value={uah(budget)} note={<Link className="link" href={`/budget/plan?year=${year}`}>План бюджету</Link>} />
         </div>
@@ -88,16 +98,16 @@ export default async function BudgetOverviewPage({ searchParams }: { searchParam
       </div>
       <div className="row" style={{ marginBottom: 16 }}>
         <Dlg label="＋ Надходження" title="Надходження">
-          <FundingForm kind="income" projects={projOpts} today={today} />
+          <DirFundingForm kind="income" dirs={dirs} today={today} />
         </Dlg>
         <Dlg label="Повернення" title="Повернення">
-          <FundingForm kind="refund" projects={projOpts} today={today} />
+          <DirFundingForm kind="refund" dirs={dirs} today={today} />
         </Dlg>
         <Dlg label="Перерозподіл" title="Перерозподіл">
-          <FundingForm kind="transfer" projects={projOpts} today={today} />
+          <TransferForm dirs={dirs} categories={topCats} today={today} />
         </Dlg>
-        <Dlg label="Компенсація" title="Компенсація">
-          <FundingForm kind="compensation" projects={projOpts} today={today} />
+        <Dlg label="Компенсація" title="Компенсація співробітнику" initialOpen={!!compensate}>
+          <CompensationForm dirs={dirs} debts={debts} people={options.people ?? []} today={today} presetExpense={compensate} />
         </Dlg>
         <Link className="kf-btn secondary" href="/budget/reports">Звіт</Link>
       </div>

@@ -54,9 +54,12 @@ export default async function DictionariesPage() {
     supabase.from('legal_entities').select('id, name, color, is_active').order('sort_order').order('name'),
     supabase.from('projects').select('id, name, is_active').order('sort_order').order('name'),
     supabase.from('it_contacts').select('id, name, email, is_active').order('name'),
-    supabase.from('budget_categories').select('id, name, color, is_active').order('sort_order').order('name'),
+    supabase.from('budget_categories').select('id, name, color, is_active, parent_id').order('sort_order').order('name'),
   ]);
   const r = (reasons.data ?? []) as Item[];
+  // Статті бюджету: підстатті (нові напрями з бюджету) — одразу під своєю статтею
+  const bc = (budgetCats.data ?? []) as (Item & { parent_id: string | null })[];
+  const budgetItems = bc.filter((c) => !c.parent_id || !bc.some((p) => p.id === c.parent_id)).flatMap((c) => [c, ...bc.filter((k) => k.parent_id === c.id).map((k) => ({ ...k, name: `└ ${k.name}` }))]);
   return (
     <>
       <PageHeader
@@ -72,7 +75,7 @@ export default async function DictionariesPage() {
         <Section title="Об'єкти" hint="Будівельні об'єкти для вакансій" kind="sites" items={(sites.data ?? []) as Item[]} extraLabel="Адреса (необов'язково)" />
         <Section title="Підрозділи" hint="Відділи та служби компанії" kind="departments" items={(departments.data ?? []) as Item[]} />
         <Section title="Джерела кандидатів" hint="Звідки прийшов кандидат. Кольорова позначка — колір джерела у статистиці на головній" kind="sources" items={(sources.data ?? []) as Item[]} />
-        <Section title="Статті бюджету на підбір" hint="Розділ «Бюджет на підбір». «Реклама вакансій» рахується сама з «Витрат на пошук», її не вимкнути" kind="budget_categories" items={(budgetCats.data ?? []) as Item[]} />
+        <Section title="Статті бюджету на підбір" hint="Розділ «Бюджет на підбір». «Реклама вакансій» рахується сама з «Витрат на пошук», її не вимкнути. Підстатті (└) з’являються, коли в бюджеті створюють новий напрям" kind="budget_categories" items={budgetItems} />
         <Section title="Причини відмови компанії" hint="Етап «Відмова»" kind="company_reasons" items={r.filter((i) => i.side === 'company')} />
         <Section title="Причини відмови кандидата" hint="Етап «Кандидат відмовився»" kind="candidate_reasons" items={r.filter((i) => i.side === 'candidate')} />
       </div>
