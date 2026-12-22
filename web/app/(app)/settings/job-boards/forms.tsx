@@ -4,6 +4,7 @@ import { addJobBoardAccount, deleteJobBoardAccount, diagnoseJobBoard, type Diagn
 import { Alert, Button, Field, Input, Select } from '@/components/ui';
 import { SubmitButton } from '@/components/submit-button';
 import { initialFormState, type FormState } from '@/lib/form-state';
+import type { ProbeStep } from '@/lib/workua';
 
 function Msg({ s }: { s: FormState | null }) {
   if (!s) return null;
@@ -141,13 +142,29 @@ const KIND: Record<string, string> = { send: 'резюме', phonecall: 'від�
 
 export function DiagnoseButton({ id }: { id: string }) {
   const [busy, start] = useTransition();
-  const [msg, setMsg] = useState<(FormState & { rows?: DiagnoseRow[] }) | null>(null);
+  const [msg, setMsg] = useState<(FormState & { rows?: DiagnoseRow[]; probe?: ProbeStep[] }) | null>(null);
   return (
     <div className="w-full space-y-2">
       <Button variant="ghost" type="button" disabled={busy} onClick={() => start(async () => setMsg(await diagnoseJobBoard(id)))}>
         {busy ? 'Перевіряємо…' : 'Перевірити, що бачить CRM'}
       </Button>
       <Msg s={msg} />
+      {msg?.probe && msg.probe.length > 0 && (
+        <div className="overflow-x-auto">
+          <p className="mb-1 text-xs font-semibold">Звідки Work.ua віддає відгуки:</p>
+          <table className="w-full text-xs">
+            <tbody>
+              {msg.probe.map((p, i) => (
+                <tr key={i} className="border-t border-line">
+                  <td className="py-1 pr-3">{p.label}</td>
+                  <td className={`py-1 pr-3 ${p.ok ? '' : 'font-semibold text-danger'}`}>{p.info}</td>
+                  <td className="py-1 text-ink-soft whitespace-nowrap">{(p.ms / 1000).toFixed(1)} с</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
       {msg?.rows && msg.rows.length > 0 && (
         <div className="overflow-x-auto">
           <p className="mb-1 text-xs font-semibold">Останні відгуки, які Work.ua віддає цьому входу:</p>
