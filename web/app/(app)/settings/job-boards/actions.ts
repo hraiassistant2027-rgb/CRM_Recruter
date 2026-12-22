@@ -6,7 +6,8 @@ import { can } from '@/lib/permissions';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getWorkspaces } from '@/lib/workspace-server';
-import { encryptToken } from '@/lib/google';
+import { decryptToken, encryptToken } from '@/lib/google';
+import { WorkuaError, workuaDiagnose } from '@/lib/workua';
 import { attachPending, checkRobotaLogin, checkWorkuaLogin, syncJobBoards, type Provider } from '@/lib/job-boards';
 import { uuidSchema } from '@/lib/validation';
 import type { FormState } from '@/lib/form-state';
@@ -125,4 +126,32 @@ export async function syncJobBoardsNow(): Promise<FormState> {
   revalidatePath('/candidates');
   const head = r.imported ? `Нових відгуків: ${r.imported}${r.attached ? ` (у вакансії CRM: ${r.attached})` : ''}` : 'Нових відгуків немає';
   return r.errors.length ? { error: `${head}. ${r.errors.join('; ')}` } : { ok: head };
+}
+
+// Work.ua: що бачить цей вхід (кількість вакансій і відгуків, без персональних даних)
+export async function diagnoseJobBoard(id: string): Promise<FormState> {
+  const g = await guard();
+  if ('error' in g) return g;
+  if (!uuidSchema.safeParse(id).success || !(await ownAccount(id))) return { error: 'Кабінет не знайдено' };
+  const { data: acc } = await createAdminClient().from('job_board_accounts').select('provider, login, password_encrypted, status').eq('id', id).single();
+  if (!acc || acc.provider !== 'work_ua') return { error: 'Перевірка доступна для кабінетів Work.ua' };
+  if (acc.status === 'auth_error') return { error: 'Спершу оновіть пароль кабінету' };
+  try {
+    const d = await workuaDiagnose({ login: acc.login, password: decryptToken(acc.password_encrypted) });
+    const r = d.responses;
+    const lines = [
+      `Вакансії цього користувача: ${d.jobsOwn}; вакансії всієї компанії: ${d.jobsCompany}.`,
+      `Останні відгуки: з резюме ${r.send ?? 0}, відкрили телефон ${r.phonecall ?? 0}, написали в чат ${r.messenger ?? 0}.`,
+    ];
+    if (d.jobsCompany === 0)
+      lines.push(
+        'Work.ua не показує цьому користувачу жодної вакансії. Найімовірніше, він не адміністратор компанії або вакансії розміщені від іншої компанії. Дайте йому права адміністратора в кабінеті Work.ua або підключіть вхід, з якого публікуються вакансії.',
+      );
+    else if (d.jobsOwn === 0 && d.jobsCompany > 0)
+      lines.push('Вакансії розміщені від інших менеджерів компанії — CRM бачить їх завдяки правам адміністратора.');
+    lines.push(`(Технічно: відповідь відгуків — ${d.shape}.)`);
+    return { ok: lines.join(' ') };
+  } catch (e) {
+    return { error: e instanceof WorkuaError ? e.message : 'Не вдалося перевірити кабінет' };
+  }
 }

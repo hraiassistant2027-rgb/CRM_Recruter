@@ -313,3 +313,28 @@ export function responseToCandidate(r: WorkuaResponse) {
     confidential,
   };
 }
+
+export type WorkuaDiagnosis = {
+  jobsOwn: number;
+  jobsCompany: number;
+  responses: Record<string, number>;
+  shape: string;
+};
+
+// Діагностика кабінету без персональних даних: скільки вакансій і відгуків бачить цей вхід
+export async function workuaDiagnose(c: WorkuaCreds): Promise<WorkuaDiagnosis> {
+  const count = (d: unknown) => {
+    const total = Number((d as { pagination?: { total?: unknown } } | null)?.pagination?.total);
+    return Number.isFinite(total) && total > 0 ? total : items(d).length;
+  };
+  const own = await getJson(c, '/jobs/my?page=1&limit=100');
+  const company = await getJson(c, '/jobs/my?all=1&page=1&limit=100');
+  const responses: Record<string, number> = {};
+  let shape = '';
+  for (const t of ['send', 'phonecall', 'messenger']) {
+    const d = await getJson(c, `/jobs/responses?limit=50&from_type[]=${t}`);
+    responses[t] = items(d).length;
+    if (!shape && d !== null) shape = Array.isArray(d) ? 'масив' : `ключі: ${Object.keys(d as object).slice(0, 6).join(', ')}`;
+  }
+  return { jobsOwn: count(own), jobsCompany: count(company), responses, shape: shape || 'порожньо (404)' };
+}

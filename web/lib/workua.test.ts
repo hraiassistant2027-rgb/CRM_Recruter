@@ -9,6 +9,7 @@ import {
   workuaJobs,
   workuaQuota,
   workuaResponseFile,
+  workuaDiagnose,
   workuaResponses,
 } from './workua';
 
@@ -69,6 +70,28 @@ describe('Work.ua API', () => {
     expect(fetchMock.mock.calls[0][0]).toBe('https://api.work.ua/jobs/responses?limit=50&last_id=10&sort=1');
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(null, 404)));
     expect(await workuaResponses(creds)).toEqual([]);
+  });
+
+  it('усі види відгуків: резюме, телефон, чат', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(json({ status: 'ok', items: [] }));
+    vi.stubGlobal('fetch', fetchMock);
+    await workuaResponses(creds, { sort: 0, types: ['send', 'phonecall', 'messenger'] });
+    const url = new URL(fetchMock.mock.calls[0][0]);
+    expect(url.searchParams.getAll('from_type[]')).toEqual(['send', 'phonecall', 'messenger']);
+  });
+
+  it('діагностика: скільки вакансій і відгуків бачить вхід', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(json(null, 404))
+        .mockResolvedValueOnce(json({ status: 'ok', items: [{ id: 1 }, { id: 2 }], pagination: { total: 2 } }))
+        .mockResolvedValueOnce(json({ status: 'ok', items: [{ id: 5 }] }))
+        .mockResolvedValueOnce(json(null, 404))
+        .mockResolvedValueOnce(json({ status: 'ok', items: [{ id: 6 }] })),
+    );
+    expect(await workuaDiagnose(creds)).toEqual({ jobsOwn: 0, jobsCompany: 2, responses: { send: 1, phonecall: 0, messenger: 1 }, shape: 'ключі: status, items' });
   });
 
   it('залишки публікацій і контактів', async () => {
