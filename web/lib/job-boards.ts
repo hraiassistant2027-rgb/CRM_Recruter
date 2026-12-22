@@ -215,18 +215,23 @@ export async function attachPending(supabase: Supa, accountId: string, externalV
   const admin = createAdminClient();
   const { data } = await admin
     .from('job_board_applies')
-    .select('external_id, candidate_id')
+    .select('external_id, kind, candidate_id')
     .eq('account_id', accountId)
     .eq('external_vacancy_id', externalVacancyId)
     .is('application_id', null)
     .not('candidate_id', 'is', null)
     .limit(200);
   let n = 0;
-  for (const row of (data ?? []) as { external_id: number; candidate_id: string }[]) {
+  for (const row of (data ?? []) as { external_id: number; kind: string; candidate_id: string }[]) {
     const appId = await attach(supabase, vacancyId, row.candidate_id);
     if (appId) {
       n++;
-      await admin.from('job_board_applies').update({ application_id: appId }).eq('account_id', accountId).eq('external_id', row.external_id);
+      await admin
+        .from('job_board_applies')
+        .update({ application_id: appId })
+        .eq('account_id', accountId)
+        .eq('external_id', row.external_id)
+        .eq('kind', row.kind);
     }
   }
   return n;
@@ -319,42 +324,36 @@ const WORKUA_FIRST_DAYS = 60; // перша синхронізація: відг
 // Усі види відгуків, як у кабінеті Work.ua: резюме, відкритий телефон, повідомлення в чаті
 // (без параметра Work.ua віддає лише ті, де кандидат надіслав резюме)
 const WORKUA_TYPES = ['send', 'phonecall', 'messenger'];
-const WORKUA_RECHECK_DAYS = 2; // щоденна повторна перевірка: відгуки за 2 дні (частина приходить із запізненням)
+// Кожна синхронізація перечитує відгуки за останні 3 дні (від найновіших) і бере ті, яких ще немає в CRM.
+// Не покладаємось на номер останнього відгуку: у відгуків різних видів номери з різних рядів,
+// а частина відгуків, за словами Work.ua, приходить із запізненням.
+const WORKUA_WINDOW_DAYS = 3;
 const WORKUA_MAX_PAGES = 10;
 const DAY = 864e5;
+
+const kindOf = (r: WorkuaResponse): 'send' | 'phonecall' | 'messenger' =>
+  r.from_type === 'phonecall' || r.from_type === 'messenger' ? r.from_type : 'send';
 
 const responseTime = (r: WorkuaResponse) => {
   const t = Date.parse(r.date ?? '');
   return Number.isFinite(t) ? t : null;
 };
 
-// Від найновіших назад, доки не дійдемо до відгуків, старіших за `sinceMs`
+// Від найновіших назад, доки не дійдемо до відгуків, старіших за `sinceMs`.
+// Кожен вид відгуків — окремо: номери в них з різних рядів, тож гортати їх разом за номером не можна.
 async function responsesSince(creds: WorkuaCreds, sinceMs: number): Promise<WorkuaResponse[]> {
   const out: WorkuaResponse[] = [];
-  let before: number | null = null;
-  for (let page = 0; page < WORKUA_MAX_PAGES; page++) {
-    const list = await workuaResponses(creds, { sort: 0, beforeId: before, types: WORKUA_TYPES });
-    if (!list.length) break;
-    out.push(...list.filter((r) => (responseTime(r) ?? Date.now()) >= sinceMs));
-    const oldest = Math.min(...list.map((r) => r.id));
-    const oldestTime = Math.min(...list.map((r) => responseTime(r) ?? Date.now()));
-    if (list.length < RESPONSES_LIMIT || oldestTime < sinceMs || oldest === before) break;
-    before = oldest;
-  }
-  return out;
-}
-
-// Нові відгуки після останнього імпортованого (від старих до нових)
-async function responsesAfter(creds: WorkuaCreds, lastId: number): Promise<WorkuaResponse[]> {
-  const out: WorkuaResponse[] = [];
-  let cursor = lastId;
-  for (let page = 0; page < WORKUA_MAX_PAGES; page++) {
-    const list = await workuaResponses(creds, { sort: 1, lastId: cursor, types: WORKUA_TYPES });
-    const newer = list.filter((r) => r.id > cursor);
-    if (!newer.length) break;
-    out.push(...newer);
-    cursor = Math.max(...newer.map((r) => r.id));
-    if (list.length < RESPONSES_LIMIT) break;
+  for (const type of WORKUA_TYPES) {
+    let before: number | null = null;
+    for (let page = 0; page < WORKUA_MAX_PAGES; page++) {
+      const list = (await workuaResponses(creds, { sort: 0, beforeId: before, types: [type] })).map((r) => ({ ...r, from_type: r.from_type || type }));
+      if (!list.length) break;
+      out.push(...list.filter((r) => (responseTime(r) ?? Date.now()) >= sinceMs));
+      const oldest = Math.min(...list.map((r) => r.id));
+      const oldestTime = Math.min(...list.map((r) => responseTime(r) ?? Date.now()));
+      if (list.length < RESPONSES_LIMIT || oldestTime < sinceMs || oldest === before) break;
+      before = oldest;
+    }
   }
   return out;
 }
@@ -426,20 +425,25 @@ async function syncWorkua(supabase: Supa, acc: Account, budget: { left: number }
     }
   }
 
-  // 3. Відгуки: нові після останнього + раз на добу повторно за останні 2 дні
-  const cursor = Number(acc.cursor_id) || 0;
-  const fetched = cursor ? await responsesAfter(creds, cursor) : await responsesSince(creds, now - WORKUA_FIRST_DAYS * DAY);
-  const recheck = !!cursor && (!acc.recheck_at || now - Date.parse(acc.recheck_at) > DAY);
-  if (recheck) fetched.push(...(await responsesSince(creds, now - WORKUA_RECHECK_DAYS * DAY)));
-
-  const byId = new Map(fetched.map((r) => [r.id, r]));
-  const ids = [...byId.keys()];
-  const seen = new Set<number>();
+  // 3. Відгуки за останні дні (перша синхронізація — за 60 днів); у CRM лише ті, яких там ще немає
+  const firstSync = !acc.cursor_id;
+  const fetched = await responsesSince(creds, now - (firstSync ? WORKUA_FIRST_DAYS : WORKUA_WINDOW_DAYS) * DAY);
+  const key = (id: number, kind: string) => `${id}:${kind}`;
+  const byKey = new Map(fetched.map((r) => [key(r.id, kindOf(r)), r]));
+  const ids = [...new Set(fetched.map((r) => r.id))];
+  const seen = new Set<string>();
   for (let i = 0; i < ids.length; i += 200) {
-    const { data } = await admin.from('job_board_applies').select('external_id').eq('account_id', acc.id).in('external_id', ids.slice(i, i + 200));
-    for (const row of (data ?? []) as { external_id: number }[]) seen.add(Number(row.external_id));
+    const { data } = await admin
+      .from('job_board_applies')
+      .select('external_id, kind')
+      .eq('account_id', acc.id)
+      .in('external_id', ids.slice(i, i + 200));
+    for (const row of (data ?? []) as { external_id: number; kind: string }[]) seen.add(key(Number(row.external_id), row.kind));
   }
-  const fresh = [...byId.values()].filter((r) => !seen.has(r.id)).sort((x, y) => x.id - y.id);
+  const fresh = [...byKey.entries()]
+    .filter(([k]) => !seen.has(k))
+    .map(([, r]) => r)
+    .sort((x, y) => (responseTime(x) ?? 0) - (responseTime(y) ?? 0) || x.id - y.id);
 
   // Вакансії, яких немає у списку кабінету (наприклад, іншого менеджера), — теж показуємо для зв'язування
   const unknownJobs = [...new Set(fresh.map((r) => Number(r.job_id)).filter((id) => id > 0 && !links.has(id)))];
@@ -458,12 +462,8 @@ async function syncWorkua(supabase: Supa, acc: Account, budget: { left: number }
     failed.push(
       'Work.ua не показує цьому користувачу жодної вакансії і жодного відгуку. Найімовірніше, у нього немає прав адміністратора компанії — натисніть «Перевірити, що бачить CRM»',
     );
-  let stoppedAt: number | null = null;
   for (const r of fresh) {
-    if (budget.left <= 0) {
-      stoppedAt = r.id;
-      break;
-    }
+    if (budget.left <= 0) break; // решту заберемо наступного разу — вони ще у вікні
     const jobId = Number(r.job_id) || 0;
     const vacancyId = jobId ? (links.get(jobId) ?? null) : null;
     const extCandidate = Number(r.candidate_id) || null;
@@ -495,7 +495,7 @@ async function syncWorkua(supabase: Supa, acc: Account, budget: { left: number }
       external_id: r.id,
       external_vacancy_id: jobId,
       external_candidate_id: extCandidate,
-      kind: r.from_type === 'phonecall' || r.from_type === 'messenger' ? r.from_type : 'send',
+      kind: kindOf(r),
       workspace_id: acc.workspace_id,
       candidate_id: saved.candidateId,
       application_id: applicationId,
@@ -505,13 +505,13 @@ async function syncWorkua(supabase: Supa, acc: Account, budget: { left: number }
     budget.left--;
   }
 
-  // Курсор: до останнього обробленого (якщо не встигли все — продовжимо з цього місця)
+  // Позначка, що перша синхронізація відбулась (далі — лише вікно останніх днів)
   const maxFetched = ids.length ? Math.max(...ids) : 0;
-  const nextCursor = stoppedAt ? Math.max(cursor, stoppedAt - 1) : Math.max(cursor, maxFetched);
-  await admin
-    .from('job_board_accounts')
-    .update({ cursor_id: nextCursor || null, ...(recheck || !cursor ? { recheck_at: new Date().toISOString() } : {}) })
-    .eq('id', acc.id);
+  if (firstSync || maxFetched > (Number(acc.cursor_id) || 0))
+    await admin
+      .from('job_board_accounts')
+      .update({ cursor_id: Math.max(maxFetched, Number(acc.cursor_id) || 0, 1), recheck_at: new Date().toISOString() })
+      .eq('id', acc.id);
   return { imported, attached, failed };
 }
 

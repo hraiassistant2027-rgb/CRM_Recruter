@@ -26,7 +26,14 @@ type AccountRow = {
   quota: Quota | null;
 };
 
-const PUBLICATION_LABEL: Record<string, string> = { standart_job: 'стандартні', hot_job: 'гарячі', vip_job: 'VIP' };
+const PUBLICATION_LABEL: Record<string, string> = {
+  standart_job: 'стандартні',
+  standart_plus_job: 'стандарт плюс',
+  premium_job: 'преміум',
+  anonim_job: 'анонімні',
+  hot_job: 'гарячі',
+  vip_job: 'VIP',
+};
 
 function StatusBadge({ status }: { status: string }) {
   if (status === 'auth_error') return <Badge tone="danger">Невірний пароль — синхронізацію зупинено</Badge>;
