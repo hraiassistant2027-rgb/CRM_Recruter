@@ -40,5 +40,8 @@ end $$;
 insert into public.job_board_applies (account_id, external_id, external_vacancy_id, workspace_id, kind, external_candidate_id)
   select id, 501, 77, workspace_id, 'phonecall', 9001 from public.job_board_accounts where login = 'crm@kanbud.test';
 select tst.ok((select kind from public.job_board_applies where external_id = 501) = 'phonecall', 'Work.ua: тип відгуку зберігається');
+insert into public.job_board_applies (account_id, external_id, external_vacancy_id, workspace_id, kind)
+  select id, 501, 77, workspace_id, 'send' from public.job_board_accounts where login = 'crm@kanbud.test';
+select tst.ok((select count(*) from public.job_board_applies where external_id = 501) = 2, 'Work.ua: однаковий номер у різних видів відгуків — два різні відгуки');
 delete from public.job_board_accounts;
 \echo '=== Тести сайтів вакансій пройдено ==='
