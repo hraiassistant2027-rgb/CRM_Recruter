@@ -100,24 +100,31 @@ describe('Work.ua API', () => {
     ]);
   });
 
-  it('глибша перевірка: порядок відгуків, свіжі вакансії і кандидати', async () => {
+  it('глибша перевірка: кожен запит окремо, збій одного не зупиняє решту', async () => {
     const r = (date: string) => ({ id: 1, date });
     vi.stubGlobal(
       'fetch',
       vi
         .fn()
         .mockResolvedValueOnce(json({ items: [r('2026-11-13T10:00:00+02:00'), r('2026-11-01T10:00:00+02:00')] }))
-        .mockResolvedValueOnce(json({ items: [r('2026-11-13T10:00:00+02:00')] }))
-        .mockResolvedValueOnce(json({ items: [r('2026-10-01T10:00:00+02:00')] }))
+        .mockRejectedValueOnce(new Error('network'))
+        .mockResolvedValueOnce(json({ items: [{ candidate_id: 1, updated_datetime: '2026-12-22T11:00:00+02:00' }], pagination: { total: 120 } }))
         .mockResolvedValueOnce(json({ items: [{ id: 9, name: 'Бухгалтер', date: '2026-12-20T10:00:00+02:00' }] }))
-        .mockResolvedValueOnce(json({ items: [r('2026-12-22T10:00:00+02:00')] }))
-        .mockResolvedValueOnce(json({ items: [{ candidate_id: 1, updated_datetime: '2026-12-22T11:00:00+02:00' }], pagination: { total: 120 } })),
+        .mockResolvedValueOnce(json({ items: [r('2026-11-09T10:00:00+02:00')] }))
+        .mockResolvedValueOnce(json({ items: [{ candidate_id: 2, updated_datetime: '2026-12-22T12:00:00+02:00' }], pagination: { total: 38 } })),
     );
-    const p = await workuaProbe(creds);
-    expect(p.firstIsNewest).toBe(true);
-    expect(p.sort1).toBe('2026-10-01T10:00:00+02:00');
-    expect(p.jobs).toEqual([{ id: 9, name: 'Бухгалтер', date: '2026-12-20T10:00:00+02:00', responses: 1, newest: '2026-12-22T10:00:00+02:00' }]);
-    expect(p.candidates).toEqual({ total: 120, newest: '2026-12-22T11:00:00+02:00', withJobs: 1 });
+    const steps = await workuaProbe(creds, [9]);
+    expect(steps.map((s) => [s.label, s.ok])).toEqual([
+      ['Загальний список відгуків, без сортування', true],
+      ['Загальний список відгуків, sort=1', false],
+      ['Кандидати нового кабінету Work.ua (/candidates)', true],
+      ['Активні вакансії компанії', true],
+      ['«Бухгалтер»: відгуки вакансії', true],
+      ['«Бухгалтер»: кандидати вакансії в новому кабінеті', true],
+    ]);
+    expect(steps[0].info).toMatch(/^2 шт\., найновіший 13\.11\.26/);
+    expect(steps[1].info).toMatch(/не відповідає/);
+    expect(steps[5].info).toMatch(/^38 шт\., остання активність 22\.12\.26/);
   });
 
   it('залишки публікацій і контактів', async () => {
