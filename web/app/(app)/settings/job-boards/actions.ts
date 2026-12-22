@@ -129,7 +129,18 @@ export async function syncJobBoardsNow(): Promise<FormState> {
 }
 
 // Work.ua: що бачить цей вхід (кількість вакансій і відгуків, без персональних даних)
-export async function diagnoseJobBoard(id: string): Promise<FormState> {
+export type DiagnoseRow = {
+  date: string | null;
+  fio: string;
+  kind: string;
+  jobId: number | null;
+  vacancy: string | null;
+  inCrm: boolean;
+  candidateId: string | null;
+  candidateName: string | null;
+};
+
+export async function diagnoseJobBoard(id: string): Promise<FormState & { rows?: DiagnoseRow[] }> {
   const g = await guard();
   if ('error' in g) return g;
   if (!uuidSchema.safeParse(id).success || !(await ownAccount(id))) return { error: 'Кабінет не знайдено' };
@@ -150,7 +161,41 @@ export async function diagnoseJobBoard(id: string): Promise<FormState> {
     else if (d.jobsOwn === 0 && d.jobsCompany > 0)
       lines.push('Вакансії розміщені від інших менеджерів компанії — CRM бачить їх завдяки правам адміністратора.');
     lines.push(`(Технічно: відповідь відгуків — ${d.shape}.)`);
-    return { ok: lines.join(' ') };
+
+    // Останні відгуки з Work.ua: чи є вони в CRM і в якій картці
+    const admin = createAdminClient();
+    const ids = d.latest.map((r) => r.id);
+    const jobIds = [...new Set(d.latest.map((r) => r.jobId).filter((x): x is number => !!x))];
+    const [{ data: applies }, { data: vacs }] = await Promise.all([
+      ids.length
+        ? admin.from('job_board_applies').select('external_id, kind, candidate_id').eq('account_id', id).in('external_id', ids)
+        : Promise.resolve({ data: [] }),
+      jobIds.length
+        ? admin.from('job_board_vacancies').select('external_id, name').eq('account_id', id).in('external_id', jobIds)
+        : Promise.resolve({ data: [] }),
+    ]);
+    const done = new Map(((applies ?? []) as { external_id: number; kind: string; candidate_id: string | null }[]).map((a) => [`${a.external_id}:${a.kind}`, a.candidate_id]));
+    const vacName = new Map(((vacs ?? []) as { external_id: number; name: string }[]).map((v) => [Number(v.external_id), v.name]));
+    const candIds = [...new Set([...done.values()].filter((x): x is string => !!x))];
+    const { data: cands } = candIds.length
+      ? await (await createClient()).from('candidates').select('id, full_name').in('id', candIds)
+      : { data: [] };
+    const names = new Map(((cands ?? []) as { id: string; full_name: string }[]).map((c) => [c.id, c.full_name]));
+    const rows: DiagnoseRow[] = d.latest.map((r) => {
+      const key = `${r.id}:${r.kind}`;
+      const candidateId = done.get(key) ?? null;
+      return {
+        date: r.date,
+        fio: r.fio,
+        kind: r.kind,
+        jobId: r.jobId,
+        vacancy: r.jobId ? (vacName.get(r.jobId) ?? null) : null,
+        inCrm: done.has(key),
+        candidateId,
+        candidateName: candidateId ? (names.get(candidateId) ?? null) : null,
+      };
+    });
+    return { ok: lines.join(' '), rows };
   } catch (e) {
     return { error: e instanceof WorkuaError ? e.message : 'Не вдалося перевірити кабінет' };
   }

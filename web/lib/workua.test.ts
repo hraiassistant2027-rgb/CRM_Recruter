@@ -87,11 +87,16 @@ describe('Work.ua API', () => {
         .fn()
         .mockResolvedValueOnce(json(null, 404))
         .mockResolvedValueOnce(json({ status: 'ok', items: [{ id: 1 }, { id: 2 }], pagination: { total: 2 } }))
-        .mockResolvedValueOnce(json({ status: 'ok', items: [{ id: 5 }] }))
+        .mockResolvedValueOnce(json({ status: 'ok', items: [{ id: 5, job_id: 1, date: '2026-12-20T10:00:00+02:00', fio: 'Гончаров Іван' }] }))
         .mockResolvedValueOnce(json(null, 404))
-        .mockResolvedValueOnce(json({ status: 'ok', items: [{ id: 6 }] })),
+        .mockResolvedValueOnce(json({ status: 'ok', items: [{ id: 6, date: '2026-12-22T10:00:00+02:00' }] })),
     );
-    expect(await workuaDiagnose(creds)).toEqual({ jobsOwn: 0, jobsCompany: 2, responses: { send: 1, phonecall: 0, messenger: 1 }, shape: 'ключі: status, items' });
+    const d = await workuaDiagnose(creds);
+    expect({ ...d, latest: undefined }).toEqual({ jobsOwn: 0, jobsCompany: 2, responses: { send: 1, phonecall: 0, messenger: 1 }, shape: 'ключі: status, items', latest: undefined });
+    expect(d.latest).toEqual([
+      { id: 6, jobId: null, date: '2026-12-22T10:00:00+02:00', fio: '', kind: 'messenger' },
+      { id: 5, jobId: 1, date: '2026-12-20T10:00:00+02:00', fio: 'Гончаров Іван', kind: 'send' },
+    ]);
   });
 
   it('залишки публікацій і контактів', async () => {

@@ -1,6 +1,6 @@
 'use client';
 import { useActionState, useState, useTransition } from 'react';
-import { addJobBoardAccount, deleteJobBoardAccount, diagnoseJobBoard, linkJobBoardVacancy, syncJobBoardsNow, updateJobBoardPassword } from './actions';
+import { addJobBoardAccount, deleteJobBoardAccount, diagnoseJobBoard, type DiagnoseRow, linkJobBoardVacancy, syncJobBoardsNow, updateJobBoardPassword } from './actions';
 import { Alert, Button, Field, Input, Select } from '@/components/ui';
 import { SubmitButton } from '@/components/submit-button';
 import { initialFormState, type FormState } from '@/lib/form-state';
@@ -137,15 +137,54 @@ export function VacancyLink({
   );
 }
 
+const KIND: Record<string, string> = { send: 'резюме', phonecall: 'відкрив телефон', messenger: 'чат' };
+
 export function DiagnoseButton({ id }: { id: string }) {
   const [busy, start] = useTransition();
-  const [msg, setMsg] = useState<FormState | null>(null);
+  const [msg, setMsg] = useState<(FormState & { rows?: DiagnoseRow[] }) | null>(null);
   return (
     <div className="w-full space-y-2">
       <Button variant="ghost" type="button" disabled={busy} onClick={() => start(async () => setMsg(await diagnoseJobBoard(id)))}>
         {busy ? 'Перевіряємо…' : 'Перевірити, що бачить CRM'}
       </Button>
       <Msg s={msg} />
+      {msg?.rows && msg.rows.length > 0 && (
+        <div className="overflow-x-auto">
+          <p className="mb-1 text-xs font-semibold">Останні відгуки, які Work.ua віддає цьому входу:</p>
+          <table className="w-full text-xs">
+            <thead className="text-left text-ink-soft">
+              <tr>
+                <th className="py-1 pr-3">Дата</th>
+                <th className="py-1 pr-3">Кандидат на Work.ua</th>
+                <th className="py-1 pr-3">Вид</th>
+                <th className="py-1 pr-3">Вакансія Work.ua</th>
+                <th className="py-1">У CRM</th>
+              </tr>
+            </thead>
+            <tbody>
+              {msg.rows.map((r, i) => (
+                <tr key={i} className="border-t border-line">
+                  <td className="py-1 pr-3 whitespace-nowrap">{r.date ? new Date(r.date).toLocaleString('uk-UA', { dateStyle: 'short', timeStyle: 'short' }) : '—'}</td>
+                  <td className="py-1 pr-3">{r.fio || 'конфіденційне'}</td>
+                  <td className="py-1 pr-3">{KIND[r.kind] ?? r.kind}</td>
+                  <td className="py-1 pr-3">{r.vacancy ?? (r.jobId ? `№${r.jobId}` : '—')}</td>
+                  <td className="py-1">
+                    {!r.inCrm ? (
+                      <span className="font-semibold text-danger">ще ні</span>
+                    ) : r.candidateId ? (
+                      <a className="underline" href={`/candidates/${r.candidateId}`}>
+                        так{r.candidateName && r.candidateName !== r.fio ? ` — у картці «${r.candidateName}»` : ''}
+                      </a>
+                    ) : (
+                      'так'
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }
