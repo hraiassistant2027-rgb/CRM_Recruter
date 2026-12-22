@@ -1,7 +1,7 @@
 'use client';
 // Правки №07 і №08: вибір напряму фінансування (пошук, групи, залишки), перерозподіл, новий напрям, компенсація співробітнику
 import { useActionState, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
-import { COMP_SOURCE_LABELS, compStatus, EMPTY_BALANCE, parseAmount, shortDate, uah, type DirBalance } from '@/lib/budget';
+import { COMP_SOURCE_LABELS, compStatus, EMPTY_BALANCE, NOT_DONE, parseAmount, shortDate, uah, type DirBalance } from '@/lib/budget';
 import type { FormState } from '@/lib/form-state';
 import { createDirection, saveCompensation, saveFunding } from './actions';
 import type { DebtExpense, DirOption } from './load';
@@ -139,7 +139,7 @@ export function DirectionPicker({
                       {o.hint && <small> · {o.hint}</small>}
                     </span>
                     {showAvailable ? (
-                      <small className={o.available > 0 ? 'green' : ''}>{o.available > 0 ? `доступно ${uah(o.available)}` : o.lock && o.balance.balance > 0 ? 'без ✓' : ''}</small>
+                      <small className={o.available > 0 ? 'green' : ''}>{o.available > 0 ? `доступно ${uah(o.available)}` : o.lock && o.key.startsWith('item:') && o.lock === NOT_DONE ? 'без ✓' : ''}</small>
                     ) : (
                       <small className={o.balance.balance < 0 ? 'red' : ''}>{o.balance.received || o.balance.spent ? uah(o.balance.balance) : ''}</small>
                     )}
@@ -276,7 +276,7 @@ export function TransferForm({ dirs, categories, today }: { dirs: DirOption[]; c
       ? 'Оберіть напрям, на який перерозподілити'
       : from === to
         ? 'Не можна перерозподілити кошти на той самий напрям'
-        : src?.lock && src.balance.balance > 0
+        : src?.lock && src.available <= 0
           ? src.lock
           : avail <= 0
           ? 'На цьому напрямі немає невикористаних отриманих коштів'
@@ -301,10 +301,19 @@ export function TransferForm({ dirs, categories, today }: { dirs: DirOption[]; c
     >
       <input type="hidden" name="kind" value="transfer" />
       <DirectionPicker options={all} name="dir" value={from} onChange={setFrom} label="З напряму" showAvailable />
-      {src && (
+      {src && /^(item|event):/.test(src.key) && (
+        <div className="info-box" style={{ marginBottom: 12 }}>
+          <b>{src.key.startsWith('item:') ? `Економія статті «${src.label}»` : `Вільні кошти заходу «${src.label}»`}</b>
+          <br />
+          <small>{src.key.startsWith('item:') ? 'План − факт статті з ✓, мінус уже перерозподілене; не більше за вільні отримані кошти заходу (кошти статей без ✓ не чіпаємо).' : 'Отримане на захід і його статті мінус використане з отриманих коштів і кошти, закріплені за статтями без ✓.'}</small>
+          <br />
+          {src.lock && src.available <= 0 ? <span className="amber">{src.lock}</span> : <b className="green">Доступно для перерозподілу: {uah(src.available)}</b>}
+        </div>
+      )}
+      {src && !/^(item|event):/.test(src.key) && (
         <BalanceBox title={`Залишок напряму «${src.label}»`} b={src.balance}>
           <br />
-          {src.lock && src.balance.balance > 0 ? <span className="amber">{src.lock}</span> : <b className="green">Доступно для перерозподілу: {uah(src.available)}</b>}
+          {src.lock && src.available <= 0 ? <span className="amber">{src.lock}</span> : <b className="green">Доступно для перерозподілу: {uah(src.available)}</b>}
         </BalanceBox>
       )}
       <DirectionPicker

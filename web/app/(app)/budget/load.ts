@@ -1,6 +1,6 @@
 import 'server-only';
 import { createClient } from '@/lib/supabase/server';
-import { adExpenses, availableFor, directionBalances, doneItems, EMPTY_BALANCE, GENERAL, type BudgetCategory, type Compensation, type DirBalance, type BudgetDocument, type BudgetExpense, type BudgetPlan, type BudgetRecurring, type EstimateItem, type Funding } from '@/lib/budget';
+import { adExpenses, availableFor, directionBalances, eventAvailability, type Availability, EMPTY_BALANCE, GENERAL, type BudgetCategory, type Compensation, type DirBalance, type BudgetDocument, type BudgetExpense, type BudgetPlan, type BudgetRecurring, type EstimateItem, type Funding } from '@/lib/budget';
 
 export const EXPENSE_COLUMNS =
   'id, category_id, title, amount, expense_date, status, vendor, number, legal_entity_id, vacancy_id, project_id, estimate_item_id, recurring_id, comment, approval_note, approved_by, approved_at, file_name, mime_type, created_by, created_at, funding_source, approved_amount, compensated_at, paid_by';
@@ -202,15 +202,28 @@ export async function loadBalances() {
   );
 }
 
-// Доступно для перерозподілу з напряму — перевірка на сервері безпосередньо перед записом
-export async function loadAvailable(key: string) {
+// Доступно для перерозподілу за всіма напрямами — одна функція і для вікна, і для перевірки на сервері перед записом.
+// Заходи і статті — спільний пул коштів заходу (eventAvailability); інші напрями — невикористаний залишок.
+export async function loadAvailability(balances?: Map<string, DirBalance>) {
   const supabase = await createClient();
-  const [balances, items] = await Promise.all([
-    loadBalances(),
-    supabase.from('budget_estimate_items').select('id, parent_id, approval').limit(10000),
+  const [bal, items, exps] = await Promise.all([
+    balances ? Promise.resolve(balances) : loadBalances(),
+    supabase.from('budget_estimate_items').select('id, project_id, parent_id, title, quantity, unit_price, planned, sort_order, approval').limit(10000),
+    supabase.from('budget_expenses').select('status, estimate_item_id, amount, project_id').eq('status', 'paid').not('project_id', 'is', null).limit(50000),
   ]);
-  const done = doneItems((items.data ?? []) as Parameters<typeof doneItems>[0]);
-  return availableFor(key, balances.get(key)?.balance ?? 0, done);
+  const its = ((items.data ?? []) as EstimateItem[]).map((i) => ({ ...i, planned: Number(i.planned) }));
+  const exs = ((exps.data ?? []) as (Pick<BudgetExpense, 'status' | 'estimate_item_id' | 'amount'> & { project_id: string })[]).map((e) => ({ ...e, amount: Number(e.amount) }));
+  const map = new Map<string, Availability>();
+  for (const pid of new Set(its.map((i) => i.project_id))) {
+    for (const [k, v] of eventAvailability(pid, its.filter((i) => i.project_id === pid), exs.filter((e) => e.project_id === pid), bal)) map.set(k, v);
+  }
+  return {
+    bal,
+    get: (key: string): Availability => map.get(key) ?? availableFor(key, bal.get(key)?.balance ?? 0, new Set()),
+  };
+}
+export async function loadAvailable(key: string) {
+  return (await loadAvailability()).get(key);
 }
 
 export async function loadDirections(): Promise<DirOption[]> {
@@ -224,9 +237,9 @@ export async function loadDirections(): Promise<DirOption[]> {
     loadBalances(),
   ]);
   const bal = (key: string) => balances.get(key) ?? EMPTY_BALANCE;
-  const done = doneItems((items.data ?? []) as Parameters<typeof doneItems>[0]);
+  const avail = await loadAvailability(balances);
   const opt = (key: string, label: string, group: string, level: number, extra: Partial<DirOption> = {}): DirOption => ({
-    key, label, group, level, balance: bal(key), ...availableFor(key, bal(key).balance, done), search: `${label} ${extra.hint ?? ''} ${group}`.toLowerCase(), ...extra,
+    key, label, group, level, balance: bal(key), ...avail.get(key), search: `${label} ${extra.hint ?? ''} ${group}`.toLowerCase(), ...extra,
   });
   const out: DirOption[] = [opt(GENERAL, 'Загальні витрати', 'Загальні', 0, { hint: 'кошти без прив\u2019язки до напряму' })];
   type Cat = { id: string; name: string; parent_id: string | null; is_active: boolean; code: string | null };
