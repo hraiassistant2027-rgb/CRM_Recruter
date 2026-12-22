@@ -152,7 +152,7 @@ export async function diagnoseJobBoard(id: string): Promise<FormState & { rows?:
     const r = d.responses;
     const lines = [
       `Вакансії цього користувача: ${d.jobsOwn}; вакансії всієї компанії: ${d.jobsCompany}.`,
-      `Останні відгуки: з резюме ${r.send ?? 0}, відкрили телефон ${r.phonecall ?? 0}, написали в чат ${r.messenger ?? 0}.`,
+      `Відгуки, які бачить CRM: з резюме ${r.send ?? 0}, відкрили телефон ${r.phonecall ?? 0}, написали в чат ${r.messenger ?? 0}.`,
     ];
     if (d.jobsCompany === 0)
       lines.push(
@@ -160,7 +160,9 @@ export async function diagnoseJobBoard(id: string): Promise<FormState & { rows?:
       );
     else if (d.jobsOwn === 0 && d.jobsCompany > 0)
       lines.push('Вакансії розміщені від інших менеджерів компанії — CRM бачить їх завдяки правам адміністратора.');
-    lines.push(`(Технічно: відповідь відгуків — ${d.shape}.)`);
+    lines.push(
+      `(Технічно: відповідь відгуків — ${d.shape}; порядок списку: резюме ${d.order.send ?? '—'}, телефон ${d.order.phonecall ?? '—'}, чат ${d.order.messenger ?? '—'}.)`,
+    );
     // Глибша перевірка: вакансії з останніх відгуків + найсвіжіші активні
     const probe = await workuaProbe(
       { login: acc.login, password: decryptToken(acc.password_encrypted) },

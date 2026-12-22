@@ -320,9 +320,56 @@ export type WorkuaDiagnosis = {
   jobsOwn: number;
   jobsCompany: number;
   responses: Record<string, number>;
+  order: Record<string, string>;
   shape: string;
   latest: WorkuaLatest[];
 };
+
+// Відгуки одного виду до найновішого, незалежно від того, в якому порядку Work.ua їх віддає.
+// За документацією без sort список іде від нових до старих, але кабінет КАН Девелопмент
+// на першій сторінці віддав найстаріші (жовтень–листопад), тож порядок визначаємо за номерами:
+// - від нових до старих — гортаємо назад через before_id, доки не дійдемо до `sinceMs` або `afterId`;
+// - від старих до нових — гортаємо вперед через last_id до кінця списку.
+export type TypeWalk = { list: WorkuaResponse[]; order: 'newest-first' | 'oldest-first' | 'single'; pages: number; complete: boolean };
+
+export async function workuaResponsesOfType(
+  c: WorkuaCreds,
+  type: string,
+  opts: { afterId?: number | null; sinceMs?: number | null; maxPages: number },
+): Promise<TypeWalk> {
+  const tag = (l: WorkuaResponse[]) => l.map((r) => ({ ...r, from_type: r.from_type || type }));
+  const time = (r: WorkuaResponse) => Date.parse(r.date ?? '') || Date.now();
+  let page = await workuaResponses(c, { types: [type], lastId: opts.afterId ?? null });
+  let pages = 1;
+  const out = tag(page);
+  if (page.length < 2) return { list: out, order: 'single', pages, complete: true };
+  const newestFirst = page[0].id > page[page.length - 1].id;
+  if (newestFirst) {
+    while (page.length >= RESPONSES_LIMIT && pages < opts.maxPages) {
+      const oldest = Math.min(...page.map((r) => r.id));
+      if (opts.sinceMs && Math.min(...page.map(time)) < opts.sinceMs) break;
+      if (opts.afterId && oldest <= opts.afterId) break;
+      page = await workuaResponses(c, { types: [type], beforeId: oldest });
+      pages++;
+      if (!page.length || Math.min(...page.map((r) => r.id)) >= oldest) break;
+      out.push(...tag(page));
+    }
+    return { list: out, order: 'newest-first', pages, complete: true };
+  }
+  let complete = true;
+  while (page.length >= RESPONSES_LIMIT) {
+    if (pages >= opts.maxPages) {
+      complete = false;
+      break;
+    }
+    const newest = Math.max(...page.map((r) => r.id));
+    page = await workuaResponses(c, { types: [type], lastId: newest });
+    pages++;
+    if (!page.length || Math.max(...page.map((r) => r.id)) <= newest) break;
+    out.push(...tag(page));
+  }
+  return { list: out, order: 'oldest-first', pages, complete };
+}
 
 // Діагностика кабінету без персональних даних: скільки вакансій і відгуків бачить цей вхід
 export async function workuaDiagnose(c: WorkuaCreds): Promise<WorkuaDiagnosis> {
@@ -335,25 +382,27 @@ export async function workuaDiagnose(c: WorkuaCreds): Promise<WorkuaDiagnosis> {
   const responses: Record<string, number> = {};
   const latest: WorkuaLatest[] = [];
   let shape = '';
+  const order: Record<string, string> = {};
   for (const t of ['send', 'phonecall', 'messenger']) {
     const d = await getJson(c, `/jobs/responses?limit=50&from_type[]=${t}`);
-    const list = items(d);
-    responses[t] = list.length;
     if (!shape && d !== null) shape = Array.isArray(d) ? 'масив' : `ключі: ${Object.keys(d as object).slice(0, 6).join(', ')}`;
-    for (const r of list.slice(0, 10)) {
-      const id = num(r.id);
-      if (!id) continue;
+    // До найновішого відгуку цього виду, хоч би в якому порядку їх віддає Work.ua
+    const walk = await workuaResponsesOfType(c, t, { maxPages: 20 });
+    responses[t] = walk.list.length;
+    order[t] = `${walk.order === 'oldest-first' ? 'від старих до нових' : walk.order === 'newest-first' ? 'від нових до старих' : '—'}, сторінок ${walk.pages}${walk.complete ? '' : '+'}`;
+    const newestTen = [...walk.list].sort((a, b) => (Date.parse(b.date ?? '') || 0) - (Date.parse(a.date ?? '') || 0)).slice(0, 10);
+    for (const r of newestTen) {
       latest.push({
-        id,
+        id: r.id,
         jobId: num(r.job_id),
         date: typeof r.date === 'string' ? r.date : null,
         fio: String(r.fio ?? '').trim(),
-        kind: typeof r.from_type === 'string' && r.from_type ? r.from_type : t,
+        kind: r.from_type || t,
       });
     }
   }
   latest.sort((a, b) => (Date.parse(b.date ?? '') || 0) - (Date.parse(a.date ?? '') || 0));
-  return { jobsOwn: count(own), jobsCompany: count(company), responses, shape: shape || 'порожньо (404)', latest: latest.slice(0, 15) };
+  return { jobsOwn: count(own), jobsCompany: count(company), responses, order, shape: shape || 'порожньо (404)', latest: latest.slice(0, 15) };
 }
 
 // Глибша перевірка, звідки Work.ua віддає свіжі відгуки (без персональних даних, лише дати і кількості).

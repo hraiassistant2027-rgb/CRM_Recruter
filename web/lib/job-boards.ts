@@ -27,7 +27,7 @@ import {
   workuaJobs,
   workuaQuota,
   workuaResponseFile,
-  workuaResponses,
+  workuaResponsesOfType,
   workuaTowns,
   type WorkuaCreds,
   type WorkuaResponse,
@@ -369,15 +369,13 @@ async function syncRobota(supabase: Supa, acc: Account, budget: { left: number }
 // ---------------------------------------------------------------------
 // Work.ua
 // ---------------------------------------------------------------------
-const WORKUA_FIRST_DAYS = 60; // перша синхронізація: відгуки за останні 60 днів
+const WORKUA_FIRST_DAYS = 60; // відгуки, старші за 60 днів, не імпортуються
 // Усі види відгуків, як у кабінеті Work.ua: резюме, відкритий телефон, повідомлення в чаті
 // (без параметра Work.ua віддає лише ті, де кандидат надіслав резюме)
 const WORKUA_TYPES = ['send', 'phonecall', 'messenger'];
-// Кожна синхронізація перечитує відгуки за останні 3 дні (від найновіших) і бере ті, яких ще немає в CRM.
-// Не покладаємось на номер останнього відгуку: у відгуків різних видів номери з різних рядів,
-// а частина відгуків, за словами Work.ua, приходить із запізненням.
-const WORKUA_WINDOW_DAYS = 3;
-const WORKUA_MAX_PAGES = 10;
+// Кожна синхронізація бере відгуки кожного виду, новіші за найбільший номер цього виду в CRM
+// (у різних видів номери з різних рядів), але не старші за 60 днів, і імпортує ті, яких ще немає.
+const WORKUA_MAX_PAGES = 40;
 const DAY = 864e5;
 
 const kindOf = (r: WorkuaResponse): 'send' | 'phonecall' | 'messenger' =>
@@ -388,21 +386,24 @@ const responseTime = (r: WorkuaResponse) => {
   return Number.isFinite(t) ? t : null;
 };
 
-// Від найновіших назад, доки не дійдемо до відгуків, старіших за `sinceMs`.
-// Кожен вид відгуків — окремо: номери в них з різних рядів, тож гортати їх разом за номером не можна.
-async function responsesSince(creds: WorkuaCreds, sinceMs: number): Promise<WorkuaResponse[]> {
+// Відгуки кожного виду за вікно днів, до найновішого. Порядок, у якому Work.ua віддає список,
+// визначається за номерами (див. workuaResponsesOfType): кабінет КАН Девелопмент віддає від старих до нових,
+// тож раніше CRM бачила лише першу сторінку з найстарішими відгуками.
+// Якщо відгуки цього виду вже є в CRM, починаємо з найбільшого номера — менше сторінок.
+async function responsesSince(admin: ReturnType<typeof createAdminClient>, accId: string, creds: WorkuaCreds, sinceMs: number): Promise<WorkuaResponse[]> {
   const out: WorkuaResponse[] = [];
   for (const type of WORKUA_TYPES) {
-    let before: number | null = null;
-    for (let page = 0; page < WORKUA_MAX_PAGES; page++) {
-      const list = (await workuaResponses(creds, { sort: 0, beforeId: before, types: [type] })).map((r) => ({ ...r, from_type: r.from_type || type }));
-      if (!list.length) break;
-      out.push(...list.filter((r) => (responseTime(r) ?? Date.now()) >= sinceMs));
-      const oldest = Math.min(...list.map((r) => r.id));
-      const oldestTime = Math.min(...list.map((r) => responseTime(r) ?? Date.now()));
-      if (list.length < RESPONSES_LIMIT || oldestTime < sinceMs || oldest === before) break;
-      before = oldest;
-    }
+    const { data: last } = await admin
+      .from('job_board_applies')
+      .select('external_id')
+      .eq('account_id', accId)
+      .eq('kind', type)
+      .order('external_id', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    const afterId = Number((last as { external_id?: unknown } | null)?.external_id) || null;
+    const walk = await workuaResponsesOfType(creds, type, { afterId, sinceMs, maxPages: WORKUA_MAX_PAGES });
+    out.push(...walk.list.filter((r) => (responseTime(r) ?? Date.now()) >= sinceMs));
   }
   return out;
 }
@@ -454,7 +455,7 @@ async function syncWorkua(supabase: Supa, acc: Account, budget: { left: number }
 
   // 3. Відгуки за останні дні (перша синхронізація — за 60 днів); у CRM лише ті, яких там ще немає
   const firstSync = !acc.cursor_id;
-  const fetched = await responsesSince(creds, now - (firstSync ? WORKUA_FIRST_DAYS : WORKUA_WINDOW_DAYS) * DAY);
+  const fetched = await responsesSince(admin, acc.id, creds, now - WORKUA_FIRST_DAYS * DAY);
   const key = (id: number, kind: string) => `${id}:${kind}`;
   const byKey = new Map(fetched.map((r) => [key(r.id, kindOf(r)), r]));
   const ids = [...new Set(fetched.map((r) => r.id))];

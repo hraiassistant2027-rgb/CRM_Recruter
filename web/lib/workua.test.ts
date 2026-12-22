@@ -11,6 +11,7 @@ import {
   workuaResponseFile,
   workuaDiagnose,
   workuaProbe,
+  workuaResponsesOfType,
   workuaResponses,
 } from './workua';
 
@@ -82,22 +83,55 @@ describe('Work.ua API', () => {
   });
 
   it('діагностика: скільки вакансій і відгуків бачить вхід', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi
-        .fn()
-        .mockResolvedValueOnce(json(null, 404))
-        .mockResolvedValueOnce(json({ status: 'ok', items: [{ id: 1 }, { id: 2 }], pagination: { total: 2 } }))
-        .mockResolvedValueOnce(json({ status: 'ok', items: [{ id: 5, job_id: 1, date: '2026-12-20T10:00:00+02:00', fio: 'Гончаров Іван' }] }))
-        .mockResolvedValueOnce(json(null, 404))
-        .mockResolvedValueOnce(json({ status: 'ok', items: [{ id: 6, date: '2026-12-22T10:00:00+02:00' }] })),
-    );
+    const route = (url: string) => {
+      if (url.includes('/jobs/my?page')) return json(null, 404);
+      if (url.includes('/jobs/my?all=1')) return json({ status: 'ok', items: [{ id: 1 }, { id: 2 }], pagination: { total: 2 } });
+      if (url.includes('send')) return json({ status: 'ok', items: [{ id: 5, job_id: 1, date: '2026-12-20T10:00:00+02:00', fio: 'Гончаров Іван' }] });
+      if (url.includes('messenger')) return json({ status: 'ok', items: [{ id: 6, date: '2026-12-22T10:00:00+02:00' }] });
+      return json(null, 404);
+    };
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => route(url)));
     const d = await workuaDiagnose(creds);
-    expect({ ...d, latest: undefined }).toEqual({ jobsOwn: 0, jobsCompany: 2, responses: { send: 1, phonecall: 0, messenger: 1 }, shape: 'ключі: status, items', latest: undefined });
+    expect({ ...d, latest: undefined, order: undefined }).toEqual({
+      jobsOwn: 0,
+      jobsCompany: 2,
+      responses: { send: 1, phonecall: 0, messenger: 1 },
+      shape: 'ключі: status, items',
+      latest: undefined,
+      order: undefined,
+    });
     expect(d.latest).toEqual([
       { id: 6, jobId: null, date: '2026-12-22T10:00:00+02:00', fio: '', kind: 'messenger' },
       { id: 5, jobId: 1, date: '2026-12-20T10:00:00+02:00', fio: 'Гончаров Іван', kind: 'send' },
     ]);
+  });
+
+  it('відгуки одного виду: якщо Work.ua віддає від старих до нових, гортаємо вперед до найновішого', async () => {
+    const page = (from: number, n: number) => ({ items: Array.from({ length: n }, (_, i) => ({ id: from + i, date: '2026-12-01T10:00:00+02:00' })) });
+    const fetchMock = vi.fn(async (url: string) => {
+      const last = Number(new URL(url).searchParams.get('last_id') ?? 0);
+      if (!last) return json(page(1, 50));
+      if (last === 50) return json(page(51, 50));
+      if (last === 100) return json(page(101, 7));
+      return json(null, 404);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const w = await workuaResponsesOfType(creds, 'send', { maxPages: 10 });
+    expect([w.order, w.pages, w.complete, w.list.length, Math.max(...w.list.map((r) => r.id))]).toEqual(['oldest-first', 3, true, 107, 107]);
+    expect(String(fetchMock.mock.calls[1][0])).toContain('last_id=50');
+  });
+
+  it('відгуки одного виду: від нових до старих — назад через before_id до вікна днів', async () => {
+    const items = (ids: number[], date: string) => ({ items: ids.map((id) => ({ id, date })) });
+    const fetchMock = vi.fn(async (url: string) => {
+      const before = Number(new URL(url).searchParams.get('before_id') ?? 0);
+      if (!before) return json(items(Array.from({ length: 50 }, (_, i) => 200 - i), '2026-12-22T10:00:00+02:00'));
+      return json(items(Array.from({ length: 50 }, (_, i) => 150 - i), '2026-10-01T10:00:00+02:00'));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const w = await workuaResponsesOfType(creds, 'phonecall', { sinceMs: Date.parse('2026-12-01'), maxPages: 10 });
+    expect([w.order, w.pages, w.list.length, w.list[0].from_type]).toEqual(['newest-first', 2, 100, 'phonecall']);
+    expect(String(fetchMock.mock.calls[1][0])).toContain('before_id=151');
   });
 
   it('глибша перевірка: кожен запит окремо, збій одного не зупиняє решту', async () => {
