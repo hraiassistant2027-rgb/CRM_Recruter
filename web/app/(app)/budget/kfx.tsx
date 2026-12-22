@@ -110,24 +110,38 @@ const APPROVAL_TEXT: Record<ItemApproval, string> = { pending: 'Очікує п�
 
 export function ApprovalButtons({ id, value, canApprove }: { id: string; value: ItemApproval; canApprove: boolean }) {
   const [state, setState] = useState(value);
-  const [busy, start] = useTransition();
+  const [saving, setSaving] = useState(false);
   const [err, setErr] = useState('');
   useEffect(() => setState(value), [value]);
-  const toggle = (v: 'approved' | 'rejected') =>
-    start(async () => {
-      const before = state;
-      setState(state === v ? 'pending' : v);
+  // Збереження лише цього рядка: показуємо новий статус одразу, при помилці повертаємо попередній
+  const toggle = async (v: 'approved' | 'rejected') => {
+    if (saving) return;
+    if (!canApprove) {
+      setErr('Погоджувати статті кошторису може лише суперадміністратор');
+      return;
+    }
+    const before = state;
+    setState(state === v ? 'pending' : v);
+    setErr('');
+    setSaving(true);
+    try {
       const r = await setItemApproval(id, v);
       if (r.error) {
         setState(before);
         setErr(r.error);
-      } else setErr('');
-    });
+      }
+    } catch {
+      setState(before);
+      setErr('Не вдалося зберегти статус. Спробуйте ще раз.');
+    } finally {
+      setSaving(false);
+    }
+  };
   return (
-    <span className="appr" title={APPROVAL_TEXT[state]}>
-      <button type="button" disabled={busy || !canApprove} className={state === 'approved' ? 'on-yes' : ''} title={state === 'approved' ? 'Погоджено' : canApprove ? 'Погодити' : APPROVAL_TEXT[state]} aria-label="Погоджено" aria-pressed={state === 'approved'} onClick={() => toggle('approved')}>✓</button>
-      <button type="button" disabled={busy || !canApprove} className={state === 'rejected' ? 'on-no' : ''} title={state === 'rejected' ? 'Не погоджено' : canApprove ? 'Не погодити' : APPROVAL_TEXT[state]} aria-label="Не погоджено" aria-pressed={state === 'rejected'} onClick={() => toggle('rejected')}>✕</button>
-      {err && <small className="red" role="alert">{err}</small>}
+    <span className={`appr${saving ? ' saving' : ''}`} title={APPROVAL_TEXT[state]} aria-busy={saving}>
+      <button type="button" className={state === 'approved' ? 'on-yes' : ''} title={canApprove ? 'Погодити' : 'Погодити (лише суперадміністратор)'} aria-label="Погодити" aria-pressed={state === 'approved'} onClick={() => toggle('approved')}>✓</button>
+      <button type="button" className={state === 'rejected' ? 'on-no' : ''} title={canApprove ? 'Не погодити' : 'Не погодити (лише суперадміністратор)'} aria-label="Не погодити" aria-pressed={state === 'rejected'} onClick={() => toggle('rejected')}>✕</button>
+      {err && <small className="red" role="alert" style={{ display: 'block' }}>{err}</small>}
     </span>
   );
 }

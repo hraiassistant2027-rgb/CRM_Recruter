@@ -61,7 +61,6 @@ export default async function EventCabinet({ params, searchParams }: { params: P
     s.owed.length ? `не компенсовано особисті кошти: ${s.owed.length}` : '',
   ].filter(Boolean);
   const history = describeHistory((log.data ?? []) as LogRow[], n, itemOpts, meta.data, reports.data ?? []);
-  const canApprove = can(session.permissions, 'budget.approve');
   const expOpts = ev.expenses.map((e) => ({ id: e.id, name: `${shortDate(e.expense_date)} · ${e.title} · ${uah(e.amount)}`, item: e.estimate_item_id, project: e.project_id }));
   const itemName = (x: string | null) => (x ? itemOpts.find((o) => o.id === x)?.name ?? '' : 'Івент загалом');
   // Стан кожного напряму для форми траншу: план, отримано, використано, баланс
@@ -131,7 +130,7 @@ export default async function EventCabinet({ params, searchParams }: { params: P
                   <tr key={r.item.id} className={r.level ? 'sub' : ''}>
                     <td>{r.level ? <>{number.get(r.item.id)} {r.item.title}</> : <b>{number.get(r.item.id)} {r.item.title}</b>}{r.item.quantity != null && r.item.unit_price != null && <small> · {r.item.quantity} × {uah(r.item.unit_price)}</small>}</td>
                     <td className="num">{r.level ? <small>{uah(r.plan)}</small> : uah(r.plan)}</td>
-                    <td className="center">{leaf ? <ApprovalButtons id={r.item.id} value={r.item.approval ?? 'pending'} canApprove={canApprove} /> : <ApprovalSummary a={r.approval} />}</td>
+                    <td className="center">{leaf ? <ApprovalButtons id={r.item.id} value={r.item.approval ?? 'pending'} canApprove={can(session.permissions, 'budget.approve')} /> : <ApprovalSummary a={r.approval} />}</td>
                     <td className="num">{leaf ? <FactCell itemId={r.item.id} fact={r.fact} today={today} over={over} /> : <span className={over ? 'red' : ''} title="Сума підпунктів">{uah(r.fact)}</span>}</td>
                     <td className="row" style={{ justifyContent: 'flex-end' }}>
                       <Dlg label="✎" title={`Стаття · ${r.item.title}`} hint="Змінити статтю">
