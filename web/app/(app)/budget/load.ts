@@ -1,6 +1,6 @@
 import 'server-only';
 import { createClient } from '@/lib/supabase/server';
-import { adExpenses, directionBalances, EMPTY_BALANCE, GENERAL, type BudgetCategory, type Compensation, type DirBalance, type BudgetDocument, type BudgetExpense, type BudgetPlan, type BudgetRecurring, type EstimateItem, type Funding } from '@/lib/budget';
+import { adExpenses, availableFor, directionBalances, doneItems, EMPTY_BALANCE, GENERAL, type BudgetCategory, type Compensation, type DirBalance, type BudgetDocument, type BudgetExpense, type BudgetPlan, type BudgetRecurring, type EstimateItem, type Funding } from '@/lib/budget';
 
 export const EXPENSE_COLUMNS =
   'id, category_id, title, amount, expense_date, status, vendor, number, legal_entity_id, vacancy_id, project_id, estimate_item_id, recurring_id, comment, approval_note, approved_by, approved_at, file_name, mime_type, created_by, created_at, funding_source, approved_amount, compensated_at, paid_by';
@@ -180,7 +180,7 @@ export async function loadEvents(ids?: string[]): Promise<EventFinance[]> {
 // ---------------------------------------------------------------------
 // Напрями фінансування (№07): усі напрями з наявних даних, згруповані, із залишками
 // ---------------------------------------------------------------------
-export type DirOption = { key: string; label: string; group: string; hint?: string; level: number; search: string; balance: DirBalance; project_id?: string | null };
+export type DirOption = { key: string; label: string; group: string; hint?: string; level: number; search: string; balance: DirBalance; available: number; lock?: string; project_id?: string | null };
 
 const ddmmyyyy = (d: string | null) => (d ? `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}` : '');
 
@@ -202,19 +202,31 @@ export async function loadBalances() {
   );
 }
 
+// Доступно для перерозподілу з напряму — перевірка на сервері безпосередньо перед записом
+export async function loadAvailable(key: string) {
+  const supabase = await createClient();
+  const [balances, items] = await Promise.all([
+    loadBalances(),
+    supabase.from('budget_estimate_items').select('id, parent_id, approval').limit(10000),
+  ]);
+  const done = doneItems((items.data ?? []) as Parameters<typeof doneItems>[0]);
+  return availableFor(key, balances.get(key)?.balance ?? 0, done);
+}
+
 export async function loadDirections(): Promise<DirOption[]> {
   const supabase = await createClient();
   const [proj, items, rec, cats, exps, balances] = await Promise.all([
     supabase.from('growth_projects').select('id, title, starts_on').order('starts_on', { ascending: false, nullsFirst: false }).limit(500),
-    supabase.from('budget_estimate_items').select('id, project_id, parent_id, title, sort_order').order('sort_order').limit(10000),
+    supabase.from('budget_estimate_items').select('id, project_id, parent_id, title, sort_order, approval').order('sort_order').limit(10000),
     supabase.from('budget_recurring').select('id, name, category_id, is_active').order('name').limit(1000),
     supabase.from('budget_categories').select('id, name, parent_id, is_active, sort_order, code').order('sort_order').order('name'),
     supabase.from('budget_expenses').select('id, title, amount, expense_date, project_id').order('expense_date', { ascending: false }).limit(400),
     loadBalances(),
   ]);
   const bal = (key: string) => balances.get(key) ?? EMPTY_BALANCE;
+  const done = doneItems((items.data ?? []) as Parameters<typeof doneItems>[0]);
   const opt = (key: string, label: string, group: string, level: number, extra: Partial<DirOption> = {}): DirOption => ({
-    key, label, group, level, balance: bal(key), search: `${label} ${extra.hint ?? ''} ${group}`.toLowerCase(), ...extra,
+    key, label, group, level, balance: bal(key), ...availableFor(key, bal(key).balance, done), search: `${label} ${extra.hint ?? ''} ${group}`.toLowerCase(), ...extra,
   });
   const out: DirOption[] = [opt(GENERAL, 'Загальні витрати', 'Загальні', 0, { hint: 'кошти без прив\u2019язки до напряму' })];
   type Cat = { id: string; name: string; parent_id: string | null; is_active: boolean; code: string | null };

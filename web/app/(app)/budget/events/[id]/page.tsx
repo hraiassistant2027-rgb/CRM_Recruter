@@ -47,6 +47,12 @@ export default async function EventCabinet({ params, searchParams }: { params: P
   const s = eventSummary(ev, today);
   const label = ev.finance_label || defaultLabel(ev.title, current?.code === 'homehub' ? 'HT' : 'KAN');
   const n = (x: string | null) => (x ? hub.names[x] ?? '' : '');
+  // Відхилення = План − Факт (позитивне — економія, від’ємне — перевитрата)
+  const deviation = Math.round((s.plan - s.fact) * 100) / 100;
+  const dev = (plan: number, fact: number) => {
+    const d = Math.round((plan - fact) * 100) / 100;
+    return d ? <><br /><small className={d > 0 ? 'green' : 'red'} title="Відхилення: план − факт">{d > 0 ? '+' : ''}{uah(d)}</small></> : null;
+  };
   const top = ev.items.filter((i) => !i.parent_id).sort((a, b) => a.sort_order - b.sort_order);
   const parents = top.map((i) => ({ id: i.id, name: i.title }));
   const itemOpts = ev.items.map((i) => ({ id: i.id, name: i.parent_id ? `${ev.items.find((p) => p.id === i.parent_id)?.title ?? ''} → ${i.title}` : i.title }));
@@ -96,9 +102,9 @@ export default async function EventCabinet({ params, searchParams }: { params: P
             <Metric label="Факт" value={uah(s.fact)} />
             <Metric
               label="Відхилення"
-              value={uah(s.rejected)}
-              tone={s.rejected > 0 ? 'red' : 'green'}
-              note={[s.rejected > 0 ? 'не погоджено статей кошторису' : 'усі рішення — «Погоджено»', s.pending > 0 ? `очікує рішення: ${uah(s.pending)}` : ''].filter(Boolean).join(' · ')}
+              value={`${deviation > 0 ? '+' : ''}${uah(deviation)}`}
+              tone={deviation > 0 ? 'green' : deviation < 0 ? 'red' : undefined}
+              note={deviation > 0 ? 'план мінус факт: економія' : deviation < 0 ? 'план мінус факт: перевитрата' : 'план виконано без відхилень'}
             />
             <Metric label="Фінансове закриття" value={s.closed ? 'Закрито' : 'Перевірка'} tone={s.closed ? 'green' : 'amber'} note={s.closed ? 'Усе оплачено й підтверджено' : missing.join(' · ') || 'Захід ще не завершено'} />
           </div>
@@ -140,7 +146,7 @@ export default async function EventCabinet({ params, searchParams }: { params: P
                     <td>{r.level ? <>{number.get(r.item.id)} {r.item.title}</> : <b>{number.get(r.item.id)} {r.item.title}</b>}{r.item.quantity != null && r.item.unit_price != null && <small> · {r.item.quantity} × {uah(r.item.unit_price)}</small>}</td>
                     <td className="num">{r.level ? <small>{uah(r.plan)}</small> : uah(r.plan)}</td>
                     <td className="center">{leaf ? <ApprovalButtons id={r.item.id} value={r.item.approval ?? 'pending'} canApprove={can(session.permissions, 'budget.approve')} /> : <ApprovalSummary a={r.approval} />}</td>
-                    <td className="num">{leaf ? <FactCell itemId={r.item.id} fact={r.fact} today={today} over={over} /> : <span className={over ? 'red' : ''} title="Сума підпунктів">{uah(r.fact)}</span>}</td>
+                    <td className="num">{leaf ? <FactCell itemId={r.item.id} fact={r.fact} today={today} over={over} /> : <span className={over ? 'red' : ''} title="Сума підпунктів">{uah(r.fact)}</span>}{dev(r.plan, r.fact)}</td>
                     <td className="row" style={{ justifyContent: 'flex-end' }}>
                       <Dlg label="✎" title={`Стаття · ${r.item.title}`} hint="Змінити статтю">
                         <EstimateForm projectId={id} parents={parents} item={r.item} />
@@ -154,10 +160,10 @@ export default async function EventCabinet({ params, searchParams }: { params: P
                 <tr><td><i>Без статті</i></td><td /><td /><td className="num">{uah(s.unassigned)}</td><td /></tr>
               )}
               {(s.rows.length > 0 || s.unassigned > 0) && (
-                <tr><td><b>Разом</b></td><td className="num"><b>{uah(s.plan)}</b></td><td className="center"><ApprovalSummary a={s.approval} total /></td><td className="num"><b>{uah(s.fact)}</b></td><td /></tr>
+                <tr><td><b>Разом</b></td><td className="num"><b>{uah(s.plan)}</b></td><td className="center"><ApprovalSummary a={s.approval} total /></td><td className="num"><b>{uah(s.fact)}</b>{dev(s.plan, s.fact)}</td><td /></tr>
               )}
             </Table>
-            <p className="muted">«Погоджено» — рішення керівника по кінцевих статтях (✓ / ✕, повторне натискання повертає «Очікує погодження»). План і факт від рішення не змінюються. «Факт» кінцевої статті можна змінити клацанням — сума піде у витрату в реєстрі.</p>
+            <p className="muted">«Погоджено» — рішення керівника по кінцевих статтях (✓ / ✕, повторне натискання повертає «Очікує погодження»). План і факт від рішення не змінюються; ✓ означає, що розрахунки за статтею завершено — тоді її невикористані отримані кошти можна перерозподілити. Під фактом — відхилення (план − факт): зелене — економія, червоне — перевитрата. «Факт» кінцевої статті можна змінити клацанням — сума піде у витрату в реєстрі.</p>
           </div>
           <div className="card rounded-3xl bg-white shadow-card" style={{ marginTop: 16 }}>
             <div className="spread">

@@ -146,7 +146,7 @@ html[data-kf-budget='1'] .kf .budget-only{display:block}
 .kf .dirpick-opt.hi{background:var(--color-panel)}
 .kf .dirpick-opt.on{font-weight:600}
 .kf .dirpick-opt small{color:var(--color-ink-soft);white-space:nowrap}
-.kf .dirpick-opt small.red{color:var(--color-danger)}
+.kf .dirpick-opt small.red{color:var(--color-danger)}.kf .dirpick-opt small.green{color:var(--color-ok)}
 .kf .dirpick-empty{padding:10px}
 .kf .newdir{margin:6px 0 12px;border:1px dashed var(--color-line)}
 .kf .info-box.kf-result{border-left:4px solid var(--color-accent)}
