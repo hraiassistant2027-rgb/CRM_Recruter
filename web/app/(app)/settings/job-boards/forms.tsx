@@ -10,22 +10,31 @@ function Msg({ s }: { s: FormState | null }) {
   return s.error ? <Alert>{s.error}</Alert> : s.ok ? <Alert kind="success">{s.ok}</Alert> : null;
 }
 
+type AddState = FormState & { attempt: number; values: { provider: string; label: string; login: string } };
+const emptyAdd: AddState = { ...initialFormState, attempt: 0, values: { provider: 'work_ua', label: '', login: '' } };
+
 export function AddAccountForm() {
-  const [state, action] = useActionState(addJobBoardAccount, initialFormState);
+  // Після відправлення форма очищується. Якщо вхід не вдався — повертаємо сайт, назву і логін (пароль — ні)
+  const [state, action] = useActionState(async (prev: AddState, data: FormData): Promise<AddState> => {
+    const result = await addJobBoardAccount(prev, data);
+    const provider = String(data.get('provider') ?? 'work_ua');
+    const values = result.error ? { provider, label: String(data.get('label') ?? ''), login: String(data.get('login') ?? '') } : { provider, label: '', login: '' };
+    return { error: result.error, ok: result.ok, attempt: prev.attempt + 1, values };
+  }, emptyAdd);
   return (
     <form action={action} className="space-y-3">
-      <div className="grid gap-3 md:grid-cols-4">
+      <div key={state.attempt} className="grid gap-3 md:grid-cols-4">
         <Field label="Сайт" htmlFor="jb-provider">
-          <Select id="jb-provider" name="provider" defaultValue="work_ua">
+          <Select id="jb-provider" name="provider" defaultValue={state.values.provider}>
             <option value="work_ua">Work.ua</option>
             <option value="robota_ua">robota.ua</option>
           </Select>
         </Field>
         <Field label="Назва (для себе)" htmlFor="jb-label" hint="Напр.: Канбуд">
-          <Input id="jb-label" name="label" maxLength={100} />
+          <Input id="jb-label" name="label" maxLength={100} defaultValue={state.values.label} />
         </Field>
         <Field label="Логін кабінету (email)" htmlFor="jb-login">
-          <Input id="jb-login" name="login" type="email" autoComplete="off" />
+          <Input id="jb-login" name="login" type="email" defaultValue={state.values.login} autoComplete="off" />
         </Field>
         <Field label="Пароль кабінету" htmlFor="jb-password" hint="Зберігається зашифрованим, ніхто його не побачить">
           <Input id="jb-password" name="password" type="password" autoComplete="new-password" />
