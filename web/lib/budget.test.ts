@@ -191,6 +191,7 @@ describe('кошторис заходу', () => {
     expect(res.rows[0].approval).toMatchObject({ state: 'mixed', yes: 1, total: 2 });
     expect(res.rows[3].approval.state).toBe('rejected');
     expect(res.approval).toMatchObject({ yes: 1, no: 1, total: 3 });
+    expect([res.rejected, res.pending]).toEqual([100, 100]);
     expect(res.plan).toBe(300);
   });
 

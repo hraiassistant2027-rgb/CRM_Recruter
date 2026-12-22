@@ -272,13 +272,20 @@ export function approvalOf(states: (ItemApproval | undefined)[]): Approval {
 export function estimateRows(
   items: EstimateItem[],
   expenses: Pick<BudgetExpense, 'status' | 'estimate_item_id' | 'amount'>[],
-): { rows: EstimateRow[]; plan: number; fact: number; unassigned: number; approval: Approval } {
+): { rows: EstimateRow[]; plan: number; fact: number; unassigned: number; approval: Approval; rejected: number; pending: number } {
   const paid = expenses.filter((e) => e.status === 'paid');
   const factOf = (id: string) => paid.filter((e) => e.estimate_item_id === id).reduce((a, e) => a + e.amount, 0);
   const countOf = (id: string) => expenses.filter((e) => e.estimate_item_id === id && e.status !== 'rejected').length;
   const sort = (a: EstimateItem, b: EstimateItem) => a.sort_order - b.sort_order || a.title.localeCompare(b.title, 'uk');
   const rows: EstimateRow[] = [];
   const leaves: (ItemApproval | undefined)[] = [];
+  // Відхилення (правка Анни 22.12): сума плану кінцевих статей з ✕; погоджені (✓) — 0; без рішення — окремо
+  let rejected = 0;
+  let pending = 0;
+  const decide = (i: EstimateItem, p: number) => {
+    if (i.approval === 'rejected') rejected += p;
+    else if (i.approval !== 'approved') pending += p;
+  };
   let plan = 0;
   let fact = 0;
   for (const top of items.filter((i) => !i.parent_id).sort(sort)) {
@@ -288,12 +295,14 @@ export function estimateRows(
     const f = factOf(top.id) + kidRows.reduce((a, r) => a + r.fact, 0);
     const own = kids.length ? kids.map((k) => k.approval) : [top.approval];
     leaves.push(...own);
+    if (kids.length) kidRows.forEach((r) => decide(r.item, r.plan));
+    else decide(top, top.planned);
     rows.push({ item: top, level: 0, plan: p, fact: f, children: kids.length, approval: approvalOf(own), count: countOf(top.id) }, ...kidRows);
     plan += p;
     fact += f;
   }
   const unassigned = paid.filter((e) => !e.estimate_item_id).reduce((a, e) => a + e.amount, 0);
-  return { rows, plan, fact: fact + unassigned, unassigned, approval: approvalOf(leaves) };
+  return { rows, plan, fact: fact + unassigned, unassigned, approval: approvalOf(leaves), rejected, pending };
 }
 
 // Розбір суми, введеної в клітинку «Факт»: цифри, пробіли, кома або крапка, до 2 знаків після коми, не від'ємна
@@ -390,7 +399,7 @@ export function eventSummary(
   const closed = status === 'done' && !open && docs.missing === 0 && fund.left < 0.01 && fund.short > -0.01;
   // Особисті кошти, ще не компенсовані співробітнику
   const owed = ev.expenses.filter((e) => debtOf(e) > 0);
-  return { plan: est.plan, fact: est.fact, rows: est.rows, unassigned: est.unassigned, approval: est.approval, fund, docs, open, status, closed, owed };
+  return { plan: est.plan, fact: est.fact, rows: est.rows, unassigned: est.unassigned, approval: est.approval, rejected: est.rejected, pending: est.pending, fund, docs, open, status, closed, owed };
 }
 export const EVENT_STATUS_LABELS = { done: 'Завершено', planned: 'Заплановано', pending: 'Очікує погодження' } as const;
 
