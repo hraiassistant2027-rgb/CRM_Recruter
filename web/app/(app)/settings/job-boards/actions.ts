@@ -7,7 +7,7 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getWorkspaces } from '@/lib/workspace-server';
 import { decryptToken, encryptToken } from '@/lib/google';
-import { WorkuaError, workuaDiagnose } from '@/lib/workua';
+import { WorkuaError, workuaDiagnose, workuaProbe } from '@/lib/workua';
 import { attachPending, checkRobotaLogin, checkWorkuaLogin, syncJobBoards, type Provider } from '@/lib/job-boards';
 import { uuidSchema } from '@/lib/validation';
 import type { FormState } from '@/lib/form-state';
@@ -161,6 +161,24 @@ export async function diagnoseJobBoard(id: string): Promise<FormState & { rows?:
     else if (d.jobsOwn === 0 && d.jobsCompany > 0)
       lines.push('Вакансії розміщені від інших менеджерів компанії — CRM бачить їх завдяки правам адміністратора.');
     lines.push(`(Технічно: відповідь відгуків — ${d.shape}.)`);
+    try {
+      const p = await workuaProbe({ login: acc.login, password: decryptToken(acc.password_encrypted) });
+      const day = (v: string | null) => (v ? new Date(v).toLocaleString('uk-UA', { dateStyle: 'short', timeStyle: 'short' }) : '—');
+      lines.push(
+        `Найновіший відгук у загальному списку: без сортування ${day(p.sortDefault)}, sort=0 ${day(p.sort0)}, sort=1 ${day(p.sort1)}; перший у списку — ${p.firstIsNewest === null ? '?' : p.firstIsNewest ? 'найновіший' : 'найстаріший'}.`,
+      );
+      if (p.jobs.length)
+        lines.push(
+          `Свіжі вакансії і їхні відгуки: ${p.jobs.map((j) => `«${j.name}» (${day(j.date)}): ${j.responses}, найновіший ${day(j.newest)}`).join('; ')}.`,
+        );
+      lines.push(
+        p.candidates
+          ? `Кандидати в новому кабінеті Work.ua: ${p.candidates.total}, остання активність ${day(p.candidates.newest)}.`
+          : `Кандидати в новому кабінеті Work.ua: недоступні (${p.candidatesError}).`,
+      );
+    } catch (e) {
+      lines.push(`Глибша перевірка не вдалася: ${e instanceof Error ? e.message : 'помилка'}.`);
+    }
 
     // Останні відгуки з Work.ua: чи є вони в CRM і в якій картці
     const admin = createAdminClient();

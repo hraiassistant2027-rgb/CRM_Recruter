@@ -355,3 +355,62 @@ export async function workuaDiagnose(c: WorkuaCreds): Promise<WorkuaDiagnosis> {
   latest.sort((a, b) => (Date.parse(b.date ?? '') || 0) - (Date.parse(a.date ?? '') || 0));
   return { jobsOwn: count(own), jobsCompany: count(company), responses, shape: shape || 'порожньо (404)', latest: latest.slice(0, 15) };
 }
+
+// Глибша перевірка, звідки Work.ua віддає свіжі відгуки (без персональних даних, лише дати і кількості):
+// порядок у загальному списку, відгуки окремих свіжих вакансій і кандидати з нового кабінету (СУН).
+export type WorkuaProbe = {
+  sortDefault: string | null;
+  sort0: string | null;
+  sort1: string | null;
+  firstIsNewest: boolean | null;
+  jobs: { id: number; name: string; date: string | null; responses: number; newest: string | null }[];
+  candidates: { total: number; newest: string | null; withJobs: number } | null;
+  candidatesError: string | null;
+};
+
+const maxDate = (list: Record<string, unknown>[], field = 'date'): string | null => {
+  let best: string | null = null;
+  for (const r of list) {
+    const v = typeof r[field] === 'string' ? (r[field] as string) : null;
+    if (v && (!best || Date.parse(v) > Date.parse(best))) best = v;
+  }
+  return best;
+};
+
+export async function workuaProbe(c: WorkuaCreds): Promise<WorkuaProbe> {
+  const def = items(await getJson(c, '/jobs/responses?limit=50'));
+  const s0 = items(await getJson(c, '/jobs/responses?limit=50&sort=0'));
+  const s1 = items(await getJson(c, '/jobs/responses?limit=50&sort=1'));
+  const firstIsNewest =
+    def.length > 1 ? (Date.parse(String(def[0].date ?? '')) || 0) >= (Date.parse(String(def[def.length - 1].date ?? '')) || 0) : null;
+
+  // Найсвіжіші активні вакансії компанії — їхні власні списки відгуків
+  const jobsData = items(await getJson(c, '/jobs/my?all=1&active=1&page=1&limit=100'));
+  const recent = jobsData
+    .map((j) => ({ id: num(j.id), name: String(j.name ?? '').trim(), date: typeof j.date === 'string' ? j.date : null }))
+    .filter((j): j is { id: number; name: string; date: string | null } => !!j.id)
+    .sort((a, b) => (Date.parse(b.date ?? '') || 0) - (Date.parse(a.date ?? '') || 0))
+    .slice(0, 6);
+  const jobs: WorkuaProbe['jobs'] = [];
+  for (const j of recent) {
+    const list = items(await getJson(c, `/jobs/${j.id}/responses?limit=50&from_type[]=send&from_type[]=phonecall&from_type[]=messenger`));
+    jobs.push({ ...j, responses: list.length, newest: maxDate(list) });
+  }
+
+  // Кандидати з нового кабінету Work.ua (система управління наймом)
+  let candidates: WorkuaProbe['candidates'] = null;
+  let candidatesError: string | null = null;
+  try {
+    const d = await getJson(c, '/candidates?page=1');
+    const list = items(d);
+    const total = Number((d as { pagination?: { total?: unknown } } | null)?.pagination?.total);
+    candidates = {
+      total: Number.isFinite(total) ? total : list.length,
+      newest: maxDate(list, 'updated_datetime') ?? maxDate(list, 'created_datetime'),
+      withJobs: list.length,
+    };
+  } catch (e) {
+    candidatesError = e instanceof Error ? e.message : 'помилка';
+  }
+  return { sortDefault: maxDate(def), sort0: maxDate(s0), sort1: maxDate(s1), firstIsNewest, jobs, candidates, candidatesError };
+}
