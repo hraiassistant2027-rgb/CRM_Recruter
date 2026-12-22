@@ -6,12 +6,15 @@ import { decryptToken, encryptToken } from '@/lib/google';
 import { RESUME_TYPES, candidateSchema, resumeFileIssue, safeFileName } from '@/lib/validation';
 import { insertApplication } from '@/lib/applications';
 import { translateError } from '@/lib/errors';
+import { extractResumeText } from '@/lib/resume-text';
 import {
   PAGE_SIZE,
   RobotaError,
   applyToCandidate,
   inactiveState,
   robotaApplies,
+  robotaApplyFile,
+  robotaCities,
   robotaLogin,
   robotaVacancies,
   type RobotaApply,
@@ -189,13 +192,58 @@ async function saveCandidate(
 // robota.ua: один відгук → кандидат + участь у вакансії
 async function importApply(
   supabase: Supa,
+  token: string,
   apply: RobotaApply,
   vacancyId: string | null,
+  cities: Map<number, string>,
 ): Promise<{ candidateId: string; applicationId: string | null } | { error: string }> {
-  const { raw, experience, months } = applyToCandidate(apply);
+  // Спершу файл: якщо стався тимчасовий збій, картку ще не створено — відгук повториться цілим
+  const file = await robotaApplyFile(token, apply).catch((e) => {
+    if (e instanceof RobotaError && !e.authFailed) return e;
+    throw e;
+  });
+  if (file instanceof RobotaError) return { error: file.message };
+  const { raw, experience, months } = applyToCandidate(apply, { cities, fileSaved: !!file && !resumeFileIssue(file.name, file.bytes.length) });
   const r = await saveCandidate(supabase, 'robota_ua', raw, { experience, months });
   if ('error' in r) return r;
+  if (file) {
+    const text = await extractResumeText(new Uint8Array(file.bytes), file.ext).catch(() => null);
+    await storeFile(supabase, r.candidateId, { ...file, text, sourceRef: `robota.ua:${apply.id}` }).catch((e) =>
+      console.error('robota.ua apply file', apply.id, e instanceof Error ? e.message : e),
+    );
+  }
   return { candidateId: r.candidateId, applicationId: vacancyId ? await attach(supabase, vacancyId, r.candidateId) : null };
+}
+
+// Файл резюме → документ у картці кандидата (текст — для пошуку по базі)
+async function storeFile(
+  supabase: Supa,
+  candidateId: string,
+  f: { name: string; ext: string; bytes: Buffer; text: string | null; sourceRef: string },
+): Promise<void> {
+  if (resumeFileIssue(f.name, f.bytes.length)) return;
+  const sha256 = createHash('sha256').update(f.bytes).digest('hex');
+  const admin = createAdminClient();
+  const { data: same } = await admin.from('documents').select('id').eq('sha256', sha256).is('deleted_at', null).maybeSingle();
+  if (same) return; // такий самий файл уже є в базі
+  const path = `candidates/${candidateId}/${randomUUID()}-${safeFileName(f.name)}`;
+  const text = (f.text ?? '').trim() || null;
+  const docId = randomUUID();
+  const { error } = await supabase.from('documents').insert({
+    id: docId,
+    candidate_id: candidateId,
+    storage_path: path,
+    original_name: f.name,
+    mime_type: RESUME_TYPES[f.ext],
+    size_bytes: f.bytes.length,
+    sha256,
+    extracted_text: text,
+    source_ref: f.sourceRef,
+    parse_status: text ? 'indexed_only' : 'failed',
+  });
+  if (error) return;
+  const { error: uploadError } = await admin.storage.from('resumes').upload(path, f.bytes, { contentType: RESUME_TYPES[f.ext], upsert: false });
+  if (uploadError) await admin.from('documents').delete().eq('id', docId);
 }
 
 async function attach(supabase: Supa, vacancyId: string, candidateId: string): Promise<string | null> {
@@ -269,7 +317,8 @@ async function refreshVacancies(supabase: Supa, acc: Account, remote: RemoteVaca
 async function syncRobota(supabase: Supa, acc: Account, budget: { left: number }): Promise<{ imported: number; attached: number; failed: string[] }> {
   const admin = createAdminClient();
   const token = await tokenFor(acc);
-  const remote = await robotaVacancies(token);
+  const cities = await robotaCities().catch(() => new Map<number, string>()); // без довідника — просто без міста
+  const remote = await robotaVacancies(token, cities);
   const links = await refreshVacancies(supabase, acc, remote);
 
   let imported = 0;
@@ -288,7 +337,7 @@ async function syncRobota(supabase: Supa, acc: Account, budget: { left: number }
       const fresh = applies.filter((a) => !seen.has(Number(a.id)));
       for (const a of fresh) {
         if (budget.left <= 0) break;
-        const r = await importApply(supabase, a, vacancyId);
+        const r = await importApply(supabase, token, a, vacancyId, cities);
         if ('error' in r) {
           failed.push(`відгук «${a.name ?? a.id}» не імпортовано: ${r.error}`);
           continue; // спробуємо знову наступного разу
@@ -372,29 +421,7 @@ async function storeResponseFile(supabase: Supa, creds: WorkuaCreds, candidateId
     ext = byMime;
     name = `${name}.${ext}`;
   }
-  if (resumeFileIssue(name, file.bytes.length)) return;
-  const sha256 = createHash('sha256').update(file.bytes).digest('hex');
-  const admin = createAdminClient();
-  const { data: same } = await admin.from('documents').select('id').eq('sha256', sha256).is('deleted_at', null).maybeSingle();
-  if (same) return; // такий самий файл уже є в базі
-  const path = `candidates/${candidateId}/${randomUUID()}-${safeFileName(name)}`;
-  const text = (r.text ?? '').trim() || null;
-  const docId = randomUUID();
-  const { error } = await supabase.from('documents').insert({
-    id: docId,
-    candidate_id: candidateId,
-    storage_path: path,
-    original_name: name,
-    mime_type: RESUME_TYPES[ext],
-    size_bytes: file.bytes.length,
-    sha256,
-    extracted_text: text,
-    source_ref: `work.ua:${r.job_id}:${r.id}`,
-    parse_status: text ? 'indexed_only' : 'failed',
-  });
-  if (error) return;
-  const { error: uploadError } = await admin.storage.from('resumes').upload(path, file.bytes, { contentType: RESUME_TYPES[ext], upsert: false });
-  if (uploadError) await admin.from('documents').delete().eq('id', docId);
+  await storeFile(supabase, candidateId, { name, ext, bytes: file.bytes, text: r.text ?? null, sourceRef: `work.ua:${r.job_id}:${r.id}` });
 }
 
 async function syncWorkua(supabase: Supa, acc: Account, budget: { left: number }): Promise<{ imported: number; attached: number; failed: string[] }> {

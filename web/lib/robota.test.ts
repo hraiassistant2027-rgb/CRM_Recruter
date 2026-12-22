@@ -1,7 +1,7 @@
 import { describe, expect, it, vi, afterEach } from 'vitest';
 
 vi.mock('server-only', () => ({}));
-import { applyToCandidate, inactiveState, robotaApplies, robotaLogin, robotaVacancies } from './robota';
+import { applyFileType, applyToCandidate, inactiveState, robotaApplies, robotaApplyFile, robotaCities, robotaLogin, robotaVacancies } from './robota';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -19,6 +19,14 @@ describe('robota.ua', () => {
   it('невірний пароль — зрозуміла помилка', async () => {
     vi.stubGlobal('fetch', reply({ message: 'bad' }, 401));
     await expect(robotaLogin('hr@kan.ua', 'x')).rejects.toThrow(/логін або пароль/);
+  });
+
+  it('403: розрізняє захист сайту і відмову користувачу', async () => {
+    const res = (body: string, headers: Record<string, string>) => vi.fn().mockResolvedValue(new Response(body, { status: 403, headers }));
+    vi.stubGlobal('fetch', res('<html>Attention Required</html>', { 'content-type': 'text/html', 'cf-ray': 'abc-FRA' }));
+    await expect(robotaLogin('hr@kan.ua', 'x')).rejects.toThrow(/Захист сайту.*cf-ray abc-FRA/);
+    vi.stubGlobal('fetch', res('', { 'x-trace-id': 't1', 'cf-ray': 'abc-FRA' }));
+    await expect(robotaLogin('hr@kan.ua', 'x')).rejects.toThrow(/відмовив у вході цьому користувачу.*trace t1/);
   });
 
   it('список вакансій і відгуків', async () => {
@@ -62,5 +70,47 @@ describe('robota.ua', () => {
 
   it('відгук без імені', () => {
     expect(applyToCandidate({ id: 2, experiences: [{ dateFrom: '0001-01-01T00:00:00', position: 'X' }] }).raw.full_name).toBe('Без імені (robota.ua)');
+  });
+
+  it('місто за довідником, контакти з contacts, опис резюме-файлом', async () => {
+    vi.stubGlobal('fetch', reply([{ id: 1, name: 'Киев', nameUkr: 'Київ' }]));
+    const cities = await robotaCities();
+    const a = {
+      id: 3,
+      cityId: 1,
+      fileName: 'cv.pdf',
+      contacts: { phones: [{ value: '+380671234567' }], emails: [{ value: 'a@test.ua' }] },
+      resumeFile: { summary: 'Кошторисник, 5 років' },
+    };
+    const { raw } = applyToCandidate(a, { cities });
+    expect(raw).toMatchObject({ city: 'Київ', phone: '+380671234567', email: 'a@test.ua' });
+    expect(raw.summary).toContain('Кошторисник, 5 років');
+    expect(raw.summary).toContain('прикріпив файл');
+    expect(applyToCandidate(a, { cities, fileSaved: true }).raw.summary).not.toContain('прикріпив файл');
+    vi.stubGlobal('fetch', reply({ vacancies: [{ vacancyId: 5, vacancyName: 'Муляр', cityId: 1 }] }));
+    expect((await robotaVacancies('t', cities))[0].city).toBe('Київ');
+  });
+
+  it('тип резюме для файлу', () => {
+    expect(applyFileType({ id: 1, resumeType: 'AttachedFile' })).toBe('AttachedFile');
+    expect(applyFileType({ id: 1, resumeType: 2 })).toBe('Notepad');
+    expect(applyFileType({ id: 1, resumeType: 'NoCvApply', fileName: 'x.pdf' })).toBeNull();
+    expect(applyFileType({ id: 1, resumeType: 'Interaction' })).toBeNull();
+    expect(applyFileType({ id: 1, fileName: 'x.pdf' })).toBe('AttachedFile');
+  });
+
+  it('файл резюме: формат за вмістом, назва із заголовка', async () => {
+    const file = (body: string, headers: Record<string, string>, status = 200) => vi.fn().mockResolvedValue(new Response(body, { status, headers }));
+    const a = { id: 9, resumeType: 'Notepad' };
+    const f = file('%PDF-1.7 ...', { 'content-type': 'application/octet-stream', 'content-disposition': "attachment; filename*=UTF-8''%D0%86%D0%B2%D0%B0%D0%BD.pdf" });
+    vi.stubGlobal('fetch', f);
+    expect(await robotaApplyFile('t', a)).toMatchObject({ name: 'Іван.pdf', ext: 'pdf' });
+    expect(f.mock.calls[0][0]).toBe('https://employer-api.robota.ua/apply/getfile/9?resumeType=Notepad');
+    vi.stubGlobal('fetch', file('%PDF-1.7', {}));
+    expect(await robotaApplyFile('t', a)).toMatchObject({ name: 'resume-9.pdf', ext: 'pdf' });
+    vi.stubGlobal('fetch', file('{"key":"x"}', { 'content-type': 'application/json' }, 500));
+    expect(await robotaApplyFile('t', a)).toBeNull();
+    vi.stubGlobal('fetch', file('', {}, 503));
+    await expect(robotaApplyFile('t', a)).rejects.toThrow(/спробуємо пізніше/);
   });
 });
