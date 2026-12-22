@@ -1,6 +1,6 @@
 'use client';
 import { useActionState, useState, useTransition } from 'react';
-import { addJobBoardAccount, deleteJobBoardAccount, linkJobBoardVacancy, syncJobBoardsNow, updateJobBoardPassword } from './actions';
+import { addJobBoardAccount, deleteJobBoardAccount, diagnoseJobBoard, linkJobBoardVacancy, syncJobBoardsNow, updateJobBoardPassword } from './actions';
 import { Alert, Button, Field, Input, Select } from '@/components/ui';
 import { SubmitButton } from '@/components/submit-button';
 import { initialFormState, type FormState } from '@/lib/form-state';
@@ -124,6 +124,19 @@ export function VacancyLink({
       </Select>
       {msg?.error && <Alert>{msg.error}</Alert>}
       {msg?.ok && <p className="text-xs text-ok">{msg.ok}</p>}
+    </div>
+  );
+}
+
+export function DiagnoseButton({ id }: { id: string }) {
+  const [busy, start] = useTransition();
+  const [msg, setMsg] = useState<FormState | null>(null);
+  return (
+    <div className="w-full space-y-2">
+      <Button variant="ghost" type="button" disabled={busy} onClick={() => start(async () => setMsg(await diagnoseJobBoard(id)))}>
+        {busy ? 'Перевіряємо…' : 'Перевірити, що бачить CRM'}
+      </Button>
+      <Msg s={msg} />
     </div>
   );
 }

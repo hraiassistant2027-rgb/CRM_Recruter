@@ -6,7 +6,7 @@ import { Badge, Card, PageHeader } from '@/components/ui';
 import { formatDate } from '@/lib/candidates';
 import { inactiveState } from '@/lib/robota';
 import { PROVIDER_LABEL, type Provider } from '@/lib/job-boards';
-import { AddAccountForm, DeleteAccountButton, PasswordForm, SyncNowButton, VacancyLink } from './forms';
+import { AddAccountForm, DeleteAccountButton, DiagnoseButton, PasswordForm, SyncNowButton, VacancyLink } from './forms';
 
 export const metadata: Metadata = { title: 'Сайти вакансій — налаштування' };
 
@@ -97,6 +97,7 @@ export default async function JobBoardsPage() {
                   </div>
                   {a.provider === 'work_ua' && <QuotaLine q={a.quota} />}
                   {a.last_error && <p className="text-xs text-danger">{a.last_error}</p>}
+                  {a.provider === 'work_ua' && <DiagnoseButton id={a.id} />}
                 </div>
                 <div className="flex flex-wrap items-start gap-1">
                   <PasswordForm id={a.id} />

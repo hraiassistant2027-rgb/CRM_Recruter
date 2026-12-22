@@ -315,7 +315,10 @@ async function syncRobota(supabase: Supa, acc: Account, budget: { left: number }
 // ---------------------------------------------------------------------
 // Work.ua
 // ---------------------------------------------------------------------
-const WORKUA_FIRST_DAYS = 30; // перша синхронізація: відгуки за останні 30 днів
+const WORKUA_FIRST_DAYS = 60; // перша синхронізація: відгуки за останні 60 днів
+// Усі види відгуків, як у кабінеті Work.ua: резюме, відкритий телефон, повідомлення в чаті
+// (без параметра Work.ua віддає лише ті, де кандидат надіслав резюме)
+const WORKUA_TYPES = ['send', 'phonecall', 'messenger'];
 const WORKUA_RECHECK_DAYS = 2; // щоденна повторна перевірка: відгуки за 2 дні (частина приходить із запізненням)
 const WORKUA_MAX_PAGES = 10;
 const DAY = 864e5;
@@ -330,7 +333,7 @@ async function responsesSince(creds: WorkuaCreds, sinceMs: number): Promise<Work
   const out: WorkuaResponse[] = [];
   let before: number | null = null;
   for (let page = 0; page < WORKUA_MAX_PAGES; page++) {
-    const list = await workuaResponses(creds, { sort: 0, beforeId: before });
+    const list = await workuaResponses(creds, { sort: 0, beforeId: before, types: WORKUA_TYPES });
     if (!list.length) break;
     out.push(...list.filter((r) => (responseTime(r) ?? Date.now()) >= sinceMs));
     const oldest = Math.min(...list.map((r) => r.id));
@@ -346,7 +349,7 @@ async function responsesAfter(creds: WorkuaCreds, lastId: number): Promise<Worku
   const out: WorkuaResponse[] = [];
   let cursor = lastId;
   for (let page = 0; page < WORKUA_MAX_PAGES; page++) {
-    const list = await workuaResponses(creds, { sort: 1, lastId: cursor });
+    const list = await workuaResponses(creds, { sort: 1, lastId: cursor, types: WORKUA_TYPES });
     const newer = list.filter((r) => r.id > cursor);
     if (!newer.length) break;
     out.push(...newer);
@@ -451,6 +454,10 @@ async function syncWorkua(supabase: Supa, acc: Account, budget: { left: number }
   let imported = 0;
   let attached = 0;
   const failed: string[] = [];
+  if (!jobs.length && !fetched.length)
+    failed.push(
+      'Work.ua не показує цьому користувачу жодної вакансії і жодного відгуку. Найімовірніше, у нього немає прав адміністратора компанії — натисніть «Перевірити, що бачить CRM»',
+    );
   let stoppedAt: number | null = null;
   for (const r of fresh) {
     if (budget.left <= 0) {
