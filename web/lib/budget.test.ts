@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  eventAvailability,
+  NOT_DONE,
+  type ItemApproval,
   availableFor,
   doneItems,
   debtOf,
@@ -263,5 +266,31 @@ describe('кошторис заходу', () => {
     expect(availableFor(`item:${P}`, 500, done).lock).toBeTruthy();
     expect(availableFor(`item:${L}`, -200, done).available).toBe(0);
     expect(availableFor('general', 1000, done).available).toBe(1000);
+  });
+
+  it('доступно для перерозподілу: економія статті з ✓ із коштів, отриманих на захід загалом', () => {
+    const E = 'e0000000-0000-4000-8000-000000000001';
+    const A = 'a0000000-0000-4000-8000-000000000001', B = 'b0000000-0000-4000-8000-000000000001', C = 'c0000000-0000-4000-8000-000000000001';
+    const it = (id: string, planned: number, approval: ItemApproval, sort_order: number) => ({ id, project_id: E, parent_id: null, title: id, quantity: null, unit_price: null, planned, sort_order, approval });
+    const items = [it(A, 16389, 'approved', 1), it(B, 3611, 'approved', 2), it(C, 1000, 'pending', 3)];
+    const ex = [{ status: 'paid' as const, estimate_item_id: A, amount: 16389 }];
+    const funding = [
+      { kind: 'income' as const, amount: 20000, project_id: E },
+      { kind: 'income' as const, amount: 1000, project_id: E, estimate_item_id: C },
+    ];
+    const exB = [{ id: 'x', status: 'paid' as const, funding_source: 'received' as const, amount: 16389, project_id: E, estimate_item_id: A, recurring_id: null, category_id: 'k' }];
+    let av = eventAvailability(E, items, ex, directionBalances(funding, exB, () => null));
+    expect(av.get(`item:${B}`)).toEqual({ available: 3611 });
+    expect(av.get(`item:${A}`)?.available).toBe(0);
+    expect(av.get(`item:${C}`)?.lock).toBe(NOT_DONE);
+    // перерозподілили 2 000 зі статті — доступно 1 611, повторно ті самі кошти не беруться
+    const after = [...funding, { kind: 'transfer' as const, amount: -2000, project_id: E, estimate_item_id: B }];
+    av = eventAvailability(E, items, ex, directionBalances(after, exB, () => null));
+    expect(av.get(`item:${B}`)).toEqual({ available: 1611 });
+    expect(av.get(`event:${E}`)).toEqual({ available: 1611 });
+    // коштів на захід не надходило — 0 з поясненням
+    av = eventAvailability(E, items, ex, directionBalances([], [], () => null));
+    expect(av.get(`item:${B}`)?.available).toBe(0);
+    expect(av.get(`item:${B}`)?.lock).toMatch(/немає невикористаних/);
   });
 });

@@ -508,3 +508,55 @@ export function availableFor(key: string, balance: number, done: Set<string>): {
   if (d?.kind === 'item' && d.id && !done.has(d.id)) return { available: 0, lock: NOT_DONE };
   return { available: Math.max(0, Math.round(balance * 100) / 100) };
 }
+
+// ---------------------------------------------------------------------
+// Доступно для перерозподілу в межах заходу (виправлення до правки №09).
+// Кошти заходу — спільний пул: усе отримане на захід і його статті мінус використане з отриманих коштів.
+// Стаття з ✓ віддає свою економію (план − факт, мінус уже перерозподілене з неї), але не більше за вільний
+// пул; кошти, отримані цільово на незавершені статті (без ✓), лишаються за ними.
+// Ключі: 'event:id' (кошти заходу без статті) і 'item:id'.
+// ---------------------------------------------------------------------
+export type Availability = { available: number; lock?: string };
+const fmt = (n: number) => `${Math.round(n).toLocaleString('uk-UA').replace(/\s/g, '\u00a0')} ₴`;
+export function eventAvailability(
+  eventId: string,
+  items: EstimateItem[],
+  expenses: Pick<BudgetExpense, 'status' | 'estimate_item_id' | 'amount'>[],
+  balances: Map<string, DirBalance>,
+): Map<string, Availability> {
+  const out = new Map<string, Availability>();
+  const r2 = (n: number) => Math.round(n * 100) / 100;
+  const bal = (key: string) => balances.get(key) ?? EMPTY_BALANCE;
+  const keys = [`event:${eventId}`, ...items.map((i) => `item:${i.id}`)];
+  const received = keys.reduce((a, k) => a + bal(k).received, 0);
+  const spent = keys.reduce((a, k) => a + bal(k).spent, 0);
+  const pool = r2(received - spent);
+  const done = doneItems(items);
+  const { rows } = estimateRows(items, expenses);
+  // Кошти, отримані цільово на незавершені статті (без ✓), лишаються за ними — у межах того, що статті ще потрібно (план − факт)
+  const reserved = r2(
+    rows.filter((r) => !done.has(r.item.id)).reduce((a, r) => a + Math.min(Math.max(0, bal(`item:${r.item.id}`).balance), Math.max(0, r.plan - r.fact)), 0),
+  );
+  const free = Math.max(0, r2(pool - reserved));
+  const why = () =>
+    pool <= 0
+      ? `На заході немає невикористаних отриманих коштів: отримано ${fmt(received)}, використано з отриманих ${fmt(spent)}`
+      : `Вільні кошти заходу закріплені за статтями без ✓ (${fmt(reserved)})`;
+  out.set(`event:${eventId}`, free > 0 ? { available: free } : { available: 0, lock: why() });
+  for (const r of rows) {
+    const key = `item:${r.item.id}`;
+    if (!done.has(r.item.id)) {
+      out.set(key, { available: 0, lock: NOT_DONE });
+      continue;
+    }
+    const b = bal(key);
+    const economy = r2(Math.max(0, r.plan - r.fact) - b.tout + b.tin);
+    if (economy <= 0) {
+      out.set(key, { available: 0, lock: b.tout > 0 ? 'Економію статті вже перерозподілено' : 'Економії немає: факт дорівнює плану або більший' });
+      continue;
+    }
+    const available = r2(Math.min(economy, free));
+    out.set(key, available > 0 ? { available } : { available: 0, lock: why() });
+  }
+  return out;
+}
