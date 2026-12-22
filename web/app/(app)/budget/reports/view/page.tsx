@@ -9,6 +9,7 @@ import {
   byMonth,
   documentCoverage,
   eventSummary,
+  compUsesReceived,
   FUNDING_LABELS,
   fundingSign,
   isOpen,
@@ -149,7 +150,7 @@ export default async function ReportView({ searchParams }: { searchParams: Promi
     loadHub(from, to),
     show.has('events') ? loadEvents() : Promise.resolve([]),
     show.has('funding') || show.has('summary')
-      ? supabase.from('budget_funding').select('id, project_id, estimate_item_id, kind, amount, received_on, source, comment').gte('received_on', from).lte('received_on', to).order('received_on').limit(5000)
+      ? supabase.from('budget_funding').select('id, project_id, estimate_item_id, kind, amount, received_on, source, comment, recurring_id, category_id, recipient, comp_source').gte('received_on', from).lte('received_on', to).order('received_on').limit(5000)
       : Promise.resolve({ data: [] }),
   ]);
   const cats = byCategory(data.categories, data.plans, data.expenses, from, to);
@@ -159,7 +160,13 @@ export default async function ReportView({ searchParams }: { searchParams: Promi
   const docs = documentCoverage(data.expenses);
   const funding = ((fundRes.data ?? []) as Funding[]).map((f) => ({ ...f, amount: Number(f.amount) }));
   const fundNet = funding.reduce((a, f) => a + fundingSign(f), 0);
-  const usedReceived = data.expenses.filter((e) => e.status === 'paid' && e.funding_source === 'received').reduce((a, e) => a + e.amount, 0);
+  const usedReceived =
+    data.expenses.filter((e) => e.status === 'paid' && e.funding_source === 'received').reduce((a, e) => a + e.amount, 0) +
+    funding.filter(compUsesReceived).reduce((a, f) => a + f.amount, 0);
+  const recName = new Map(data.recurring.map((r) => [r.id, r.name]));
+  const fundDir = (f: Funding) => (f.recurring_id ? recName.get(f.recurring_id) ?? 'Регулярний платіж' : f.category_id ? n(f.category_id) : f.project_id ? n(f.project_id) : 'Загальні витрати');
+  const fundOp = (f: Funding) => (f.kind === 'transfer' ? 'Перерозподіл (внутрішній рух)' : f.kind === 'compensation' ? `${FUNDING_LABELS.compensation}${f.recipient ? `: ${f.recipient}` : ''}` : FUNDING_LABELS[f.kind]);
+  const fundSum = (f: Funding) => (f.kind === 'compensation' ? (f.comp_source === 'received' ? uah(-f.amount) : `${uah(f.amount)} (напряму, не з балансу)`) : uah(fundingSign(f)));
   const months = [...new Set([from.slice(0, 4), to.slice(0, 4)])]
     .flatMap((y) => byMonth(Number(y), data.plans, data.expenses))
     .filter((m) => m.month >= from.slice(0, 8) + '01' && m.month <= to);
@@ -214,7 +221,7 @@ export default async function ReportView({ searchParams }: { searchParams: Promi
         {show.has('funding') && (
           <>
             <H>Рух отриманих коштів</H>
-            <T head={['Дата', 'Операція', 'Напрям', 'Сума', 'Від кого / коментар']} rows={funding.map((f) => [shortDate(f.received_on), FUNDING_LABELS[f.kind], n(f.project_id), uah(fundingSign(f)), [f.source, f.comment].filter(Boolean).join(' · ')])} empty="Надходжень у періоді немає" />
+            <T head={['Дата', 'Операція', 'Напрям', 'Сума', 'Від кого / коментар']} rows={funding.map((f) => [shortDate(f.received_on), fundOp(f), fundDir(f), fundSum(f), [f.source, f.comment].filter(Boolean).join(' · ')])} empty="Надходжень у періоді немає" />
             <p>Отримано разом: <b>{uah(fundNet)}</b> · використано з отриманих коштів: <b>{uah(usedReceived)}</b> · залишок: <b>{uah(fundNet - usedReceived)}</b></p>
           </>
         )}

@@ -7,7 +7,7 @@ export type ItemApproval = 'pending' | 'approved' | 'rejected';
 export type FundingKind = 'income' | 'refund' | 'transfer' | 'compensation';
 export type RecurringPeriod = 'month' | 'quarter' | 'half_year' | 'year';
 
-export type BudgetCategory = { id: string; name: string; code: string | null; color: string; sort_order: number; is_active: boolean };
+export type BudgetCategory = { id: string; name: string; code: string | null; color: string; sort_order: number; is_active: boolean; parent_id?: string | null; comment?: string | null };
 
 export type BudgetExpense = {
   id: string;
@@ -35,6 +35,10 @@ export type BudgetExpense = {
   created_at?: string;
   // Особисті кошти: дата компенсації співробітнику з отриманих коштів
   compensated_at?: string | null;
+  // Особисті кошти: хто оплатив; скільки вже компенсовано (сума операцій компенсації)
+  paid_by?: string | null;
+  compensated?: number;
+  compensations?: Compensation[];
   // Кількість документів, прив'язаних до витрати (таблиця budget_documents)
   doc_count?: number;
   // true — рядок з «Витрат на пошук» (рахунок за рекламу), лише для перегляду
@@ -102,7 +106,24 @@ export type BudgetDocument = {
 export const fileExt = (name: string) => (name.includes('.') ? name.split('.').pop()!.toUpperCase().slice(0, 5) : 'ФАЙЛ');
 export const fileSize = (n: number | null) => (n == null ? '' : n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} КБ` : `${(n / 1024 / 1024).toFixed(1).replace('.', ',')} МБ`);
 
-export type Funding = { id: string; project_id: string | null; estimate_item_id?: string | null; kind: FundingKind; amount: number; received_on: string; source: string | null; comment: string | null };
+export type Funding = {
+  id: string;
+  project_id: string | null;
+  estimate_item_id?: string | null;
+  kind: FundingKind;
+  amount: number;
+  received_on: string;
+  source: string | null;
+  comment: string | null;
+  recurring_id?: string | null;
+  expense_id?: string | null;
+  category_id?: string | null;
+  transfer_id?: string | null;
+  recipient?: string | null;
+  comp_source?: 'direct' | 'received' | null;
+  created_at?: string;
+};
+export type Compensation = { id: string; amount: number; date: string; recipient: string | null; source: string | null; comp_source: 'direct' | 'received' | null; comment: string | null };
 
 export const BUDGET_STATUSES: BudgetStatus[] = ['planned', 'pending', 'approved', 'rework', 'paid', 'rejected'];
 export const STATUS_LABELS: Record<BudgetStatus, string> = {
@@ -122,7 +143,8 @@ export const STATUS_TONES: Record<BudgetStatus, 'neutral' | 'ok' | 'warn' | 'dan
   rejected: 'danger',
 };
 export const SOURCE_LABELS: Record<FundingSource, string> = { direct: 'Пряма оплата', received: 'Отримані кошти', personal: 'Особисті кошти співробітника' };
-export const FUNDING_LABELS: Record<FundingKind, string> = { income: 'Надходження', refund: 'Повернення', transfer: 'Перерозподіл', compensation: 'Компенсація' };
+export const FUNDING_LABELS: Record<FundingKind, string> = { income: 'Надходження', refund: 'Повернення', transfer: 'Перерозподіл', compensation: 'Компенсація співробітнику' };
+export const COMP_SOURCE_LABELS = { direct: 'Компанія напряму', received: 'З отриманих коштів' } as const;
 export const PERIOD_LABELS: Record<RecurringPeriod, string> = { month: 'Щомісяця', quarter: 'Щокварталу', half_year: 'Раз на пів року', year: 'Щороку' };
 export const PERIOD_MONTHS: Record<RecurringPeriod, number> = { month: 1, quarter: 3, half_year: 6, year: 12 };
 export const MONTHS = ['Січень', 'Лютий', 'Березень', 'Квітень', 'Травень', 'Червень', 'Липень', 'Серпень', 'Вересень', 'Жовтень', 'Листопад', 'Грудень'];
@@ -283,16 +305,23 @@ export function parseAmount(raw: string): number | null {
 }
 
 // Отримані кошти: надходження, компенсації і перерозподіл (± за напрямом) мінус повернення
-export const fundingSign = (f: Pick<Funding, 'kind' | 'amount'>) => (f.kind === 'refund' ? -Math.abs(f.amount) : f.amount);
+// Компенсація співробітнику не є надходженням: з отриманих коштів вона йде у «Використано»
+export const fundingSign = (f: Pick<Funding, 'kind' | 'amount'>) => (f.kind === 'refund' ? -Math.abs(f.amount) : f.kind === 'compensation' ? 0 : f.amount);
 export function fundingTotals(funding: Pick<Funding, 'kind' | 'amount'>[]) {
-  const income = funding.filter((f) => f.kind !== 'refund').reduce((a, f) => a + f.amount, 0);
+  const income = funding.filter((f) => f.kind === 'income' || f.kind === 'transfer').reduce((a, f) => a + f.amount, 0);
   const refund = funding.filter((f) => f.kind === 'refund').reduce((a, f) => a + f.amount, 0);
   return { income, refund, net: income - refund };
 }
 
 // Витрата «використала» отримані кошти: оплачена з них, або особисті кошти, компенсовані з отриманих
-export const usesReceived = (e: Pick<BudgetExpense, 'status' | 'funding_source' | 'compensated_at'>) =>
-  e.status === 'paid' && (e.funding_source === 'received' || (e.funding_source === 'personal' && !!e.compensated_at));
+export const usesReceived = (e: Pick<BudgetExpense, 'status' | 'funding_source'>) => e.status === 'paid' && e.funding_source === 'received';
+// Компенсація з отриманих коштів — теж використання отриманих коштів (за напрямом самого запису компенсації)
+export const compUsesReceived = (f: Pick<Funding, 'kind' | 'comp_source'>) => f.kind === 'compensation' && f.comp_source === 'received';
+// Борг перед співробітником за витрату з особистих коштів
+export const debtOf = (e: Pick<BudgetExpense, 'status' | 'funding_source' | 'amount' | 'compensated'>) =>
+  e.status === 'paid' && e.funding_source === 'personal' ? Math.max(0, Math.round((e.amount - (e.compensated ?? 0)) * 100) / 100) : 0;
+export const compStatus = (e: Pick<BudgetExpense, 'amount' | 'compensated'>) =>
+  (e.compensated ?? 0) <= 0 ? 'Не компенсовано' : (e.compensated ?? 0) >= e.amount - 0.005 ? 'Повністю компенсовано' : 'Частково компенсовано';
 
 export type Tranche = { id?: string; label: string; date: string; amount: number };
 export type FundingRow = { id: string | null; title: string; level: number; received: number; spent: number; left: number; short: number; tranches: Tranche[] };
@@ -302,13 +331,15 @@ export type FundingRow = { id: string | null; title: string; level: number; rece
 // Кошти на батьківську статтю не розносяться по підстаттях. «Разом» не гасить нестачу одного напряму залишком іншого.
 export function fundingByItem(
   items: Pick<EstimateItem, 'id' | 'parent_id' | 'title' | 'sort_order'>[],
-  funding: (Pick<Funding, 'kind' | 'amount' | 'estimate_item_id'> & { id?: string; received_on?: string })[],
-  expenses: Pick<BudgetExpense, 'status' | 'estimate_item_id' | 'amount' | 'funding_source' | 'compensated_at'>[],
+  funding: (Pick<Funding, 'kind' | 'amount' | 'estimate_item_id'> & { id?: string; received_on?: string; comp_source?: Funding['comp_source'] })[],
+  expenses: Pick<BudgetExpense, 'status' | 'estimate_item_id' | 'amount' | 'funding_source'>[],
 ) {
   const known = new Set(items.map((i) => i.id));
   const key = (id: string | null | undefined) => (id && known.has(id) ? id : null);
   const used = expenses.filter(usesReceived);
-  const keys = new Set<string | null>([...funding.map((f) => key(f.estimate_item_id)), ...used.map((e) => key(e.estimate_item_id))]);
+  const comps = funding.filter(compUsesReceived);
+  funding = funding.filter((f) => f.kind !== 'compensation');
+  const keys = new Set<string | null>([...funding.map((f) => key(f.estimate_item_id)), ...used.map((e) => key(e.estimate_item_id)), ...comps.map((f) => key(f.estimate_item_id))]);
   const sort = (a: { sort_order: number }, b: { sort_order: number }) => a.sort_order - b.sort_order;
   const order: { id: string; title: string; level: number }[] = [];
   for (const t of items.filter((i) => !i.parent_id).sort(sort)) {
@@ -318,7 +349,8 @@ export function fundingByItem(
   const rows: FundingRow[] = [...order.filter((o) => keys.has(o.id)), ...(keys.has(null) ? [{ id: null, title: 'Без статті', level: 0 }] : [])].map((r) => {
     const own = funding.filter((f) => key(f.estimate_item_id) === r.id);
     const received = own.reduce((a, f) => a + fundingSign(f), 0);
-    const spent = used.filter((e) => key(e.estimate_item_id) === r.id).reduce((a, e) => a + e.amount, 0);
+    const spent = used.filter((e) => key(e.estimate_item_id) === r.id).reduce((a, e) => a + e.amount, 0)
+      + comps.filter((f) => key(f.estimate_item_id) === r.id).reduce((a, f) => a + f.amount, 0);
     const balance = Math.round((received - spent) * 100) / 100;
     const incomes = own.filter((f) => f.kind === 'income').sort((a, b) => (a.received_on ?? '').localeCompare(b.received_on ?? ''));
     const tranches = incomes.map((f, i) => ({ id: f.id, label: i ? `Додатковий транш №${i}` : 'Початковий транш', date: f.received_on ?? '', amount: f.amount }));
@@ -357,7 +389,95 @@ export function eventSummary(
   const status: 'done' | 'planned' | 'pending' = pending ? 'pending' : end && end < today ? 'done' : 'planned';
   const closed = status === 'done' && !open && docs.missing === 0 && fund.left < 0.01 && fund.short > -0.01;
   // Особисті кошти, ще не компенсовані співробітнику
-  const owed = ev.expenses.filter((e) => e.status === 'paid' && e.funding_source === 'personal' && !e.compensated_at);
+  const owed = ev.expenses.filter((e) => debtOf(e) > 0);
   return { plan: est.plan, fact: est.fact, rows: est.rows, unassigned: est.unassigned, approval: est.approval, fund, docs, open, status, closed, owed };
 }
 export const EVENT_STATUS_LABELS = { done: 'Завершено', planned: 'Заплановано', pending: 'Очікує погодження' } as const;
+
+// ---------------------------------------------------------------------
+// Напрями фінансування (№07): івент (увесь), стаття кошторису, регулярний платіж, окрема витрата,
+// стаття бюджету (категорія / підстаття), «Загальні витрати». Ключ: 'event:id', 'item:id', 'recurring:id',
+// 'expense:id', 'category:id', 'general'.
+// ---------------------------------------------------------------------
+export type DirKind = 'event' | 'item' | 'recurring' | 'expense' | 'category' | 'general';
+export const GENERAL = 'general';
+export function parseDir(key: string): { kind: DirKind; id: string | null } | null {
+  if (key === GENERAL) return { kind: 'general', id: null };
+  const m = /^(event|item|recurring|expense|category):([0-9a-f-]{36})$/i.exec(key);
+  return m ? { kind: m[1] as DirKind, id: m[2] } : null;
+}
+// Колонки запису фінансування для напряму
+export function dirColumns(key: string) {
+  const d = parseDir(key);
+  if (!d) return null;
+  return {
+    project_id: d.kind === 'event' ? d.id : null,
+    estimate_item_id: d.kind === 'item' ? d.id : null,
+    recurring_id: d.kind === 'recurring' ? d.id : null,
+    expense_id: d.kind === 'expense' ? d.id : null,
+    category_id: d.kind === 'category' ? d.id : null,
+  };
+}
+// Напрям запису фінансування (для компенсації expense_id — це витрата, за яку компенсовано, а не напрям)
+export function dirOfFunding(f: Pick<Funding, 'kind' | 'project_id' | 'estimate_item_id' | 'recurring_id' | 'expense_id' | 'category_id'>): string {
+  if (f.kind !== 'compensation' && f.expense_id) return `expense:${f.expense_id}`;
+  if (f.recurring_id) return `recurring:${f.recurring_id}`;
+  if (f.category_id) return `category:${f.category_id}`;
+  if (f.estimate_item_id) return `item:${f.estimate_item_id}`;
+  if (f.project_id) return `event:${f.project_id}`;
+  return GENERAL;
+}
+
+// income / refund / tin / tout — надходження, повернення, вхідні й вихідні перерозподіли; received = чисте отримане
+export type DirBalance = { income: number; refund: number; tin: number; tout: number; received: number; spent: number; balance: number };
+export const EMPTY_BALANCE: DirBalance = { income: 0, refund: 0, tin: 0, tout: 0, received: 0, spent: 0, balance: 0 };
+type BalExpense = Pick<BudgetExpense, 'id' | 'status' | 'funding_source' | 'amount' | 'project_id' | 'estimate_item_id' | 'recurring_id' | 'category_id'>;
+
+// Залишки за напрямами: отримано (надходження ± перерозподіл − повернення), використано (оплачені з отриманих коштів витрати
+// і компенсації з отриманих коштів), баланс. Як і в таблиці траншів заходу, кожен напрям рахується точно: захід — лише кошти
+// без статті, стаття кошторису — лише своя, без підстатей (без подвійного рахунку між батьківськими й дочірніми).
+// Витрата без заходу йде в найточніший напрям, на який виділено кошти: витрата → регулярний платіж → стаття бюджету → батьківська
+// стаття → «Загальні витрати». Кожна витрата рахується один раз.
+export function directionBalances(
+  funding: Pick<Funding, 'kind' | 'amount' | 'project_id' | 'estimate_item_id' | 'recurring_id' | 'expense_id' | 'category_id' | 'comp_source'>[],
+  expenses: BalExpense[],
+  parentOf: (categoryId: string) => string | null,
+) {
+  const map = new Map<string, DirBalance>();
+  const r2 = (n: number) => Math.round(n * 100) / 100;
+  const add = (key: string, field: 'received' | 'spent', n: number, kind?: FundingKind) => {
+    const b = map.get(key) ?? { ...EMPTY_BALANCE };
+    b[field] = r2(b[field] + n);
+    if (kind === 'income') b.income = r2(b.income + n);
+    if (kind === 'refund') b.refund = r2(b.refund - n);
+    if (kind === 'transfer' && n > 0) b.tin = r2(b.tin + n);
+    if (kind === 'transfer' && n < 0) b.tout = r2(b.tout - n);
+    b.balance = r2(b.received - b.spent);
+    map.set(key, b);
+  };
+  const funded = new Set<string>();
+  for (const f of funding) {
+    if (f.kind === 'compensation') continue;
+    const key = dirOfFunding(f);
+    funded.add(key);
+    add(key, 'received', fundingSign(f), f.kind);
+  }
+  for (const e of expenses) {
+    if (!usesReceived(e)) continue;
+    let key: string;
+    if (e.project_id) {
+      key = funded.has(`expense:${e.id}`) ? `expense:${e.id}` : e.estimate_item_id ? `item:${e.estimate_item_id}` : `event:${e.project_id}`;
+    } else {
+      const parent = parentOf(e.category_id);
+      const chain = [`expense:${e.id}`, e.recurring_id ? `recurring:${e.recurring_id}` : '', `category:${e.category_id}`, parent ? `category:${parent}` : ''].filter(Boolean);
+      key = chain.find((k) => funded.has(k)) ?? GENERAL;
+    }
+    add(key, 'spent', e.amount);
+  }
+  for (const f of funding) {
+    if (!compUsesReceived(f)) continue;
+    const key = dirOfFunding(f);
+    add(key, 'spent', f.amount);
+  }
+  return map;
+}

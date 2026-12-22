@@ -15,7 +15,11 @@ import {
 } from 'react';
 import { useFormStatus } from 'react-dom';
 import {
+  compStatus,
+  COMP_SOURCE_LABELS,
+  debtOf,
   parseAmount,
+  shortDate,
   PERIOD_LABELS,
   SOURCE_LABELS,
   STATUS_LABELS,
@@ -23,7 +27,6 @@ import {
   type BudgetExpense,
   type BudgetRecurring,
   type BudgetStatus,
-  type FundingKind,
 } from '@/lib/budget';
 import type { FormState } from '@/lib/form-state';
 import {
@@ -42,7 +45,6 @@ import {
   saveExpense,
   saveFunding,
   saveRecurring,
-  setCompensated,
 } from './actions';
 import { REPORT_SECTIONS } from './reports/shared';
 
@@ -53,6 +55,7 @@ export type KfOptions = {
   vacancies: Opt[];
   projects: Opt[];
   estimate: (Opt & { project_id: string })[];
+  people?: string[];
 };
 
 // ---------------------------------------------------------------------
@@ -117,8 +120,8 @@ export function Modal({ title, onClose, children }: { title: ReactNode; onClose:
   );
 }
 
-export function Dlg({ label, title, cls = 'secondary', children, hint }: { label: ReactNode; title: ReactNode; cls?: string; children: ReactNode; hint?: string }) {
-  const [open, setOpen] = useState(false);
+export function Dlg({ label, title, cls = 'secondary', children, hint, initialOpen = false }: { label: ReactNode; title: ReactNode; cls?: string; children: ReactNode; hint?: string; initialOpen?: boolean }) {
+  const [open, setOpen] = useState(initialOpen);
   return (
     <>
       <button type="button" className={btn(cls)} onClick={() => setOpen(true)} title={hint}>{label}</button>
@@ -184,6 +187,7 @@ export function ExpenseForm({ expense, options, today, canApprove, preset }: { e
   const [state, action] = useActionState<FormState, FormData>(saveExpense, {});
   useCloseOnOk(state);
   const [project, setProject] = useState(expense?.project_id ?? preset?.project_id ?? '');
+  const [source, setSource] = useState<string>(expense?.funding_source ?? 'direct');
   const items = options.estimate.filter((i) => i.project_id === project);
   const decided: BudgetStatus[] = ['approved', 'rework', 'rejected'];
   const statuses: BudgetStatus[] = ['planned', 'pending', 'approved', 'rework', 'paid', 'rejected'].filter(
@@ -224,12 +228,23 @@ export function ExpenseForm({ expense, options, today, canApprove, preset }: { e
         </label>
         <label className="f">
           Джерело
-          <select name="funding_source" defaultValue={expense?.funding_source ?? 'direct'}>
+          <select name="funding_source" value={source} onChange={(e) => setSource(e.target.value)}>
             <option value="direct">Пряма оплата</option>
             <option value="received">Отримані кошти</option>
             <option value="personal">Особисті кошти співробітника</option>
           </select>
         </label>
+        {source === 'personal' && (
+          <label className="f">
+            Хто оплатив (ПІБ співробітника)
+            <input name="paid_by" maxLength={200} list="kf-people" defaultValue={expense?.paid_by ?? ''} placeholder="кому потрібно компенсувати" autoComplete="off" />
+            <datalist id="kf-people">
+              {(options.people ?? []).map((p) => (
+                <option key={p} value={p} />
+              ))}
+            </datalist>
+          </label>
+        )}
         <label className="f">
           Кому платимо
           <input name="vendor" maxLength={200} defaultValue={expense?.vendor ?? ''} placeholder="постачальник, сервіс" />
@@ -439,12 +454,23 @@ function ExpenseCard({ expense: e, hub }: { expense: BudgetExpense; hub: Hub }) 
       {e.comment && <p className="muted">{e.comment}</p>}
       {e.funding_source === 'personal' && (
         <div className="info-box" style={{ marginBottom: 12 }}>
-          <b>Особисті кошти співробітника</b> · {e.compensated_at ? `компенсовано з отриманих коштів ${e.compensated_at}` : 'очікує компенсації'}
-          <p className="row" style={{ margin: '8px 0 0' }}>
-            <button type="button" disabled={busy} className="kf-btn secondary small" onClick={() => start(async () => setMsg(await setCompensated(e.id, !e.compensated_at)))}>
-              {e.compensated_at ? 'Зняти позначку компенсації' : 'Компенсовано з отриманих коштів'}
-            </button>
-          </p>
+          <b>Особисті кошти співробітника</b> · {e.status === 'paid' ? compStatus(e) : 'компенсація — після оплати'}
+          <br />Хто оплатив: {e.paid_by || <span className="muted">не вказано</span>} · Сума: {uah(e.amount)} · Компенсовано: {uah(e.compensated ?? 0)} · <b>Борг: {uah(debtOf(e))}</b>
+          {(e.compensations ?? []).length > 0 && (
+            <>
+              <br /><b>Історія компенсацій</b>
+              {(e.compensations ?? []).map((c) => (
+                <span key={c.id} style={{ display: 'block' }}>
+                  ◷ {shortDate(c.date)} · {uah(c.amount)} · кому: {c.recipient || '—'}{c.comp_source ? ` · ${COMP_SOURCE_LABELS[c.comp_source]}` : ''}{c.source ? ` · від: ${c.source}` : ''}{c.comment ? ` · ${c.comment}` : ''}
+                </span>
+              ))}
+            </>
+          )}
+          {debtOf(e) > 0 && (
+            <p className="row" style={{ margin: '8px 0 0' }}>
+              <Link className={btn('primary small')} href={`/budget?compensate=${e.id}`}>Компенсувати</Link>
+            </p>
+          )}
         </div>
       )}
       <div className="card rounded-3xl bg-white shadow-card">
@@ -580,7 +606,8 @@ function StatusTagC({ status }: { status: BudgetStatus }) {
 // Фінансування: надходження, повернення, перерозподіл, компенсація, транш
 // ---------------------------------------------------------------------
 export type ItemMoney = { plan: number; received: number; spent: number; balance: number };
-export function FundingForm({ kind, projects, items, projectId, today, info }: { kind: FundingKind; projects: Opt[]; items?: Opt[]; projectId?: string; today: string; info?: Record<string, ItemMoney> }) {
+// Транш / повернення в кабінеті заходу (з вибором статті кошторису)
+export function FundingForm({ kind, items, projectId, today, info }: { kind: 'income' | 'refund'; items?: Opt[]; projectId: string; today: string; info?: Record<string, ItemMoney> }) {
   const [state, action] = useActionState<FormState, FormData>(saveFunding, {});
   useCloseOnOk(state);
   const router = useRouter();
@@ -594,32 +621,11 @@ export function FundingForm({ kind, projects, items, projectId, today, info }: {
   const cur = info?.[item || 'none'];
   const amount = parseAmount(sum) ?? 0;
   const sign = kind === 'refund' ? -1 : 1;
-  const dirs = (
-    <>
-      {projects.map((p) => (
-        <option key={p.id} value={p.id}>{p.name}</option>
-      ))}
-      <option value="">Загальні витрати</option>
-    </>
-  );
   return (
     <form action={action} onSubmit={() => (sent.current = item || 'none')}>
       <input type="hidden" name="kind" value={kind} />
-      {projectId ? (
-        <input type="hidden" name="project_id" value={projectId} />
-      ) : (
-        <label className="f">
-          {kind === 'transfer' ? 'З напряму' : 'Напрям'}
-          <select name="project_id" defaultValue={projects[0]?.id ?? ''}>{dirs}</select>
-        </label>
-      )}
-      {kind === 'transfer' && (
-        <label className="f">
-          На напрям
-          <select name="to_project_id" defaultValue="">{dirs}</select>
-        </label>
-      )}
-      {items && items.length > 0 && kind !== 'transfer' && (
+      <input type="hidden" name="project_id" value={projectId} />
+      {items && items.length > 0 && (
         <label className="f">
           Стаття кошторису (цільове фінансування)
           <select name="estimate_item_id" value={item} onChange={(e) => setItem(e.target.value)}>
@@ -648,7 +654,7 @@ export function FundingForm({ kind, projects, items, projectId, today, info }: {
         Коментар
         <input name="comment" maxLength={1000} />
       </label>
-      {info && kind !== 'transfer' && (
+      {info && (
         <div className="info-box" style={{ marginBottom: 12 }}>
           <b>Поточний стан напряму</b>
           <br />План: {uah(cur?.plan ?? 0)} · Отримано: {uah(cur?.received ?? 0)} · Використано: {uah(cur?.spent ?? 0)}

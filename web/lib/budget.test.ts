@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  debtOf,
+  compStatus,
+  directionBalances,
+  dirColumns,
+  parseDir,
+  GENERAL,
   addMonths,
   adExpenses,
   byCategory,
@@ -110,13 +116,13 @@ describe('кошторис заходу', () => {
     ])).toEqual({ income: 19266, refund: 5416, net: 13850 });
   });
 
-  it('перерозподіл не змінює загальну суму, компенсація додає', () => {
+  it('перерозподіл не змінює загальну суму, компенсація співробітнику — не надходження', () => {
     expect(fundingTotals([
       { kind: 'income', amount: 1000 },
       { kind: 'transfer', amount: -300 },
       { kind: 'transfer', amount: 300 },
       { kind: 'compensation', amount: 200 },
-    ]).net).toBe(1200);
+    ]).net).toBe(1000);
   });
 
   it('цільове фінансування за статтями кошторису (як у «Кандидат мрії»)', () => {
@@ -147,7 +153,7 @@ describe('кошторис заходу', () => {
     expect(res.short).toBe(-10720);
   });
 
-  it('транші статті: початковий і додаткові, особисті кошти — лише після компенсації', () => {
+  it('транші статті: початковий і додаткові, особисті кошти — лише через компенсацію з отриманих коштів', () => {
     const items = [{ id: 'a', parent_id: null, title: 'Друк', sort_order: 1 }];
     const res = fundingByItem(
       items,
@@ -155,10 +161,13 @@ describe('кошторис заходу', () => {
         { id: 'f2', kind: 'income', amount: 2000, estimate_item_id: 'a', received_on: '2026-03-10' },
         { id: 'f1', kind: 'income', amount: 5000, estimate_item_id: 'a', received_on: '2026-03-01' },
         { id: 'f3', kind: 'refund', amount: 500, estimate_item_id: 'a', received_on: '2026-03-20' },
+        { id: 'c1', kind: 'compensation', amount: 2000, estimate_item_id: 'a', received_on: '2026-03-21', comp_source: 'received' },
+        { id: 'c2', kind: 'compensation', amount: 1000, estimate_item_id: 'a', received_on: '2026-03-22', comp_source: 'received' },
+        { id: 'c3', kind: 'compensation', amount: 900, estimate_item_id: 'a', received_on: '2026-03-23', comp_source: 'direct' },
       ],
       [
-        { status: 'paid', estimate_item_id: 'a', amount: 4000, funding_source: 'personal', compensated_at: null },
-        { status: 'paid', estimate_item_id: 'a', amount: 3000, funding_source: 'personal', compensated_at: '2026-03-21' },
+        { status: 'paid', estimate_item_id: 'a', amount: 4000, funding_source: 'personal' },
+        { status: 'paid', estimate_item_id: 'a', amount: 3000, funding_source: 'personal' },
       ],
     );
     expect(res.rows[0].tranches.map((t) => [t.label, t.amount])).toEqual([
@@ -194,5 +203,46 @@ describe('кошторис заходу', () => {
 
   it('гроші у форматі макета', () => {
     expect(uah(152107).replace(/\s/g, ' ')).toBe('152 107 ₴');
+  });
+
+  it('компенсація: борг, статус, без зміни факту; не є надходженням', () => {
+    const e = { status: 'paid' as const, funding_source: 'personal' as const, amount: 2500 };
+    expect(debtOf({ ...e, compensated: 0 })).toBe(2500);
+    expect(debtOf({ ...e, compensated: 1000 })).toBe(1500);
+    expect(compStatus({ amount: 2500, compensated: 1000 })).toBe('Частково компенсовано');
+    expect(compStatus({ amount: 2500, compensated: 2500 })).toBe('Повністю компенсовано');
+    expect(compStatus({ amount: 2500, compensated: 0 })).toBe('Не компенсовано');
+    expect(debtOf({ ...e, funding_source: 'received', compensated: 0 })).toBe(0);
+    expect(fundingTotals([{ kind: 'income', amount: 1000 }, { kind: 'compensation', amount: 400 }]).net).toBe(1000);
+  });
+
+  it('напрями: точний рахунок (захід без статті окремо від статей), без подвійного рахунку', () => {
+    const ev = '11111111-1111-4111-8111-111111111111';
+    const it1 = '22222222-2222-4222-8222-222222222222';
+    const rec = '33333333-3333-4333-8333-333333333333';
+    const cat = '44444444-4444-4444-8444-444444444444';
+    const sub = '55555555-5555-4555-8555-555555555555';
+    const funding = [
+      { kind: 'income' as const, amount: 10000, project_id: ev, estimate_item_id: it1 },
+      { kind: 'income' as const, amount: 3000, project_id: null },
+      { kind: 'transfer' as const, amount: -2000, project_id: ev, estimate_item_id: it1 },
+      { kind: 'transfer' as const, amount: 2000, project_id: null, recurring_id: rec },
+      { kind: 'income' as const, amount: 500, project_id: null, category_id: cat },
+      { kind: 'compensation' as const, amount: 700, project_id: ev, comp_source: 'received' as const },
+    ];
+    const ex = (id: string, o: object) => ({ id, status: 'paid' as const, funding_source: 'received' as const, amount: 100, project_id: null, estimate_item_id: null, recurring_id: null, category_id: cat, ...o });
+    const b = directionBalances(
+      funding,
+      [ex('e1', { project_id: ev, estimate_item_id: it1, amount: 1000 }), ex('e2', { recurring_id: rec, amount: 600 }), ex('e3', { category_id: sub, amount: 200 }), ex('e4', { category_id: 'x', amount: 50 }), ex('e5', { funding_source: 'personal', amount: 999 })],
+      (c) => (c === sub ? cat : null),
+    );
+    expect(b.get(`item:${it1}`)).toMatchObject({ received: 8000, spent: 1000, balance: 7000 });
+    expect(b.get(`event:${ev}`)).toMatchObject({ received: 0, spent: 700, balance: -700 });
+    expect(b.get(`recurring:${rec}`)).toMatchObject({ received: 2000, spent: 600, balance: 1400 });
+    expect(b.get(`category:${cat}`)).toMatchObject({ received: 500, spent: 200, balance: 300 });
+    expect(b.get(GENERAL)).toMatchObject({ received: 3000, spent: 50, balance: 2950 });
+    expect(b.get(`item:${it1}`)).toMatchObject({ income: 10000, tout: 2000, tin: 0 });
+    expect(dirColumns(`recurring:${rec}`)).toMatchObject({ recurring_id: rec, project_id: null });
+    expect(parseDir('bad')).toBeNull();
   });
 });

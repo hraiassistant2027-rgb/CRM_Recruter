@@ -131,3 +131,26 @@ html[data-kf-budget='1'] .kf .budget-only{display:block}
 .kf .link-btn:hover{color:var(--color-accent-strong)}
 .kf .cover-err{position:absolute;left:9px;right:9px;bottom:9px;z-index:2;background:var(--color-danger);color:#fff;font-size:12px;padding:4px 8px;border-radius:8px}
 .kf .doc-meta{font-size:12px;color:var(--color-ink-soft);line-height:1.6}
+/* №07 Вибір напряму: поле з пошуком і згрупованим списком */
+.kf div.f{display:block;margin:12px 0;color:var(--color-ink-soft);font-size:13px}
+.kf .dirpick{position:relative}
+.kf .dirpick-btn{display:flex;align-items:center;gap:8px;width:100%;margin-top:6px;text-align:left;border:1px solid var(--color-field-line);background:var(--color-field);color:var(--color-ink);border-radius:12px;padding:9px 11px;font:inherit;font-size:14px;cursor:pointer}
+.kf .dirpick-btn b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kf .dirpick-btn small{flex:1;color:var(--color-ink-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kf .dirpick-btn>span:last-child{margin-left:auto}
+.kf .dirpick-pop{position:absolute;z-index:60;left:0;right:0;top:100%;margin-top:4px;border:1px solid var(--color-line);border-radius:14px;box-shadow:0 12px 32px rgb(0 0 0 / .18);padding:8px;background:var(--color-white,#fff)}
+.kf .dirpick-pop>input{width:100%}
+.kf .dirpick-pop ul{list-style:none;margin:6px 0 0;padding:0;max-height:300px;overflow:auto}
+.kf .dirpick-group{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--color-ink-soft);padding:8px 10px 4px}
+.kf .dirpick-opt{display:flex;justify-content:space-between;gap:10px;padding:7px 10px;border-radius:9px;color:var(--color-ink);cursor:pointer}
+.kf .dirpick-opt.hi{background:var(--color-panel)}
+.kf .dirpick-opt.on{font-weight:600}
+.kf .dirpick-opt small{color:var(--color-ink-soft);white-space:nowrap}
+.kf .dirpick-opt small.red{color:var(--color-danger)}
+.kf .dirpick-empty{padding:10px}
+.kf .newdir{margin:6px 0 12px;border:1px dashed var(--color-line)}
+.kf .info-box.kf-result{border-left:4px solid var(--color-accent)}
+.kf fieldset.comp-src{border:0;padding:0}
+.kf fieldset.comp-src legend{margin-bottom:4px}
+.kf fieldset.comp-src label.chk{display:flex;align-items:flex-start;margin:6px 0}
+.kf fieldset.comp-src input{margin-top:3px}
