@@ -14,7 +14,9 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
   // Резюме до 20 МБ завантажуються через серверні дії
-  experimental: { serverActions: { bodySizeLimit: '21mb' }, middlewareClientMaxBodySize: '21mb' },
+  // preloadEntriesOnStart: false — не завантажувати всі сторінки в пам'ять одразу під час запуску:
+  // на малому сервері Render це з'їдає пам'ять і процесор, і сервер може перезапускатися (502)
+  experimental: { preloadEntriesOnStart: false, serverActions: { bodySizeLimit: '21mb' }, middlewareClientMaxBodySize: '21mb' },
   // Бібліотеки читання PDF/DOCX працюють лише на сервері, не збираємо їх у пакет
   serverExternalPackages: ['mammoth', 'unpdf', 'pdf-lib', '@pdf-lib/fontkit', 'jszip', 'web-push'],
   async headers() {
