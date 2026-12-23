@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/link';
 import { requirePermission } from '@/lib/auth';
 import { can, canOn } from '@/lib/permissions';
 import { createClient } from '@/lib/supabase/server';

@@ -1,14 +1,15 @@
 'use client';
-import Link from 'next/link';
+import Link from '@/components/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Bell, Clock, UserRoundPlus, ClipboardList, MessageSquareWarning } from 'lucide-react';
 import { clearNotifications, loadNotifications, markNotificationsRead, type Notice } from '@/app/(app)/notifications-actions';
+import { dueInBrowser } from '@/lib/run-once-per';
 
 const WHEN = new Intl.DateTimeFormat('uk-UA', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Kyiv' });
 const KIND_ICON: Record<string, typeof Bell> = { stuck: Clock, transfer: UserRoundPlus, adaptation: ClipboardList, feedback: MessageSquareWarning };
 
 // Дзвіночок: нагадування про «завислих» кандидатів, передані колегами кандидати, анкети адаптації
-export function NotificationBell() {
+export function NotificationBell({ scope }: { scope: string }) {
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<Notice[]>([]);
   const [unread, setUnread] = useState(0);
@@ -23,15 +24,21 @@ export function NotificationBell() {
   }, []);
 
   useEffect(() => {
-    const first = setTimeout(() => refresh(true), 3000);
-    const check = setInterval(() => refresh(false), 60_000); // нові сповіщення — щохвилини
-    const gen = setInterval(() => refresh(true), 15 * 60_000); // нагадування — раз на 15 хв
+    // Нагадування і фонові задачі — не частіше ніж раз на 3 хв, а не після кожної відкритої сторінки
+    const load = () => refresh(dueInBrowser(`bell:${scope}`, 3 * 60_000));
+    const visible = () => document.visibilityState === 'visible';
+    const first = setTimeout(load, 3000);
+    const check = setInterval(() => visible() && refresh(false), 60_000); // нові сповіщення — щохвилини, поки вкладка відкрита на екрані
+    const gen = setInterval(load, 15 * 60_000); // нагадування — раз на 15 хв
+    const onVisible = () => visible() && void refresh(false);
+    document.addEventListener('visibilitychange', onVisible);
     return () => {
       clearTimeout(first);
       clearInterval(check);
       clearInterval(gen);
+      document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [refresh]);
+  }, [refresh, scope]);
 
   useEffect(() => {
     if (!open) return;

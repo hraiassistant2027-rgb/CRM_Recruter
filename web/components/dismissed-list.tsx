@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import Link from '@/components/link';
 import { createClient } from '@/lib/supabase/server';
 import { Alert, Card, Input, Select } from '@/components/ui';
 import { CATEGORY_LABELS, isCategory } from '@/lib/vacancies';

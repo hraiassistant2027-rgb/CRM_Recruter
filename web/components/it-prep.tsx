@@ -1,6 +1,6 @@
 'use client';
 import { useState, useTransition } from 'react';
-import Link from 'next/link';
+import Link from '@/components/link';
 import { useRouter } from 'next/navigation';
 import { Monitor, RotateCcw, Send } from 'lucide-react';
 import { saveItRequest, sendItRequest, type ItFields } from '@/app/(app)/it/actions';

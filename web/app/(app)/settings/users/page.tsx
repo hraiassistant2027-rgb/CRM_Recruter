@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/link';
 import { AvatarUpload } from '@/components/avatar-upload';
 import { requirePermission } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';

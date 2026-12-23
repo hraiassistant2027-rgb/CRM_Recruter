@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import Link from 'next/link';
+import Link from '@/components/link';
 import { ChevronDown, ChevronUp, Loader2, Mic, Minus, Phone, Send, Volume2, VolumeX, X } from 'lucide-react';
 import { interpretCommand, learnCommand, runAssistantStep } from '@/app/(app)/assistant-actions';
 import { ASSISTANT_NAME, SERVER_STEPS, afterWakeWord, isRiskyLabel, type Plan, type Step } from '@/lib/assistant/plan';

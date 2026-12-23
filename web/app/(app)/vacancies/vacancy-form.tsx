@@ -1,5 +1,5 @@
 'use client';
-import Link from 'next/link';
+import Link from '@/components/link';
 import { useActionState, useState, useTransition } from 'react';
 import { saveVacancy, type VacancyFormState } from './actions';
 import { Alert, Button, Field, Input, Select } from '@/components/ui';

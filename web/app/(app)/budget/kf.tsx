@@ -1,6 +1,6 @@
 'use client';
 // Інтерактив сторінок бюджету у вигляді макета «KAN Finance»: діалоги, форми, фільтри реєстру
-import Link from 'next/link';
+import Link from '@/components/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   createContext,

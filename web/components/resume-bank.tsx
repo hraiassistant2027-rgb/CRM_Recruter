@@ -1,5 +1,5 @@
 'use client';
-import Link from 'next/link';
+import Link from '@/components/link';
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { addFromBank, bankFileText, searchResumeBank, type BankResult } from '@/app/(app)/resume-bank/actions';
 import { Alert, Button, Field, Input, Select } from '@/components/ui';

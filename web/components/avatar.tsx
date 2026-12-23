@@ -13,6 +13,8 @@ export function Avatar({ id, name, version, size = 32, className = '', kind = 'u
       // eslint-disable-next-line @next/next/no-img-element
       <img
         src={`/api/${kind === 'candidate' ? 'candidate-photo' : 'avatar'}/${id}?v=${encodeURIComponent(version)}`}
+        loading="lazy"
+        decoding="async"
         alt={name}
         title={name}
         style={style}

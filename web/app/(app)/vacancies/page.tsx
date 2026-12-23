@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/link';
 import { Avatar } from '@/components/avatar';
 import { Plus } from 'lucide-react';
 import { requirePermission } from '@/lib/auth';

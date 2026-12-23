@@ -1,5 +1,5 @@
 'use client';
-import Link from 'next/link';
+import Link from '@/components/link';
 import { useEffect, useState, useTransition } from 'react';
 import { Download, ExternalLink, FileText, Phone, Star, X } from 'lucide-react';
 import { addQuickNote, loadCandidateQuick, setNoteKey, type QuickCandidate, type QuickNote } from '@/app/(app)/pipeline/actions';

@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import Link from '@/components/link';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { CalendarDays, FolderKanban, GraduationCap, Paperclip, Users } from 'lucide-react';
 import { eventDates } from '@/lib/learning';

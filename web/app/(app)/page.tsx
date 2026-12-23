@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { formatBytes, loadStorageUsage } from '@/lib/storage-usage';
-import Link from 'next/link';
+import Link from '@/components/link';
 import { requireSession } from '@/lib/auth';
 import { Alert } from '@/components/ui';
 import { DeskWork } from '@/components/desk-work';

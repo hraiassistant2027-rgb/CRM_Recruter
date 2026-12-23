@@ -1,5 +1,5 @@
 'use client';
-import Link from 'next/link';
+import Link from '@/components/link';
 import { useEffect, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { Bug, CheckCircle2, ExternalLink, Flame, Lightbulb, RotateCcw, Trash2, X, Clock3 } from 'lucide-react';

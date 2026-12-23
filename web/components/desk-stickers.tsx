@@ -1,5 +1,5 @@
 'use client';
-import Link from 'next/link';
+import Link from '@/components/link';
 import { useState, useTransition } from 'react';
 import { Check, Plus, StickyNote } from 'lucide-react';
 import { setTaskDone } from '@/app/(app)/tasks/actions';

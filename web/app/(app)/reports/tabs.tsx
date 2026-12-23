@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import Link from '@/components/link';
 
 export function ReportTabs({ active }: { active: 'vacancies' | 'analytics' }) {
   const tab = (key: string, href: string, label: string) => (

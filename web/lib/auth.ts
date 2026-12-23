@@ -35,11 +35,15 @@ export const requireSession = cache(async (): Promise<SessionContext> => {
   const user = { id: userId };
 
   // Профіль бачать лише активні користувачі (RLS), тож заблокований отримає null
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('id, full_name, email, phone, is_active, mfa_required, avatar_path, avatar_updated_at')
-    .eq('id', user.id)
-    .maybeSingle<Profile>();
+  // Дозволи читаємо одночасно з профілем, щоб не чекати базу двічі; далі вони потрібні лише після всіх перевірок
+  const [{ data: profile }, { data: permRows }] = await Promise.all([
+    supabase
+      .from('profiles')
+      .select('id, full_name, email, phone, is_active, mfa_required, avatar_path, avatar_updated_at')
+      .eq('id', user.id)
+      .maybeSingle<Profile>(),
+    supabase.rpc('my_permissions'),
+  ]);
   if (!profile || !profile.is_active) redirect('/blocked');
 
   const { data: aalData } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
@@ -48,8 +52,6 @@ export const requireSession = cache(async (): Promise<SessionContext> => {
 
   if (next === 'aal2' && current !== 'aal2') redirect('/mfa/verify');
   if (profile.mfa_required && current !== 'aal2') redirect('/mfa/setup');
-
-  const { data: permRows } = await supabase.rpc('my_permissions');
 
   return {
     userId: user.id,

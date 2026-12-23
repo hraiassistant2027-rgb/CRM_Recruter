@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import Link from '@/components/link';
 import type { ComponentProps } from 'react';
 
 // Посилання, яке може перемикати простір (/api/workspace): звичайний перехід без попереднього
