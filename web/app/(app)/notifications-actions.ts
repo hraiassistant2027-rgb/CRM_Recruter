@@ -15,7 +15,7 @@ export async function loadNotifications(generate = false): Promise<{ items: Noti
   if (generate) {
     await supabase.rpc('generate_stuck_reminders');
     await processAdaptation().catch((e) => console.error('adaptation job', e));
-    await backfillCandidatePhotos(5).catch((e) => console.error('photo backfill', e));
+    await backfillCandidatePhotos(3).catch((e) => console.error('photo backfill', e));
   }
   const [{ data }, { count }] = await Promise.all([
     supabase.from('notifications').select('id, kind, title, body, link, created_at, read_at').order('created_at', { ascending: false }).limit(30),
