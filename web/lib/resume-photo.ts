@@ -93,18 +93,25 @@ export function encodePng(pixels: Uint8Array | Uint8ClampedArray, width: number,
   );
 }
 
+// Більші зображення (скан сторінки) не розпаковуємо взагалі: одне таке займає десятки мегабайтів пам'яті
+const MAX_PIXELS = 4_000_000;
+
 export async function photoFromPdf(bytes: Uint8Array): Promise<Photo | null> {
+  let close: (() => Promise<unknown>) | null = null;
   try {
     const { extractImages, getDocumentProxy } = await import('unpdf');
-    const pdf = await getDocumentProxy(new Uint8Array(bytes));
+    const pdf = await getDocumentProxy(new Uint8Array(bytes), { maxImageSize: MAX_PIXELS });
+    close = () => pdf.loadingTask.destroy();
     const images = await extractImages(pdf, 1);
     const best = images
-      .filter((i) => portrait(i.width, i.height) && i.width * i.height <= 6_000_000 && [1, 3, 4].includes(i.channels))
+      .filter((i) => portrait(i.width, i.height) && i.width * i.height <= MAX_PIXELS && [1, 3, 4].includes(i.channels))
       .sort((a, b) => b.width * b.height - a.width * a.height)[0];
     if (!best) return null;
     return { data: encodePng(best.data, best.width, best.height, best.channels as 1 | 3 | 4), ext: 'png', type: 'image/png' };
   } catch {
     return null;
+  } finally {
+    await close?.().catch(() => undefined); // звільняємо пам'ять pdf.js
   }
 }
 

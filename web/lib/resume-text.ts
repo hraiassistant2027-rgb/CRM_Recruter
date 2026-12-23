@@ -16,6 +16,14 @@ type PdfItem = { str?: string; transform?: number[]; width?: number; hasEOL?: bo
 async function pdfText(bytes: Uint8Array): Promise<string> {
   const { getDocumentProxy } = await import('unpdf');
   const pdf = await getDocumentProxy(new Uint8Array(bytes));
+  try {
+    return await readPages(pdf);
+  } finally {
+    await pdf.loadingTask.destroy().catch(() => undefined); // звільняємо пам'ять pdf.js
+  }
+}
+
+async function readPages(pdf: Awaited<ReturnType<(typeof import('unpdf'))['getDocumentProxy']>>): Promise<string> {
   const pages: string[] = [];
   for (let i = 1; i <= Math.min(pdf.numPages, 30); i++) {
     const page = await pdf.getPage(i);
