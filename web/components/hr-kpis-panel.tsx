@@ -1,5 +1,5 @@
 'use client';
-import Link from 'next/link';
+import Link from '@/components/link';
 import { useState, useTransition, type ReactNode } from 'react';
 import { loadHrKpis } from '@/app/(app)/dashboard-actions';
 import type { HrKpis } from '@/components/hr-kpis-types';

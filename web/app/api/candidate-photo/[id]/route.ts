@@ -17,8 +17,9 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   const ext = path.split('.').pop();
   return new NextResponse(blob, {
     headers: {
+      // Адреса містить ?v=дата зміни, тож нове фото має нову адресу
       'Content-Type': ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : 'image/jpeg',
-      'Cache-Control': 'private, max-age=86400',
+      'Cache-Control': 'private, max-age=604800, immutable',
       'X-Content-Type-Options': 'nosniff',
     },
   });

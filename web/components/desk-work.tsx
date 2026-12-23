@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import Link from '@/components/link';
 import { CalendarCheck, TriangleAlert } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
 import { can, type Permissions } from '@/lib/permissions';

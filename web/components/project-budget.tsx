@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import Link from '@/components/link';
 import { Paperclip, PiggyBank } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
 import { money } from '@/lib/ad-costs';

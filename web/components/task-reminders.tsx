@@ -1,5 +1,5 @@
 'use client';
-import Link from 'next/link';
+import Link from '@/components/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BellRing, CalendarClock, Check, Clock, Video } from 'lucide-react';
 import { answerReminder } from '@/app/(app)/tasks/actions';

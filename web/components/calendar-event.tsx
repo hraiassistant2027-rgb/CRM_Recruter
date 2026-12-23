@@ -1,5 +1,5 @@
 'use client';
-import Link from 'next/link';
+import Link from '@/components/link';
 import { useState, useTransition } from 'react';
 import { addInterviewNote, rescheduleInterview } from '@/app/(app)/calendar/actions';
 import { DRAG_TYPE, type DragPayload } from '@/components/calendar-day';

@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { loadFields } from '@/lib/custom-fields-load';
 import { formatCustomValue, type CustomValues } from '@/lib/custom-fields';
-import Link from 'next/link';
+import Link from '@/components/link';
 import { Plus, Search, SlidersHorizontal, Upload } from 'lucide-react';
 import { requirePermission } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';

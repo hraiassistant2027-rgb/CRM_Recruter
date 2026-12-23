@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { requirePermission } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
-import Link from 'next/link';
+import Link from '@/components/link';
 import { Plus } from 'lucide-react';
 import { Alert, Badge, Card, PageHeader } from '@/components/ui';
 

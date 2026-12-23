@@ -1,5 +1,5 @@
 'use client';
-import Link from 'next/link';
+import Link from '@/components/link';
 import { useEffect, useState, useTransition } from 'react';
 import { addApplication, findCandidates } from '../actions';
 import { Alert, Button, Input } from '@/components/ui';

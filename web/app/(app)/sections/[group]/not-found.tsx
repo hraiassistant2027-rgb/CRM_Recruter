@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import Link from '@/components/link';
 import { Card, PageHeader } from '@/components/ui';
 
 // Немає такої групи або в ній немає доступних підрозділів

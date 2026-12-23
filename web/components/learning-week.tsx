@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import Link from '@/components/link';
 import { CalendarRange, GraduationCap } from 'lucide-react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { KIND_INFO, LEARNING_COLUMNS, PLAN_COLORS, eventDates, type LearningEvent } from '@/lib/learning';

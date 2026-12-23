@@ -21,6 +21,10 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ['mammoth', 'unpdf', 'pdf-lib', '@pdf-lib/fontkit', 'jszip', 'web-push'],
   async headers() {
     return [
+      // Банери, логотипи й іконки: браузер бере їх зі своєї пам'яті, а не питає сервер на кожній сторінці.
+      // Замінили картинку банера — змініть ?v=… у посиланні
+      { source: '/:dir(banners|kira|help|pwa)/:path*', headers: [{ key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800' }] },
+      { source: '/:file(logo-icon|homehub-icon|homehub-logo).png', headers: [{ key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800' }] },
       // Service worker push-сповіщень: браузер завжди бере свіжу версію
       { source: '/sw.js', headers: [{ key: 'Cache-Control', value: 'no-cache, no-store, must-revalidate' }] },
       // Файли резюме показуються у вбудованому вікні поруч із карткою — лише на нашому ж сайті

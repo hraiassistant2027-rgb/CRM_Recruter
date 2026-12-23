@@ -1,5 +1,5 @@
 'use client';
-import Link from 'next/link';
+import Link from '@/components/link';
 import { useActionState } from 'react';
 import { requestPasswordReset } from './actions';
 import { AuthShell } from '@/components/auth-shell';

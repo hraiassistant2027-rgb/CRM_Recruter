@@ -1,6 +1,6 @@
 'use client';
 import { CANDIDATE_MAIL_BLOCKED, CANDIDATE_MAIL_BLOCKED_MSG } from '@/lib/candidate-mail';
-import Link from 'next/link';
+import Link from '@/components/link';
 import { useCallback, useEffect, useRef, useState, useTransition } from 'react';
 import { FileText } from 'lucide-react';
 import { CandidateQuickView } from '@/components/candidate-quick-view';

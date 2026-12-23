@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import Link from '@/components/link';
 import { cookies } from 'next/headers';
 import { requireSession } from '@/lib/auth';
 import { can } from '@/lib/permissions';
@@ -32,8 +32,7 @@ export const dynamic = 'force-dynamic';
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const session = await requireSession();
-  const menu = await loadMenu(session.permissions);
-  const { current, list } = await getWorkspaces();
+  const [menu, { current, list }] = await Promise.all([loadMenu(session.permissions), getWorkspaces()]);
   // Простір із cookie недоступний цьому користувачу — переходимо в його простір
   if (!current && list.length) redirect(switchHref(list[0].code, '/'));
   const jar = await cookies();
@@ -41,9 +40,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const ui = uiThemeOf(jar.get(UI_COOKIE)?.value);
   const ws = current ?? { code: 'kan' as const, name: 'KAN Talent', icon: '/logo-icon.png', theme: 'kan', id: '' };
 
+  const scope = `${session.userId}:${ws.code}`;
+
   return (
     <div data-theme={ws.theme} className="app-shell flex min-h-screen bg-surface">
-      {can(session.permissions, 'candidates.create') && <JobBoardAutoSync />}
+      {can(session.permissions, 'candidates.create') && <JobBoardAutoSync scope={scope} />}
       <CommandPalette />
       <TaskReminders />
       <PushSync vapidKey={pushConfigured() ? vapidKeys().publicKey : null} />
@@ -96,7 +97,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <QuickSearchButton />
           <VideoHelper />
           <FeedbackButton />
-          <NotificationBell />
+          <NotificationBell scope={scope} />
           <div className="hidden md:block">
             <ThemePicker initial={ui} />
           </div>

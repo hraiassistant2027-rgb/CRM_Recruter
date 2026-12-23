@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import Link from '@/components/link';
 import { cookies } from 'next/headers';
 import { after } from 'next/server';
 import { CalendarRange, ExternalLink, Paperclip, Pencil, Sparkles } from 'lucide-react';

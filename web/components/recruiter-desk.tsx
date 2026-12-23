@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import Link from '@/components/link';
 import { ArrowRight, Briefcase, CalendarCheck, ListTodo, Plus, Sparkles, TrendingUp, UserCheck, UserMinus, Users } from 'lucide-react';
 import { loadDismissalStats } from '@/lib/dismissals';
 import { createClient } from '@/lib/supabase/server';

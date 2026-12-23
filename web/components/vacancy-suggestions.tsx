@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import Link from '@/components/link';
 import { createClient } from '@/lib/supabase/server';
 import { Card } from '@/components/ui';
 import { AddSuggestedButton } from '@/components/talent-tools';

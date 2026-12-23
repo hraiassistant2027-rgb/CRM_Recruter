@@ -1,5 +1,5 @@
 'use client';
-import Link from 'next/link';
+import Link from '@/components/link';
 import { useActionState, useState, useTransition } from 'react';
 import { Pencil, Plus, Upload } from 'lucide-react';
 import { deleteStudent, importStudents, saveStudent, setStudentStatus, studentToCandidate } from './actions';
